@@ -1,0 +1,442 @@
+﻿using System.Security.Cryptography;
+using System.Text;
+using FastBip.Data;
+using FastBip.DTOs.Order;
+using FastBip.Errors;
+using FastBip.Models;
+using FastBip.Services.Interfaces;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace FastBip.Services;
+
+public class OrderService : IOrderService
+{
+    private const int MinOrderNumber = 1;
+    private const int MaxOrderNumber = 30;
+
+    private readonly ApplicationDbContext _context;
+    private readonly IConfiguration _configuration;
+    private readonly UserManager<AppUser> _userManager;
+    private readonly IPushNotificationQueue _notifications;
+
+    public OrderService(
+        ApplicationDbContext context,
+        IConfiguration configuration,
+        UserManager<AppUser> userManager,
+        IPushNotificationQueue notifications)
+    {
+        _context = context;
+        _configuration = configuration;
+        _userManager = userManager;
+        _notifications = notifications;
+    }
+
+    public async Task<OrderResponseDTO> CreateOrderAsync(
+        CreateOrderDTO dto,
+        string userId,
+        bool isAdmin)
+    {
+        if (!TryNormalizeOrderNumber(dto.OrderNumber, out var orderNumber))
+        {
+            throw new BadRequestException(
+                $"Order number must be a whole number between {MinOrderNumber} and {MaxOrderNumber}.");
+        }
+
+        var store = await FindAccessibleStoreAsync(dto.StoreId, userId, isAdmin)
+            ?? throw new NotFoundException("Store not found.");
+
+        // A suspended workspace keeps its data but stops taking new orders.
+        var tenant = await _context.Tenants
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == store.TenantId);
+
+        if (tenant is not null && !TenantLimits.IsWritable(tenant.Status))
+        {
+            throw new BadRequestException(
+                "This workspace is suspended. Restore the subscription to take new orders.");
+        }
+
+        var number = orderNumber.ToString();
+
+        if (await IsNumberInUseAsync(store.Id, number))
+        {
+            throw new BadRequestException(
+                $"Order number {number} is already in use at this store.");
+        }
+
+        // Generate a cryptographically secure token.
+        var token = GenerateSecureToken();
+
+        // Store only its hash in the database.
+        var tokenHash = HashToken(token);
+
+        // Validate the frontend URL before persisting so a misconfiguration cannot
+        // leave an order row behind while the request fails with a 500.
+        var frontendUrl = _configuration["Frontend:BaseUrl"];
+
+        if (string.IsNullOrWhiteSpace(frontendUrl))
+        {
+            throw new InvalidOperationException(
+                "Frontend:BaseUrl is not configured.");
+        }
+
+        // The customer link lives as long as the order row: the retention job
+        // deletes orders after Orders:RetentionHours, so line the two up.
+        var linkLifetimeHours = _configuration.GetValue(
+            "Orders:RetentionHours",
+            OrderRetentionService.DefaultRetentionHours);
+
+        if (linkLifetimeHours <= 0)
+            linkLifetimeHours = OrderRetentionService.DefaultRetentionHours;
+
+        var now = DateTime.UtcNow;
+
+        // Who is accountable for this order: the signed-in owner or employee.
+        var takenBy = await _userManager.FindByIdAsync(userId);
+
+        var order = new Models.Order
+        {
+            Id = Guid.NewGuid(),
+            StoreId = store.Id,
+            OrderNumber = number,
+            Status = OrderStatus.Pending,
+            CustomerTokenHash = tokenHash,
+            CustomerToken = token,
+            CreatedAt = now,
+            ExpiresAt = now.AddHours(linkLifetimeHours),
+            TakenByUserId = takenBy?.Id,
+            TakenByName = DisplayName(takenBy)
+        };
+
+        _context.Orders.Add(order);
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Two staff can tap the same free number at once; the loser gets a
+            // conflict instead of a 500.
+            throw new ConflictException("That order number was just taken. Pick another one.");
+        }
+
+        // Persisted to the outbox: the customer URL comes back without waiting on FCM/APNs.
+        await _notifications.EnqueueAsync(store.Id, new PushPayload(
+            $"New order #{order.OrderNumber}",
+            $"{store.Name} — order #{order.OrderNumber} was just created.",
+            "/orders",
+            $"order-created-{order.Id}"));
+
+        var customerUrl =
+            $"{frontendUrl.TrimEnd('/')}/order/{token}";
+
+        return new OrderResponseDTO
+        {
+            Id = order.Id,
+            StoreId = order.StoreId,
+            OrderNumber = order.OrderNumber,
+            Status = order.Status.ToString(),
+            CustomerUrl = customerUrl,
+            CreatedAt = order.CreatedAt,
+            ExpiresAt = order.ExpiresAt,
+            TakenByUserId = order.TakenByUserId,
+            TakenByName = order.TakenByName
+        };
+    }
+
+    public async Task<PublicOrderResponseDTO?> GetOrderByTokenAsync(
+        string token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+            return null;
+
+        var tokenHash = HashToken(token);
+
+        var order = await _context.Orders
+            .AsNoTracking()
+            .Include(o => o.Store)
+            .FirstOrDefaultAsync(o =>
+                o.CustomerTokenHash == tokenHash);
+
+        if (order == null || order.ExpiresAt <= DateTime.UtcNow)
+            return null;
+
+        return new PublicOrderResponseDTO
+        {
+            StoreName = order.Store?.Name ?? string.Empty,
+            OrderNumber = order.OrderNumber,
+            Status = order.Status.ToString(),
+            CreatedAt = order.CreatedAt,
+            ExpiresAt = order.ExpiresAt
+        };
+    }
+
+    public async Task<Guid?> GetActiveOrderIdAsync(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+            return null;
+
+        var tokenHash = HashToken(token);
+
+        return await _context.Orders
+            .AsNoTracking()
+            .Where(order => order.CustomerTokenHash == tokenHash
+                && order.ExpiresAt > DateTime.UtcNow)
+            .Select(order => (Guid?)order.Id)
+            .FirstOrDefaultAsync();
+    }
+
+    public async Task<List<int>> GetAvailableNumbersAsync(
+        Guid storeId,
+        string userId,
+        bool isAdmin)
+    {
+        var store = await FindAccessibleStoreAsync(storeId, userId, isAdmin)
+            ?? throw new NotFoundException("Store not found.");
+
+        var usedNumbers = await _context.Orders
+            .AsNoTracking()
+            .Where(o => o.StoreId == store.Id
+                && (o.Status == OrderStatus.Pending
+                    || o.Status == OrderStatus.Preparing
+                    || o.Status == OrderStatus.Ready))
+            .Select(o => o.OrderNumber)
+            .ToListAsync();
+
+        var used = usedNumbers
+            .Select(value => int.TryParse(value, out var parsed) ? parsed : 0)
+            .ToHashSet();
+
+        return Enumerable
+            .Range(MinOrderNumber, MaxOrderNumber - MinOrderNumber + 1)
+            .Where(number => !used.Contains(number))
+            .ToList();
+    }
+
+    public async Task<List<OrderListItemDTO>> GetOrdersAsync(
+        Guid storeId,
+        string userId,
+        bool isAdmin)
+    {
+        var store = await FindAccessibleStoreAsync(storeId, userId, isAdmin)
+            ?? throw new NotFoundException("Store not found.");
+
+        var orders = await _context.Orders
+            .AsNoTracking()
+            .Where(o => o.StoreId == store.Id)
+            .OrderByDescending(o => o.CreatedAt)
+            .Take(100)
+            .ToListAsync();
+
+        var frontendUrl = GetFrontendBaseUrl();
+
+        return orders
+            .Select(order => MapListItem(order, store.Name, frontendUrl))
+            .ToList();
+    }
+
+    public async Task<OrderListItemDTO?> ChangeStatusAsync(
+        Guid orderId,
+        OrderStatus target,
+        string userId,
+        bool isAdmin)
+    {
+        var order = await _context.Orders
+            .Include(o => o.Store)
+            .FirstOrDefaultAsync(o => o.Id == orderId);
+
+        if (order?.Store is null)
+            return null;
+
+        if (!await CanAccessStoreAsync(order.Store, userId, isAdmin))
+            return null;
+
+        if (!IsTransitionAllowed(order.Status, target))
+        {
+            throw new ConflictException(
+                $"Order #{order.OrderNumber} is {order.Status} and cannot be marked {target}.");
+        }
+
+        order.Status = target;
+
+        if (target == OrderStatus.Ready)
+            order.ReadyAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+
+        if (target == OrderStatus.Ready)
+        {
+            await _notifications.EnqueueAsync(order.StoreId, new PushPayload(
+                $"Order #{order.OrderNumber} is ready",
+                $"{order.Store.Name} — order #{order.OrderNumber} is ready for pickup.",
+                "/orders",
+                $"order-{order.Id}"));
+
+            // The customer who scanned the QR code, with no account involved.
+            if (!string.IsNullOrWhiteSpace(order.CustomerToken))
+            {
+                await _notifications.EnqueueOrderAsync(order.Id, new PushPayload(
+                    $"Order #{order.OrderNumber} is ready",
+                    $"Your order at {order.Store.Name} is ready for pickup.",
+                    $"/order/{order.CustomerToken}",
+                    $"order-ready-{order.Id}"),
+                    // Keep re-alerting for about five minutes (20 s apart) until
+                    // the customer opens the tracking page or dismisses the alert.
+                    alerts: 15);
+            }
+        }
+
+        return MapListItem(order, order.Store.Name, GetFrontendBaseUrl());
+    }
+
+    /// <summary>Customer opened the tracking page: drop the remaining repeats.</summary>
+    public Task AcknowledgeOrderPushAsync(Guid orderId) =>
+        _context.PushOutbox
+            .Where(item => item.OrderId == orderId && item.CompletedAt == null)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(item => item.CompletedAt, DateTime.UtcNow)
+                .SetProperty(item => item.AcknowledgedAt, DateTime.UtcNow)
+                .SetProperty(item => item.LastError, "Customer opened the order."));
+
+    // ── Helpers ─────────────────────────────────────────────────────
+
+    private static bool IsTransitionAllowed(OrderStatus current, OrderStatus target) =>
+        target switch
+        {
+            OrderStatus.Preparing => current == OrderStatus.Pending,
+            OrderStatus.Ready => current is OrderStatus.Pending or OrderStatus.Preparing,
+            OrderStatus.Completed => current == OrderStatus.Ready,
+            OrderStatus.Cancelled => current is OrderStatus.Pending or OrderStatus.Preparing,
+            _ => false
+        };
+
+    private static bool TryNormalizeOrderNumber(string? value, out int number)
+    {
+        if (!int.TryParse(value?.Trim(), out number))
+            return false;
+
+        // Reject "01", "+5", " 5 " variants so one number has one representation.
+        return number >= MinOrderNumber
+            && number <= MaxOrderNumber
+            && number.ToString() == value?.Trim();
+    }
+
+    private async Task<bool> IsNumberInUseAsync(Guid storeId, string number)
+    {
+        var activeNumbers = await _context.Orders
+            .AsNoTracking()
+            .Where(o => o.StoreId == storeId
+                && (o.Status == OrderStatus.Pending
+                    || o.Status == OrderStatus.Preparing
+                    || o.Status == OrderStatus.Ready))
+            .Select(o => o.OrderNumber)
+            .ToListAsync();
+
+        return activeNumbers.Contains(number);
+    }
+
+    private async Task<Store?> FindAccessibleStoreAsync(
+        Guid storeId,
+        string userId,
+        bool isAdmin)
+    {
+        var store = await _context.Stores
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == storeId);
+
+        if (store is null)
+            return null;
+
+        return await CanAccessStoreAsync(store, userId, isAdmin) ? store : null;
+    }
+
+    private async Task<bool> CanAccessStoreAsync(
+        Store store,
+        string userId,
+        bool isAdmin)
+    {
+        if (isAdmin)
+            return true;
+
+        var user = await _userManager.FindByIdAsync(userId);
+
+        if (user is null || user.TenantId != store.TenantId)
+            return false;
+
+        // Employees only work in stores they are explicitly assigned to;
+        // the Client (boss) covers every store of their organization.
+        if (await IsEmployeeOnlyAsync(user))
+        {
+            return await _context.RestaurantEmployees
+                .AnyAsync(e => e.UserId == userId && e.RestaurantId == store.Id);
+        }
+
+        return true;
+    }
+
+    private async Task<bool> IsEmployeeOnlyAsync(AppUser user)
+    {
+        var roles = await _userManager.GetRolesAsync(user);
+
+        return roles.Contains("Employee")
+            && !roles.Contains("Client")
+            && !roles.Contains("Admin");
+    }
+
+    private string GetFrontendBaseUrl() =>
+        _configuration["Frontend:BaseUrl"]?.TrimEnd('/') ?? string.Empty;
+
+    private static OrderListItemDTO MapListItem(
+        Models.Order order,
+        string storeName,
+        string frontendUrl) =>
+        new()
+        {
+            Id = order.Id,
+            StoreId = order.StoreId,
+            StoreName = storeName,
+            OrderNumber = order.OrderNumber,
+            Status = order.Status.ToString(),
+            CreatedAt = order.CreatedAt,
+            ReadyAt = order.ReadyAt,
+            CustomerUrl = BuildCustomerUrl(frontendUrl, order.CustomerToken),
+            TakenByUserId = order.TakenByUserId,
+            TakenByName = order.TakenByName
+        };
+
+    /// <summary>"First Last" when the profile has it, otherwise the username.</summary>
+    private static string? DisplayName(AppUser? user)
+    {
+        if (user is null)
+            return null;
+
+        var name = $"{user.FirstName} {user.LastName}".Trim();
+
+        return string.IsNullOrEmpty(name) ? user.UserName : name;
+    }
+
+    private static string BuildCustomerUrl(string frontendUrl, string token) =>
+        string.IsNullOrWhiteSpace(frontendUrl) || string.IsNullOrWhiteSpace(token)
+            ? string.Empty
+            : $"{frontendUrl}/order/{token}";
+
+    private static string GenerateSecureToken()
+    {
+        var bytes = RandomNumberGenerator.GetBytes(32);
+
+        return Convert.ToBase64String(bytes)
+            .Replace("+", "-")
+            .Replace("/", "_")
+            .TrimEnd('=');
+    }
+
+    private static string HashToken(string token)
+    {
+        var bytes = Encoding.UTF8.GetBytes(token);
+        var hash = SHA256.HashData(bytes);
+
+        return Convert.ToHexString(hash);
+    }
+}

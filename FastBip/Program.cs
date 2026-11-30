@@ -1,0 +1,344 @@
+using FastBip.Data;
+using FastBip.Errors;
+using FastBip.Models;
+using FastBip.Observability;
+using FastBip.Serialization;
+using FastBip.Services;
+using FastBip.Services.Interfaces;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;                                 // ← OpenApi 2.x root namespace
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Cryptography;
+using System.Text;
+using WebPush;
+
+namespace FastBip
+{
+    public class Program
+    {
+        public static async Task Main(string[] args)
+        {
+            var builder = WebApplication.CreateBuilder(args);
+
+            var MyAllowSpecificOrigins = "_myAllowSpecificOrigins";
+
+            var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+                ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+
+            // Demo builds (the portfolio Docker image) use SQLite so the container
+            // is self-contained; normal deployments stay on SQL Server. The model
+            // is provider-agnostic, which is why the integration tests already run
+            // the whole schema on SQLite.
+            var databaseProvider = builder.Configuration["Database:Provider"] ?? "SqlServer";
+            var useSqlite = databaseProvider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase);
+            var demoMode = builder.Configuration.GetValue("Demo:Enabled", false);
+
+            // Demo: push notifications work out of the box. The key pair lives only
+            // for this boot; a device that subscribed to an older key notices the
+            // change and re-subscribes, so the sample keeps working either way.
+            if (demoMode && string.IsNullOrWhiteSpace(builder.Configuration["WebPush:PublicKey"]))
+            {
+                var vapid = VapidHelper.GenerateVapidKeys();
+
+                builder.Configuration["WebPush:PublicKey"] = vapid.PublicKey;
+                builder.Configuration["WebPush:PrivateKey"] = vapid.PrivateKey;
+                builder.Configuration["WebPush:Subject"] = "mailto:demo@fastbip.dev";
+
+                Console.WriteLine("[demo] Generated VAPID keys for push notifications.");
+            }
+
+            // ── Controllers ──────────────────────────────────────────────
+            // The custom DateTime converter keeps every timestamp UTC-tagged.
+            builder.Services
+                .AddControllers()
+                .AddJsonOptions(options => options.JsonSerializerOptions.Converters
+                    .Add(new UtcDateTimeJsonConverter()));
+
+            // RFC 7807 helpers; the exception middleware writes these bodies.
+            builder.Services.AddProblemDetails();
+
+            // ── Swagger + JWT security definition (OpenApi 2.x) ──────────
+            builder.Services.AddSwaggerGen(options =>
+            {
+                options.SwaggerDoc("v1", new OpenApiInfo
+                {
+                    Title = "FastBip API",
+                    Version = "v1"
+                });
+
+                options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                    In = ParameterLocation.Header,
+                    Description = "Paste your JWT only (no 'Bearer ' prefix)."
+                });
+
+                // ⚠️ OpenApi 2.x syntax — takes a Func<OpenApiDocument, ...>
+                options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+                {
+                    [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+                });
+            });
+
+            // ── Database ─────────────────────────────────────────────────
+            builder.Services.AddDbContext<ApplicationDbContext>(options =>
+            {
+                if (useSqlite)
+                    options.UseSqlite(connectionString);
+                else
+                    options.UseSqlServer(connectionString);
+            });
+
+            // ── App services ─────────────────────────────────────────────
+            builder.Services.AddScoped<IJWTService, JWTService>();
+            builder.Services.AddScoped<IAuthService, AuthService>();
+            builder.Services.AddScoped<IUserService, UserService>();
+            builder.Services.AddScoped<ITenantService, TenantService>();
+            builder.Services.AddScoped<IStoreService, StoreService>();   // ← add
+            builder.Services.AddScoped<IOrderService, OrderService>();
+            builder.Services.AddScoped<IDashboardService, DashboardService>();
+            builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+            builder.Services.AddScoped<IPushNotificationService, PushNotificationService>();
+
+            // Order requests only enqueue; this worker does the actual push delivery.
+            builder.Services.AddSingleton<PushNotificationQueue>();
+            builder.Services.AddSingleton<IPushNotificationQueue>(
+                provider => provider.GetRequiredService<PushNotificationQueue>());
+            builder.Services.AddHostedService(
+                provider => provider.GetRequiredService<PushNotificationQueue>());
+            // Deletes orders once they are older than Orders:RetentionHours (24h).
+            builder.Services.AddHostedService<OrderRetentionService>();
+            // MUST be singleton so all requests share the same cache
+            builder.Services.AddSingleton<ITokenBlacklistService, InMemoryTokenBlacklistService>();
+
+            // ── Identity ─────────────────────────────────────────────────
+            builder.Services
+                .AddIdentity<AppUser, IdentityRole>(options =>
+                {
+                    options.Password.RequireDigit = true;
+                    options.Password.RequiredLength = 12;
+                    options.Password.RequireNonAlphanumeric = true;
+
+                    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                    options.Lockout.MaxFailedAccessAttempts = 5;
+
+                    options.User.RequireUniqueEmail = true;
+                    options.User.AllowedUserNameCharacters =
+                        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@+";
+                })
+                .AddEntityFrameworkStores<ApplicationDbContext>()
+                .AddDefaultTokenProviders();
+
+            // ── JWT config ───────────────────────────────────────────────
+            var jwtSecret = builder.Configuration["Jwt:SecretKey"];
+
+            if (string.IsNullOrWhiteSpace(jwtSecret))
+            {
+                // The demo image must boot with no secrets baked in, so it mints a
+                // throwaway signing key each start (sessions simply end on restart).
+                // Every other environment keeps the hard requirement.
+                if (!demoMode)
+                    throw new InvalidOperationException("JWT SecretKey is missing.");
+
+                jwtSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
+
+                // Services read the key from configuration, not from this local, so
+                // write it back for the whole application.
+                builder.Configuration["Jwt:SecretKey"] = jwtSecret;
+
+                Console.WriteLine(
+                    "[demo] Jwt:SecretKey was not configured; using a per-boot signing key.");
+            }
+
+            var jwtIssuer = builder.Configuration["Jwt:Issuer"]
+                ?? throw new InvalidOperationException("JWT Issuer is missing.");
+
+            var jwtAudience = builder.Configuration["Jwt:Audience"]
+                ?? throw new InvalidOperationException("JWT Audience is missing.");
+
+            builder.Services
+                .AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+                })
+                .AddJwtBearer(options =>
+                {
+                    options.TokenValidationParameters = new TokenValidationParameters
+                    {
+                        ValidateIssuer = true,
+                        ValidIssuer = jwtIssuer,
+                        ValidateAudience = true,
+                        ValidAudience = jwtAudience,
+                        ValidateLifetime = true,
+                        ValidateIssuerSigningKey = true,
+                        IssuerSigningKey = new SymmetricSecurityKey(
+                            Encoding.UTF8.GetBytes(jwtSecret)),
+                        ClockSkew = TimeSpan.Zero
+                    };
+
+                    // Reject tokens that were blacklisted via /logout
+                    options.Events = new JwtBearerEvents
+                    {
+                        OnTokenValidated = ctx =>
+                        {
+                            var jti = ctx.Principal?
+                                .FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
+
+                            var blacklist = ctx.HttpContext.RequestServices
+                                .GetRequiredService<ITokenBlacklistService>();
+
+                            if (string.IsNullOrEmpty(jti) || blacklist.IsBlacklisted(jti))
+                                ctx.Fail("Token has been revoked.");
+
+                            return Task.CompletedTask;
+                        }
+                    };
+                });
+
+            // ── CORS ─────────────────────────────────────────────────────
+            // Configurable so a tunnel or LAN origin can be used when testing the
+            // PWA on a phone (push needs HTTPS, which localhost does not provide).
+            /*var allowedOrigins = builder.Configuration
+                .GetSection("Cors:AllowedOrigins")
+                .Get<string[]>() ?? ["http://localhost:5173"];
+
+            builder.Services.AddCors(options =>
+            {
+                options.AddPolicy(name: MyAllowSpecificOrigins, policy =>
+                {
+                    policy
+                        .WithOrigins(allowedOrigins)
+                        .AllowAnyHeader()
+                        .AllowAnyMethod();
+                });
+            });*/
+
+            builder.Services.AddCors(options =>
+            {
+                options.AddPolicy("FrontendPolicy", policy =>
+                {
+                    var allowedOrigins = builder.Configuration
+                        .GetSection("Cors:AllowedOrigins")
+                        .Get<string[]>();
+
+                    policy
+                        .WithOrigins(allowedOrigins ?? Array.Empty<string>())
+                        .AllowAnyHeader()
+                        .AllowAnyMethod();
+                });
+            });
+
+            builder.Services.AddAuthorization();
+
+            // GET /health answers for load balancers and uptime monitors.
+            builder.Services
+                .AddHealthChecks()
+                .AddCheck<DatabaseHealthCheck>("database");
+
+            var app = builder.Build();
+
+            // ── Migrate + seed ───────────────────────────────────────────
+            // Integration tests swap the database for an in-memory provider and
+            // build the schema from the model, so they must not run migrations.
+            if (!app.Environment.IsEnvironment("Test"))
+            {
+                using (var scope = app.Services.CreateScope())
+                {
+                    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+                    if (useSqlite)
+                    {
+                        // SQL Server ships migrations; SQLite is the demo database and
+                        // builds its schema from the model instead.
+                        if (app.Configuration.GetValue("Demo:ResetOnStartup", false))
+                            await dbContext.Database.EnsureDeletedAsync();
+
+                        await dbContext.Database.EnsureCreatedAsync();
+                    }
+                    else
+                    {
+                        await dbContext.Database.MigrateAsync();
+                    }
+
+                    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+                    await IdentitySeeder.SeedRolesAsync(roleManager);
+
+                    // Roles must exist before the demo owner and staff are created.
+                    if (demoMode)
+                        await DemoDataSeeder.SeedAsync(scope.ServiceProvider, app.Logger);
+                }
+            }
+
+            // ── Pipeline ─────────────────────────────────────────────────
+            // The demo exposes Swagger on purpose: it is part of what the
+            // portfolio is showing. Normal production builds stay locked down.
+            if (app.Environment.IsDevelopment() || demoMode)
+            {
+                app.UseSwagger();
+                app.UseSwaggerUI();
+            }
+
+
+            //app.UseCors(MyAllowSpecificOrigins);
+            app.UseCors("FrontendPolicy");
+
+            // In the container the built SPA is copied into wwwroot and served from
+            // here, so the image exposes one origin and needs no CORS at all.
+            var spaIndex = Path.Combine(
+                app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"),
+                "index.html");
+            var serveSpa = File.Exists(spaIndex);
+
+            if (serveSpa)
+            {
+                app.UseDefaultFiles();
+                app.UseStaticFiles();
+            }
+
+            // Inside CORS so error responses keep their CORS headers, and outside
+            // the rest of the pipeline so every failure is covered.
+            app.UseMiddleware<ApiExceptionMiddleware>();
+
+            app.UseAuthentication();
+            app.UseAuthorization();
+
+            // After authentication, so the user id is available to the log scope.
+            app.UseMiddleware<RequestContextMiddleware>();
+
+            app.MapControllers();
+            app.MapHealthChecks("/health");
+
+            if (serveSpa)
+            {
+                // TanStack Router owns paths like /orders and /order/{token}, so an
+                // unknown path must return the shell. API/health/swagger keep their
+                // real 404s instead of answering with HTML.
+                app.MapFallback(async context =>
+                {
+                    var path = context.Request.Path;
+
+                    if (path.StartsWithSegments("/api")
+                        || path.StartsWithSegments("/health")
+                        || path.StartsWithSegments("/swagger"))
+                    {
+                        context.Response.StatusCode = StatusCodes.Status404NotFound;
+                        return;
+                    }
+
+                    context.Response.ContentType = "text/html; charset=utf-8";
+                    await context.Response.SendFileAsync(spaIndex);
+                });
+            }
+
+            await app.RunAsync();
+        }
+    }
+}

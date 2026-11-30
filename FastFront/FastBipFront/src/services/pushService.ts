@@ -1,0 +1,269 @@
+import { apiRequest } from './apiClient'
+
+interface PushKeyResponse {
+  publicKey: string
+  enabled: boolean
+}
+
+export interface PushStatus {
+  /** Devices the server can deliver to for this account. */
+  devices: number
+  /** Last time a push service accepted a notification. */
+  lastSuccessAt: string | null
+  /** Most recent delivery error, null when every device is healthy. */
+  lastError: string | null
+}
+
+export interface PushState {
+  /** The browser exposes Service Worker + Push APIs. */
+  supported: boolean
+  /** Running as an installed app rather than a browser tab. */
+  standalone: boolean
+  /** iPhone/iPad: push only works from the home-screen app, iOS 16.4+. */
+  ios: boolean
+  permission: NotificationPermission | 'unsupported'
+  /** This device already has a subscription in the browser. */
+  subscribed: boolean
+  /** The API has VAPID keys configured. */
+  serverEnabled: boolean
+}
+
+const ORDER_PUSH_PREFIX = 'fastbip.orderPush.'
+
+function isIos(): boolean {
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  )
+}
+
+function isStandalone(): boolean {
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  )
+}
+
+function supportsPush(): boolean {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+}
+
+/** True when a subscription was created with the key the server uses now. */
+function usesSameKey(
+  subscribedKey: ArrayBuffer | null | undefined,
+  currentKey: Uint8Array,
+): boolean {
+  if (!subscribedKey) return false
+
+  const bytes = new Uint8Array(subscribedKey)
+  return (
+    bytes.length === currentKey.length &&
+    bytes.every((value, index) => value === currentKey[index])
+  )
+}
+
+/** VAPID keys arrive base64url encoded; PushManager wants raw bytes. */
+function urlBase64ToUint8Array(base64Url: string): Uint8Array {
+  const padding = '='.repeat((4 - (base64Url.length % 4)) % 4)
+  const base64 = (base64Url + padding).replace(/-/g, '+').replace(/_/g, '/')
+  const binary = window.atob(base64)
+  const bytes = new Uint8Array(binary.length)
+
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index)
+  }
+
+  return bytes
+}
+
+async function getRegistration(): Promise<ServiceWorkerRegistration> {
+  if (!('serviceWorker' in navigator)) {
+    throw new Error('This browser does not support service workers.')
+  }
+
+  const registration = await navigator.serviceWorker.register('/sw.js')
+  await navigator.serviceWorker.ready
+
+  return registration
+}
+
+/**
+ * Asks for permission (from the tap, before any await) and returns a browser
+ * subscription bound to the server's current VAPID key.
+ */
+async function ensureSubscription(): Promise<PushSubscription> {
+  if (!supportsPush()) {
+    throw new Error('This browser does not support push notifications.')
+  }
+
+  if (isIos() && !isStandalone()) {
+    throw new Error(
+      'On iPhone and iPad, add FastBip to the Home Screen first (Share → Add to Home Screen), open it from there, then enable notifications.',
+    )
+  }
+
+  // Must run directly from the tap: Safari and iOS reject late permission prompts.
+  const permission = await Notification.requestPermission()
+  if (permission !== 'granted') {
+    throw new Error('Notification permission was not granted.')
+  }
+
+  const key = await apiRequest<PushKeyResponse>('/api/push/key', { auth: false })
+  if (!key.enabled || !key.publicKey) {
+    throw new Error('Push notifications are not configured on the server.')
+  }
+
+  const registration = await getRegistration()
+  const applicationServerKey = urlBase64ToUint8Array(key.publicKey)
+  let subscription = await registration.pushManager.getSubscription()
+
+  // A subscription bound to an older VAPID key is rejected by the push
+  // service, so replace it instead of silently reusing it.
+  if (
+    subscription &&
+    !usesSameKey(subscription.options.applicationServerKey, applicationServerKey)
+  ) {
+    await subscription.unsubscribe()
+    subscription = null
+  }
+
+  subscription ??= await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: applicationServerKey as BufferSource,
+  })
+
+  return subscription
+}
+
+function currentEndpoint(subscription: PushSubscription) {
+  const json = subscription.toJSON()
+
+  return {
+    endpoint: subscription.endpoint,
+    keys: {
+      p256dh: json.keys?.p256dh ?? '',
+      auth: json.keys?.auth ?? '',
+    },
+  }
+}
+
+function rememberOrderPush(token: string, on: boolean): void {
+  try {
+    if (on) window.localStorage.setItem(ORDER_PUSH_PREFIX + token, '1')
+    else window.localStorage.removeItem(ORDER_PUSH_PREFIX + token)
+  } catch {
+    // Storage can be unavailable (private mode); the device still subscribes.
+  }
+}
+
+export const pushService = {
+  isSupported: supportsPush,
+
+  async getState(): Promise<PushState> {
+    const supported = supportsPush()
+
+    let subscribed = false
+    if (supported) {
+      try {
+        const registration = await navigator.serviceWorker.getRegistration()
+        subscribed = Boolean(await registration?.pushManager.getSubscription())
+      } catch {
+        subscribed = false
+      }
+    }
+
+    let serverEnabled = false
+    try {
+      const key = await apiRequest<PushKeyResponse>('/api/push/key', { auth: false })
+      serverEnabled = key.enabled
+    } catch {
+      serverEnabled = false
+    }
+
+    return {
+      supported,
+      standalone: isStandalone(),
+      ios: isIos(),
+      permission: supported ? Notification.permission : 'unsupported',
+      subscribed,
+      serverEnabled,
+    }
+  },
+
+  async enable(): Promise<void> {
+    const subscription = await ensureSubscription()
+
+    await apiRequest('/api/push/subscribe', {
+      method: 'POST',
+      body: currentEndpoint(subscription),
+    })
+  },
+
+  async disable(): Promise<void> {
+    const registration = await navigator.serviceWorker.getRegistration()
+    const subscription = await registration?.pushManager.getSubscription()
+
+    if (!subscription) return
+
+    await apiRequest('/api/push/subscribe', {
+      method: 'DELETE',
+      body: { endpoint: subscription.endpoint },
+    })
+
+    await subscription.unsubscribe()
+  },
+
+  /** Server-side delivery health for this account's devices. */
+  async status(): Promise<PushStatus> {
+    return apiRequest<PushStatus>('/api/push/status')
+  },
+
+  /** Sends a notification to every device subscribed for the signed-in user. */
+  async sendTest(): Promise<number> {
+    const result = await apiRequest<{ sent: number }>('/api/push/test', {
+      method: 'POST',
+    })
+
+    return result.sent
+  },
+
+  /** True when this device opted in for this order's updates. */
+  hasOrderPush(token: string): boolean {
+    try {
+      return window.localStorage.getItem(ORDER_PUSH_PREFIX + token) === '1'
+    } catch {
+      return false
+    }
+  },
+
+  /** No account: the order token authorizes this device for that order. */
+  async enableForOrder(token: string): Promise<void> {
+    const subscription = await ensureSubscription()
+    const path = `/api/public/orders/${encodeURIComponent(token)}/subscribe`
+
+    await apiRequest(path, {
+      method: 'POST',
+      auth: false,
+      body: currentEndpoint(subscription),
+    })
+
+    rememberOrderPush(token, true)
+  },
+
+  async disableForOrder(token: string): Promise<void> {
+    const registration = await navigator.serviceWorker.getRegistration()
+    const subscription = await registration?.pushManager.getSubscription()
+
+    if (subscription) {
+      await apiRequest(`/api/public/orders/${encodeURIComponent(token)}/subscribe`, {
+        method: 'DELETE',
+        auth: false,
+        body: { endpoint: subscription.endpoint },
+      })
+
+      await subscription.unsubscribe()
+    }
+
+    rememberOrderPush(token, false)
+  },
+}

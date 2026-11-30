@@ -1,0 +1,169 @@
+import { useCallback, useEffect, useRef } from 'react'
+import { useParams } from '@tanstack/react-router'
+import { orderService } from '../services/orderService'
+import { apiRequest } from '../services/apiClient'
+import { showInAppAlert } from '../services/inAppAlerts'
+import { useAsyncResource } from '../hooks/useAsyncResource'
+import { Alert } from '../components/ui/Alert'
+import { OrderStatusBadge } from '../components/orders/OrderStatusBadge'
+import { OrderNotificationsCard } from '../components/orders/OrderNotificationsCard'
+import type { OrderStatus } from '../types/order'
+
+const STAGES: OrderStatus[] = ['Pending', 'Preparing', 'Ready', 'Completed']
+
+const STAGE_LABEL: Record<string, string> = {
+  Pending: 'Order placed',
+  Preparing: 'Being prepared',
+  Ready: 'Ready for pickup',
+  Completed: 'Collected',
+}
+
+function formatDate(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+}
+
+export function PublicOrderPage() {
+  const { token } = useParams({ from: '/order/$token' })
+  const loadOrder = useCallback(() => orderService.getPublic(token), [token])
+  // The page reloads while the order is active, so remember that this order was
+  // already announced. A push for the same change is deduplicated inside the
+  // alert component.
+  const readyAlerted = useRef(false)
+  const { data: order, error, loading, reload } = useAsyncResource(loadOrder)
+
+  const isActive = Boolean(
+    order && order.status !== 'Completed' && order.status !== 'Cancelled',
+  )
+
+  // Poll while the order is still moving; stop once it is final.
+  useEffect(() => {
+    if (!isActive) return
+    const timer = window.setInterval(reload, 10000)
+    return () => window.clearInterval(timer)
+  }, [isActive, reload])
+
+  // Seeing this page stops the repeated "order is ready" alerts the server sends
+  // while the customer has not opened it.
+  useEffect(() => {
+    const acknowledge = () => {
+      if (document.visibilityState !== 'visible') return
+
+      void apiRequest(`/api/public/orders/${encodeURIComponent(token)}/ack`, {
+        method: 'POST',
+        auth: false,
+      }).catch(() => undefined)
+    }
+
+    acknowledge()
+    document.addEventListener('visibilitychange', acknowledge)
+
+    return () => document.removeEventListener('visibilitychange', acknowledge)
+  }, [token])
+
+  // A customer who opens the link after the status change never saw the push,
+  // so the page raises the same banner itself (deduplicated with the push).
+  useEffect(() => {
+    if (!order || order.status !== 'Ready' || readyAlerted.current) return
+
+    readyAlerted.current = true
+    showInAppAlert({
+      title: `Order #${order.orderNumber} is ready`,
+      body: order.storeName
+        ? `${order.storeName} — your order is ready for pickup.`
+        : 'Your order is ready for pickup.',
+      url: `/order/${token}`,
+      token,
+    })
+  }, [order, token])
+
+  // Home-screen name: "Order #12" instead of the staff app's name.
+  useEffect(() => {
+    if (!order) return
+
+    const previousTitle = document.title
+    const meta = document.querySelector<HTMLMetaElement>(
+      'meta[name="apple-mobile-web-app-title"]',
+    )
+    const previousName = meta?.getAttribute('content') ?? null
+
+    document.title = `Order #${order.orderNumber} — FastBip`
+    meta?.setAttribute('content', `Order #${order.orderNumber}`)
+
+    return () => {
+      document.title = previousTitle
+      if (meta && previousName !== null) meta.setAttribute('content', previousName)
+    }
+  }, [order])
+
+  const stageIndex = order ? STAGES.indexOf(order.status) : -1
+
+  return (
+    <div className="grid min-h-screen place-items-center bg-base-200 p-4">
+      <div className="card w-full max-w-md bg-base-100 shadow-sm">
+        <div className="card-body gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-base-content/60">
+              FastBip order tracking
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+              {order ? `Order #${order.orderNumber}` : 'Your order'}
+            </h1>
+            {order?.storeName && (
+              <p className="mt-1 text-sm text-base-content/70">{order.storeName}</p>
+            )}
+          </div>
+
+          {loading && !order && <span className="loading loading-spinner loading-md" />}
+
+          {!loading && error && <Alert messages={[error]} />}
+
+          {order && (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-base-content/70">Current status</span>
+                <OrderStatusBadge status={order.status} />
+              </div>
+
+              {order.status === 'Cancelled' ? (
+                <Alert variant="error">
+                  This order was cancelled. Please talk to the counter staff.
+                </Alert>
+              ) : (
+                <ul className="steps steps-vertical text-sm">
+                  {STAGES.map((stage, index) => (
+                    <li
+                      key={stage}
+                      className={`step ${index <= stageIndex ? 'step-primary' : ''}`}
+                    >
+                      {STAGE_LABEL[stage]}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <dl className="grid gap-2 text-xs text-base-content/60 sm:grid-cols-2">
+                <div>
+                  <dt className="uppercase tracking-wide">Created</dt>
+                  <dd>{formatDate(order.createdAt)}</dd>
+                </div>
+                <div>
+                  <dt className="uppercase tracking-wide">Link expires</dt>
+                  <dd>{formatDate(order.expiresAt)}</dd>
+                </div>
+              </dl>
+
+              <OrderNotificationsCard token={token} active={isActive} />
+            </>
+          )}
+
+          <p className="text-xs text-base-content/50">
+            {isActive
+              ? 'This page refreshes automatically while your order is in progress.'
+              : 'This tracking link works while the order is on the board.'}
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,47 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace FastBip.DTOs.Push;
+
+public class PushKeysDTO
+{
+    [Required(ErrorMessage = "p256dh is required.")]
+    public string P256dh { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "auth is required.")]
+    public string Auth { get; set; } = string.Empty;
+}
+
+public class PushSubscriptionDTO
+{
+    [Required(ErrorMessage = "Endpoint is required.")]
+    public string Endpoint { get; set; } = string.Empty;
+
+    [Required]
+    public PushKeysDTO Keys { get; set; } = new();
+}
+
+public class PushUnsubscribeDTO
+{
+    [Required(ErrorMessage = "Endpoint is required.")]
+    public string Endpoint { get; set; } = string.Empty;
+}
+
+public class PushStatusDTO
+{
+    /// <summary>Devices registered for the signed-in user.</summary>
+    public int Devices { get; set; }
+
+    /// <summary>Last time a push service accepted a notification for one of them.</summary>
+    public DateTime? LastSuccessAt { get; set; }
+
+    /// <summary>Latest delivery error, null when every device is healthy.</summary>
+    public string? LastError { get; set; }
+}
+
+public class PushPublicKeyDTO
+{
+    /// <summary>VAPID public key (base64url), empty when push is not configured.</summary>
+    public string PublicKey { get; set; } = string.Empty;
+
+    public bool Enabled { get; set; }
+}

@@ -1,0 +1,319 @@
+import { useState } from 'react'
+import { getErrorMessages } from '../../services/apiClient'
+import { tenantService } from '../../services/tenantService'
+import { userService } from '../../services/userService'
+import { useAsyncResource } from '../../hooks/useAsyncResource'
+import type { TenantResponse } from '../../types/tenant'
+import type { UserResponse } from '../../types/user'
+import { Alert } from '../../components/ui/Alert'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { Modal } from '../../components/ui/Modal'
+import { NameForm } from '../../components/forms/NameForm'
+import { PageHeader } from '../../components/ui/PageHeader'
+
+const EMPTY_TENANTS: TenantResponse[] = []
+const EMPTY_USERS: UserResponse[] = []
+
+export function AdminTenantsPage() {
+  const tenantsResource = useAsyncResource(tenantService.list)
+  const usersResource = useAsyncResource(userService.list)
+
+  const tenants = tenantsResource.data ?? EMPTY_TENANTS
+  const users = usersResource.data ?? EMPTY_USERS
+
+  const [createOpen, setCreateOpen] = useState(false)
+  const [renaming, setRenaming] = useState<TenantResponse | null>(null)
+  const [assigning, setAssigning] = useState<TenantResponse | null>(null)
+  const [assignUserId, setAssignUserId] = useState('')
+  const [assignBusy, setAssignBusy] = useState(false)
+  const [assignError, setAssignError] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<TenantResponse | null>(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [memberBusyId, setMemberBusyId] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+
+  function openAssign(tenant: TenantResponse) {
+    setAssigning(tenant)
+    setAssignUserId('')
+    setAssignError(null)
+  }
+
+  function refreshAll() {
+    tenantsResource.reload()
+    usersResource.reload()
+  }
+
+  async function handleAssign() {
+    if (!assigning || !assignUserId) {
+      setAssignError('Select a user first.')
+      return
+    }
+    setAssignBusy(true)
+    setAssignError(null)
+    try {
+      await tenantService.assignUser(assigning.id, assignUserId)
+      setAssigning(null)
+      refreshAll()
+    } catch (error) {
+      setAssignError(getErrorMessages(error).join(' '))
+    } finally {
+      setAssignBusy(false)
+    }
+  }
+
+  async function handleRemoveMember(tenantId: string, userId: string) {
+    setMemberBusyId(userId)
+    setActionError(null)
+    try {
+      await tenantService.removeUser(tenantId, userId)
+      refreshAll()
+    } catch (error) {
+      setActionError(getErrorMessages(error).join(' '))
+    } finally {
+      setMemberBusyId(null)
+    }
+  }
+
+  async function handleDelete() {
+    if (!pendingDelete) return
+    setDeleteBusy(true)
+    setDeleteError(null)
+    try {
+      await tenantService.remove(pendingDelete.id)
+      setPendingDelete(null)
+      refreshAll()
+    } catch (error) {
+      setDeleteError(getErrorMessages(error).join(' '))
+    } finally {
+      setDeleteBusy(false)
+    }
+  }
+
+  const assignableUsers = assigning
+    ? users.filter((user) => user.tenantId !== assigning.id)
+    : []
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Tenants"
+        description="Businesses, their members and their stores."
+        actions={
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setCreateOpen(true)}
+          >
+            New tenant
+          </button>
+        }
+      />
+
+      <Alert
+        messages={[tenantsResource.error, usersResource.error].filter(
+          (message): message is string => Boolean(message),
+        )}
+      />
+      <Alert variant="error" messages={actionError ? [actionError] : null} />
+
+      {tenantsResource.loading && tenants.length === 0 && (
+        <span className="loading loading-spinner loading-md" />
+      )}
+
+      {!tenantsResource.loading && tenants.length === 0 && (
+        <EmptyState
+          title="No tenants"
+          description="Create a business to group users and stores."
+          action={
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setCreateOpen(true)}
+            >
+              Create tenant
+            </button>
+          }
+        />
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        {tenants.map((tenant) => {
+          const members = users.filter((user) => user.tenantId === tenant.id)
+          return (
+            <div key={tenant.id} className="card bg-base-100 shadow-sm">
+              <div className="card-body gap-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="card-title text-base">{tenant.name}</h2>
+                    <div className="mt-1 flex flex-wrap gap-2">
+                      <span className="badge badge-ghost">{tenant.userCount} member(s)</span>
+                      <span className="badge badge-ghost">{tenant.storeCount} store(s)</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => openAssign(tenant)}
+                    >
+                      Assign user
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setRenaming(tenant)}
+                    >
+                      Rename
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-error btn-outline btn-sm"
+                      onClick={() => {
+                        setDeleteError(null)
+                        setPendingDelete(tenant)
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-base-content/60">Members</p>
+                  {members.length === 0 ? (
+                    <p className="mt-1 text-sm text-base-content/60">No users assigned.</p>
+                  ) : (
+                    <ul className="mt-2 flex flex-col gap-1">
+                      {members.map((member) => (
+                        <li
+                          key={member.id}
+                          className="flex items-center justify-between gap-2 rounded-lg bg-base-200 px-3 py-1.5 text-sm"
+                        >
+                          <span className="truncate">
+                            {member.firstName} {member.lastName}{' '}
+                            <span className="text-base-content/60">{member.email}</span>
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs"
+                            disabled={memberBusyId === member.id}
+                            onClick={() => handleRemoveMember(tenant.id, member.id)}
+                          >
+                            {memberBusyId === member.id ? (
+                              <span className="loading loading-spinner loading-xs" />
+                            ) : (
+                              'Remove'
+                            )}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      <Modal open={createOpen} title="New tenant" onClose={() => setCreateOpen(false)}>
+        <NameForm
+          idPrefix="create-tenant"
+          label="Tenant name"
+          submitLabel="Create tenant"
+          onSubmit={async (name) => {
+            await tenantService.create({ name })
+            setCreateOpen(false)
+            tenantsResource.reload()
+          }}
+          onCancel={() => setCreateOpen(false)}
+        />
+      </Modal>
+
+      <Modal open={renaming !== null} title="Rename tenant" onClose={() => setRenaming(null)}>
+        {renaming && (
+          <NameForm
+            idPrefix="rename-tenant"
+            label="Tenant name"
+            initialName={renaming.name}
+            submitLabel="Save"
+            onSubmit={async (name) => {
+              await tenantService.update(renaming.id, { name })
+              setRenaming(null)
+              tenantsResource.reload()
+            }}
+            onCancel={() => setRenaming(null)}
+          />
+        )}
+      </Modal>
+
+      <Modal
+        open={assigning !== null}
+        title={`Assign user${assigning ? ` to ${assigning.name}` : ''}`}
+        onClose={() => setAssigning(null)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setAssigning(null)}
+              disabled={assignBusy}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={handleAssign}
+              disabled={assignBusy || !assignUserId}
+            >
+              {assignBusy ? <span className="loading loading-spinner loading-xs" /> : 'Assign'}
+            </button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <Alert messages={assignError ? [assignError] : null} />
+          <select
+            className="select w-full"
+            aria-label="User to assign"
+            value={assignUserId}
+            onChange={(event) => setAssignUserId(event.target.value)}
+          >
+            <option value="">Select a user…</option>
+            {assignableUsers.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.firstName} {user.lastName} ({user.email ?? user.id})
+              </option>
+            ))}
+          </select>
+          {assignableUsers.length === 0 && (
+            <p className="text-xs text-base-content/60">
+              Every user already belongs to this tenant.
+            </p>
+          )}
+          <p className="text-xs text-base-content/60">
+            The API assigns a user to one tenant; selecting a member of another tenant moves them.
+          </p>
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Delete tenant"
+        description={
+          pendingDelete
+            ? `Delete "${pendingDelete.name}"? The API refuses while the tenant still has users or stores.`
+            : ''
+        }
+        confirmLabel="Delete"
+        busy={deleteBusy}
+        error={deleteError}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={handleDelete}
+      />
+    </div>
+  )
+}

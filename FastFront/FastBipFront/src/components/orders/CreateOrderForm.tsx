@@ -1,0 +1,141 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { getErrorMessages } from '../../services/apiClient'
+import { orderService } from '../../services/orderService'
+import { useAsyncResource } from '../../hooks/useAsyncResource'
+import type { OrderResponse } from '../../types/order'
+import type { StoreResponse } from '../../types/store'
+import { Alert } from '../ui/Alert'
+import { OrderNumberPad } from './OrderNumberPad'
+
+const EMPTY_NUMBERS: number[] = []
+
+interface CreateOrderFormProps {
+  stores: StoreResponse[]
+  storeId: string
+  onStoreChange: (storeId: string) => void
+  onCreated: (order: OrderResponse) => void
+  /** Bump after a status change so numbers freed by completed/cancelled orders reappear. */
+  refreshKey?: number
+}
+
+export function CreateOrderForm({
+  stores,
+  storeId,
+  onStoreChange,
+  onCreated,
+  refreshKey = 0,
+}: CreateOrderFormProps) {
+  const loadNumbers = useCallback(
+    () =>
+      storeId
+        ? orderService.availableNumbers(storeId)
+        : Promise.resolve(EMPTY_NUMBERS),
+    [storeId],
+  )
+
+  const numbersResource = useAsyncResource(loadNumbers, `${storeId}:${refreshKey}`)
+  const numbers = numbersResource.data ?? EMPTY_NUMBERS
+
+  const [orderNumber, setOrderNumber] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [errors, setErrors] = useState<string[] | null>(null)
+
+  // Keep the selection valid as numbers are taken by other orders.
+  useEffect(() => {
+    setOrderNumber((current) => {
+      if (numbers.some((number) => String(number) === current)) return current
+      return numbers.length > 0 ? String(numbers[0]) : ''
+    })
+  }, [numbers])
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const validation: string[] = []
+    if (!storeId) validation.push('Select a store.')
+    if (!orderNumber) validation.push('Select an order number.')
+
+    if (validation.length > 0) {
+      setErrors(validation)
+      return
+    }
+
+    setBusy(true)
+    setErrors(null)
+    try {
+      const order = await orderService.create({ storeId, orderNumber })
+      onCreated(order)
+      numbersResource.reload()
+    } catch (error) {
+      setErrors(getErrorMessages(error))
+      numbersResource.reload()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const noNumbersLeft = !numbersResource.loading && numbers.length === 0
+
+  return (
+    <form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
+      <Alert messages={errors} />
+      <Alert messages={numbersResource.error ? [numbersResource.error] : null} />
+
+      <div className="flex flex-col gap-1 sm:max-w-xs">
+        <label className="text-sm font-medium" htmlFor="order-store">
+          Store <span className="text-error">*</span>
+        </label>
+        <select
+          id="order-store"
+          className="select w-full"
+          value={storeId}
+          disabled={busy || stores.length === 0}
+          onChange={(event) => onStoreChange(event.target.value)}
+        >
+          {stores.length === 0 && <option value="">No stores available</option>}
+          {stores.map((store) => (
+            <option key={store.id} value={store.id}>
+              {store.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="rounded-box border border-base-300 bg-base-200 p-3 sm:p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-baseline gap-3">
+            <span className="text-xs font-medium uppercase tracking-wide text-base-content/60">
+              Order number
+            </span>
+            <span className="font-mono text-3xl font-semibold tabular-nums text-primary">
+              {orderNumber || '—'}
+            </span>
+          </div>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={busy || !storeId || numbers.length === 0}
+          >
+            {busy ? <span className="loading loading-spinner loading-sm" /> : 'Create order'}
+          </button>
+        </div>
+
+        <OrderNumberPad
+          available={numbers}
+          value={orderNumber}
+          onChange={setOrderNumber}
+          disabled={busy}
+          loading={numbersResource.loading}
+        />
+      </div>
+
+      {noNumbersLeft && !numbersResource.error && (
+        <Alert variant="info">
+          All 30 numbers are in use for this store. Complete, cancel or wait for an order to age
+          out to free one.
+        </Alert>
+      )}
+    </form>
+  )
+}

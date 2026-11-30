@@ -1,0 +1,20 @@
+# Keep the build context small and never ship local state.
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.log
+.git
+.gitignore
+.vs
+.vscode
+**/TestResults
+FastBip.Tests
+AzulReportingBack
+api-tunnel.log
+front-tunnel.log
+
+# Exclude local development configuration
+**/appsettings.Development.json

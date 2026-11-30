@@ -1,0 +1,48 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# IDE
+.idea/
+.vscode/
+.freebuff/
+
+# .NET build output
+**/bin/
+**/obj/
+
+# Node
+**/node_modules/
+**/dist/
+
+# Logs
+*.log
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Certificates
+*.pfx
+*.pem
+
+# Test results
+**/TestResults/
+
+# Other projects and local files
+AzulReportingBack/
+
+# Local/obsolete project files
+/FastBip/Dockerfile
+/FastBip/.dockerignore
+/FastFront/package.json
+/FastFront/package-lock.json
+# Local development settings
+FastBip/appsettings.Development.json

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="FastBip.csproj" />
+  <Project Path="../FastBip.Tests/FastBip.Tests.csproj" />
+</Solution>

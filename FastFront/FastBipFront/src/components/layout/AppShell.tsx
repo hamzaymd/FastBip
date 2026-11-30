@@ -1,0 +1,78 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Outlet, useRouterState } from '@tanstack/react-router'
+import { useRole } from '../../hooks/useRole'
+import { Sidebar } from './Sidebar'
+import { Topbar } from './Topbar'
+import { navigationFor, pageTitle } from './navigation'
+
+/**
+ * SaaS workspace frame: fixed sidebar + sticky topbar on desktop, the same
+ * sidebar in a slide-over drawer on phones and tablets. Pages only render their
+ * own content, so the frame is the single place that owns navigation.
+ */
+export function AppShell() {
+  const { isAdmin, isEmployee } = useRole()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  const sections = useMemo(() => navigationFor({ isAdmin, isEmployee }), [isAdmin, isEmployee])
+  const title = pageTitle(sections, pathname)
+
+  // A navigation should always leave the drawer behind.
+  useEffect(() => setMenuOpen(false), [pathname])
+
+  // While the drawer is open, Escape closes it and the page behind stays put.
+  useEffect(() => {
+    if (!menuOpen) return
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKeyDown)
+
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
+
+  return (
+    <div className="min-h-screen bg-base-200">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-base-300 lg:block">
+        <Sidebar sections={sections} />
+      </aside>
+
+      <div className="flex min-h-screen flex-col lg:pl-64">
+        <Topbar title={title} onOpenMenu={() => setMenuOpen(true)} />
+
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto w-full max-w-6xl">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+
+      {menuOpen && (
+        <div className="lg:hidden">
+          <button
+            type="button"
+            aria-label="Close navigation"
+            className="fixed inset-0 z-40 bg-black/40"
+            onClick={() => setMenuOpen(false)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation"
+            className="fastbip-panel fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] border-r border-base-300 shadow-2xl"
+          >
+            <Sidebar sections={sections} onNavigate={() => setMenuOpen(false)} />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

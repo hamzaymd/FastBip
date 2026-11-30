@@ -1,0 +1,99 @@
+using FastBip.DTOs.Push;
+using FastBip.Errors;
+using FastBip.Services.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace FastBip.Controllers;
+
+// Public customer tracking endpoint.
+[ApiController]
+[Route("api/public/orders")]
+public class PublicOrderController : ControllerBase
+{
+    private readonly IOrderService _orderService;
+    private readonly IPushNotificationService _push;
+    private readonly ILogger<PublicOrderController> _logger;
+
+    public PublicOrderController(
+        IOrderService orderService,
+        IPushNotificationService push,
+        ILogger<PublicOrderController> logger)
+    {
+        _orderService = orderService;
+        _push = push;
+        _logger = logger;
+    }
+
+    // GET: api/public/orders/{token}
+    [HttpGet("{token}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetOrder(string token)
+    {
+        var order = await _orderService.GetOrderByTokenAsync(token);
+
+        if (order == null)
+            throw new NotFoundException("Order not found or expired.");
+
+        return Ok(order);
+    }
+
+// POST: api/public/orders/{token}/subscribe — the QR token is the credential.
+    [HttpPost("{token}/subscribe")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Subscribe(string token, [FromBody] PushSubscriptionDTO dto)
+    {
+        var orderId = await _orderService.GetActiveOrderIdAsync(token);
+
+        if (orderId is null)
+            throw new NotFoundException("Order not found or expired.");
+
+        if (!_push.IsConfigured)
+        {
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                new { message = "Push notifications are not configured on the server." });
+        }
+
+        await _push.SubscribeOrderAsync(orderId.Value, dto);
+
+        _logger.LogInformation(
+            "Customer device registered for order {OrderId} via {Host}.",
+            orderId,
+            EndpointHost(dto.Endpoint));
+
+        return Ok(new { message = "You will be notified when this order is ready." });
+    }
+
+    // DELETE: api/public/orders/{token}/subscribe
+    [HttpDelete("{token}/subscribe")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Unsubscribe(string token, [FromBody] PushUnsubscribeDTO dto)
+    {
+        var orderId = await _orderService.GetActiveOrderIdAsync(token);
+
+        if (orderId is null)
+            throw new NotFoundException("Order not found or expired.");
+
+        await _push.UnsubscribeOrderAsync(orderId.Value, dto.Endpoint);
+
+        return Ok(new { message = "This device will not be notified about this order." });
+    }
+
+    // POST: api/public/orders/{token}/ack — the customer has seen the order page.
+    [HttpPost("{token}/ack")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Acknowledge(string token)
+    {
+        var orderId = await _orderService.GetActiveOrderIdAsync(token);
+
+        if (orderId is not null)
+            await _orderService.AcknowledgeOrderPushAsync(orderId.Value);
+
+        return NoContent();
+    }
+
+    /// <summary>Host only: the endpoint path identifies the device.</summary>
+    private static string EndpointHost(string endpoint) =>
+        Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) ? uri.Host : "invalid";
+}

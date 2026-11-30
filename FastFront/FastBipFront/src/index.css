@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+@plugin "daisyui" {
+  themes: fastbip --default, fastbip-dark --prefersdark;
+}
+
+/* Light — warm beige surfaces with burgundy as the brand colour. */
+@plugin "daisyui/theme" {
+  name: "fastbip";
+  default: true;
+  prefersdark: false;
+  color-scheme: light;
+
+  --color-base-100: #fbf7f0;
+  --color-base-200: #f4ecdf;
+  --color-base-300: #e5d7c3;
+  --color-base-content: #2b211c;
+
+  --color-primary: #7a1f2b;
+  --color-primary-content: #fff6ec;
+  --color-secondary: #a8545f;
+  --color-secondary-content: #fff6ec;
+  --color-accent: #c7a252;
+  --color-accent-content: #2b211c;
+  --color-neutral: #3b2a23;
+  --color-neutral-content: #f7efe4;
+
+  --color-info: #3e6b8a;
+  --color-info-content: #f2f8fc;
+  --color-success: #3f6b4a;
+  --color-success-content: #f1f8f2;
+  --color-warning: #b5791e;
+  --color-warning-content: #fff8e8;
+  --color-error: #a32638;
+  --color-error-content: #fff3f3;
+
+  --radius-selector: 0.75rem;
+  --radius-field: 0.5rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* Dark — espresso surfaces with copper and stone instead of pink. */
+@plugin "daisyui/theme" {
+  name: "fastbip-dark";
+  default: false;
+  prefersdark: true;
+  color-scheme: dark;
+
+  --color-base-100: #201b18;
+  --color-base-200: #171311;
+  --color-base-300: #2d2723;
+  --color-base-content: #eee7dc;
+
+  /* Copper carries the brand warmth; the old rose read as pink on dark. */
+  --color-primary: #d09a63;
+  --color-primary-content: #241708;
+  --color-secondary: #9aab9f;
+  --color-secondary-content: #121814;
+  --color-accent: #d8b466;
+  --color-accent-content: #241c0d;
+  --color-neutral: #38312c;
+  --color-neutral-content: #eee7dc;
+
+  --color-info: #86aecb;
+  --color-info-content: #0f1920;
+  --color-success: #94b79b;
+  --color-success-content: #101a13;
+  --color-warning: #dfb25f;
+  --color-warning-content: #1f1709;
+  /* Terracotta rather than rose: still clearly an error, no pink cast. */
+  --color-error: #d97a66;
+  --color-error-content: #1d0f0b;
+
+  --radius-selector: 0.75rem;
+  --radius-field: 0.5rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* In-page push banner: slides in, then pulses until it is dismissed. */
+@keyframes fastbip-alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fastbip-alert-glow {
+  0%,
+  100% {
+    box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.5), 0 0 0 0 var(--color-primary);
+  }
+  50% {
+    box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.5), 0 0 0 8px transparent;
+  }
+}
+
+@keyframes fastbip-alert-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.7);
+  }
+}
+
+.fastbip-alert {
+  animation:
+    fastbip-alert-in 0.28s ease-out,
+    fastbip-alert-glow 1.6s ease-out infinite;
+}
+
+.fastbip-alert-dot {
+  animation: fastbip-alert-dot 1s ease-in-out infinite;
+}
+
+/* Mobile navigation drawer: slides in from the left edge. */
+@keyframes fastbip-panel-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.fastbip-panel {
+  animation: fastbip-panel-in 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fastbip-alert,
+  .fastbip-alert-dot,
+  .fastbip-panel {
+    animation: none;
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--color-base-200);
+  color: var(--color-base-content);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}

@@ -1,0 +1,47 @@
+/** Mirrors the OrderStatus enum in FastBip.Models.Order. */
+export type OrderStatus = 'Pending' | 'Preparing' | 'Ready' | 'Completed' | 'Cancelled'
+
+/** Mirrors FastBip.DTOs.Order.CreateOrderDTO. */
+export interface CreateOrderRequest {
+  storeId: string
+  orderNumber: string
+}
+
+/** Mirrors FastBip.DTOs.Order.OrderResponseDTO. */
+export interface OrderResponse {
+  id: string
+  storeId: string
+  orderNumber: string
+  status: OrderStatus
+  customerUrl: string
+  createdAt: string
+  expiresAt: string
+  /** Account that took the order. */
+  takenByUserId: string | null
+  takenByName: string | null
+}
+
+/** Mirrors FastBip.DTOs.Order.OrderListItemDTO. */
+export interface OrderListItem {
+  id: string
+  storeId: string
+  storeName: string
+  orderNumber: string
+  status: OrderStatus
+  createdAt: string
+  readyAt: string | null
+  /** Customer tracking URL, empty for orders created before tokens were stored. */
+  customerUrl: string
+  /** Account that took the order; null on orders created before this was tracked. */
+  takenByUserId: string | null
+  takenByName: string | null
+}
+
+/** Mirrors FastBip.DTOs.Order.PublicOrderResponseDTO. */
+export interface PublicOrderResponse {
+  storeName: string
+  orderNumber: string
+  status: OrderStatus
+  createdAt: string
+  expiresAt: string
+}

@@ -1,0 +1,190 @@
+using FastBip.DTOs.Order;
+using FastBip.Errors;
+using FastBip.Models;
+using FastBip.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace FastBip.Tests.Unit;
+
+/// <summary>
+/// Unit tests for the order rules that drive notifications: which status changes
+/// are legal, what is queued when an order becomes ready, what the customer ack
+/// stops, and how the public QR token resolves to an order.
+/// <para>
+/// Every call passes <c>isAdmin: true</c>, so the store-access check is satisfied
+/// without a signed-in user: these tests are about the order rules, not auth.
+/// </para>
+/// </summary>
+public sealed class OrderServiceTests : IDisposable
+{
+    private const string ActorId = "test-admin";
+
+    private readonly OrderServiceFixture _fixture = new();
+
+    public void Dispose() => _fixture.Dispose();
+
+    [Fact]
+    public async Task MarkingReady_AlertsStaffOnceAndTheCustomerRepeatedly()
+    {
+        var store = await TestData.SeedStoreAsync(_fixture.Context);
+        var created = await CreateOrderAsync(store, "7");
+        _fixture.Queue.Calls.Clear(); // drop the "new order" staff alert
+
+        var updated = await _fixture.Service.ChangeStatusAsync(
+            created.Id, OrderStatus.Ready, ActorId, isAdmin: true);
+
+        Assert.NotNull(updated);
+        Assert.Equal("Ready", updated!.Status);
+        Assert.NotNull(updated.ReadyAt);
+
+        // Staff: one alert, because the order board is already in front of them.
+        var staffAlert = Assert.Single(_fixture.Queue.Calls, call => call.StoreId == store.Id);
+        Assert.Equal(1, staffAlert.Alerts);
+        Assert.Equal($"/orders", staffAlert.Payload.Url);
+
+        // Customer: 15 deliveries, because a phone may be in a pocket or on silent.
+        var customerAlert = Assert.Single(_fixture.Queue.Calls, call => call.OrderId == created.Id);
+        Assert.Equal(15, customerAlert.Alerts);
+        Assert.Equal($"/order/{Token(created)}", customerAlert.Payload.Url);
+        Assert.Equal($"order-ready-{created.Id}", customerAlert.Payload.Tag);
+    }
+
+    [Fact]
+    public async Task MarkingPreparing_DoesNotNotifyTheCustomer()
+    {
+        var store = await TestData.SeedStoreAsync(_fixture.Context);
+        var created = await CreateOrderAsync(store, "9");
+        _fixture.Queue.Calls.Clear();
+
+        await _fixture.Service.ChangeStatusAsync(
+            created.Id, OrderStatus.Preparing, ActorId, isAdmin: true);
+
+        Assert.Empty(_fixture.Queue.Calls);
+    }
+
+    [Fact]
+    public async Task IllegalStatusChanges_AreRejected()
+    {
+        var store = await TestData.SeedStoreAsync(_fixture.Context);
+        var created = await CreateOrderAsync(store, "8");
+
+        // Pending → Completed skips the pickup step.
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            _fixture.Service.ChangeStatusAsync(created.Id, OrderStatus.Completed, ActorId, isAdmin: true));
+
+        await _fixture.Service.ChangeStatusAsync(created.Id, OrderStatus.Ready, ActorId, isAdmin: true);
+
+        // Ready → Ready is not a move, and a ready order cannot go back to preparing.
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            _fixture.Service.ChangeStatusAsync(created.Id, OrderStatus.Ready, ActorId, isAdmin: true));
+
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            _fixture.Service.ChangeStatusAsync(created.Id, OrderStatus.Preparing, ActorId, isAdmin: true));
+    }
+
+    [Fact]
+    public async Task Acknowledge_StopsOnlyThePendingAlertsOfThatOrder()
+    {
+        var store = await TestData.SeedStoreAsync(_fixture.Context);
+        var created = await CreateOrderAsync(store, "10");
+
+        var pendingMine = Pending(created.Id);
+        var pendingOtherOrder = Pending(Guid.NewGuid());
+        var alreadyFinished = Pending(created.Id, completedAt: DateTime.UtcNow.AddMinutes(-5));
+
+        _fixture.Context.PushOutbox.AddRange(pendingMine, pendingOtherOrder, alreadyFinished);
+        await _fixture.Context.SaveChangesAsync();
+
+        await _fixture.Service.AcknowledgeOrderPushAsync(created.Id);
+
+        // ExecuteUpdate bypasses the change tracker, so read the rows back fresh.
+        await using var context = _fixture.Database.CreateContext();
+        var rows = await context.PushOutbox
+            .AsNoTracking()
+            .ToDictionaryAsync(item => item.Id);
+
+        Assert.NotNull(rows[pendingMine.Id].CompletedAt);
+        Assert.NotNull(rows[pendingMine.Id].AcknowledgedAt);
+
+        // Another order keeps its repeats.
+        Assert.Null(rows[pendingOtherOrder.Id].CompletedAt);
+
+        // An already completed row is left exactly as it was.
+        Assert.Equal(alreadyFinished.CompletedAt, rows[alreadyFinished.Id].CompletedAt);
+    }
+
+    [Fact]
+    public async Task PublicToken_ResolvesUntilTheLinkExpires()
+    {
+        var store = await TestData.SeedStoreAsync(_fixture.Context);
+        var created = await CreateOrderAsync(store, "11");
+        var token = Token(created);
+
+        var lookup = await _fixture.Service.GetOrderByTokenAsync(token);
+
+        Assert.NotNull(lookup);
+        Assert.Equal("11", lookup!.OrderNumber);
+        Assert.Equal("Pending", lookup.Status);
+        Assert.Equal(store.Name, lookup.StoreName);
+        Assert.Equal(created.Id, await _fixture.Service.GetActiveOrderIdAsync(token));
+
+        // The retention job deletes old orders; an expired link must already be gone.
+        var order = await _fixture.Context.Orders.SingleAsync(row => row.Id == created.Id);
+        order.ExpiresAt = DateTime.UtcNow.AddMinutes(-1);
+        await _fixture.Context.SaveChangesAsync();
+
+        Assert.Null(await _fixture.Service.GetOrderByTokenAsync(token));
+        Assert.Null(await _fixture.Service.GetActiveOrderIdAsync(token));
+
+        Assert.Null(await _fixture.Service.GetOrderByTokenAsync("   "));
+        Assert.Null(await _fixture.Service.GetOrderByTokenAsync("not-a-real-token"));
+    }
+
+    [Theory]
+    [InlineData("01")]   // one number must have one representation
+    [InlineData("0")]
+    [InlineData("31")]
+    [InlineData("abc")]
+    [InlineData("")]
+    public async Task CreateOrder_RejectsMalformedNumbers(string number)
+    {
+        var store = await TestData.SeedStoreAsync(_fixture.Context);
+
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            _fixture.Service.CreateOrderAsync(
+                new CreateOrderDTO { StoreId = store.Id, OrderNumber = number },
+                ActorId,
+                isAdmin: true));
+    }
+
+    [Fact]
+    public async Task CreateOrder_RejectsANumberAnActiveOrderUses()
+    {
+        var store = await TestData.SeedStoreAsync(_fixture.Context);
+        await CreateOrderAsync(store, "12");
+
+        await Assert.ThrowsAsync<BadRequestException>(() => CreateOrderAsync(store, "12"));
+    }
+
+    // ── Helpers ─────────────────────────────────────────────────────
+
+    private Task<OrderResponseDTO> CreateOrderAsync(Store store, string number) =>
+        _fixture.Service.CreateOrderAsync(
+            new CreateOrderDTO { StoreId = store.Id, OrderNumber = number },
+            ActorId,
+            isAdmin: true);
+
+    private static string Token(OrderResponseDTO order) => order.CustomerUrl.Split('/').Last();
+
+    private static PushOutboxItem Pending(Guid orderId, DateTime? completedAt = null) => new()
+    {
+        OrderId = orderId,
+        Title = "Order is ready",
+        Body = "Your order is ready for pickup.",
+        Url = "/order/token",
+        Tag = $"order-ready-{orderId}",
+        RemainingAlerts = 3,
+        CompletedAt = completedAt
+    };
+}

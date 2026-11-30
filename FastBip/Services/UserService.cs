@@ -1,0 +1,184 @@
+﻿using FastBip.Data;
+using FastBip.Models;
+using FastBip.Services.Interfaces;
+using FastBip.DTOs.Users;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace FastBip.Services
+{
+    public class UserService : IUserService
+    {
+        private readonly UserManager<AppUser> _userManager;
+        private readonly RoleManager<IdentityRole> _roleManager;   // ← fixed generic
+        private readonly ApplicationDbContext _context;
+
+        public UserService(
+            UserManager<AppUser> userManager,
+            RoleManager<IdentityRole> roleManager,
+            ApplicationDbContext context)
+        {
+            _userManager = userManager;
+            _roleManager = roleManager;
+            _context = context;
+        }
+
+        public async Task<List<UserResponseDTO>> GetListUsersAsync()
+        {
+            var users = await _userManager.Users
+                .Select(user => new UserResponseDTO
+                {
+                    Id = user.Id,
+                    FirstName = user.FirstName,
+                    LastName = user.LastName,
+                    Email = user.Email,
+                    TenantId = user.TenantId
+                })
+                .ToListAsync();
+
+            var links = await _context.RestaurantEmployees
+                .AsNoTracking()
+                .Select(e => new { e.UserId, e.RestaurantId })
+                .ToListAsync();
+
+            var storesByUser = links
+                .GroupBy(l => l.UserId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(l => l.RestaurantId.ToString()).ToList());
+
+            foreach (var user in users)
+            {
+                user.EmployeeIds = storesByUser.TryGetValue(user.Id, out var storeIds)
+                    ? storeIds
+                    : new List<string>();
+            }
+
+            return users;
+        }
+
+        public async Task<UserResponseDTO?> GetUserByIdAsync(string id)   // ← nullable
+        {
+            var user = await _userManager.FindByIdAsync(id);
+            if (user is null) return null;
+
+            var employeeStoreIds = (await _context.RestaurantEmployees
+                .AsNoTracking()
+                .Where(e => e.UserId == user.Id)
+                .Select(e => e.RestaurantId)
+                .ToListAsync())
+                .Select(id => id.ToString())
+                .ToList();
+
+            return new UserResponseDTO
+            {
+                Id = user.Id,
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+                Email = user.Email,
+                TenantId = user.TenantId,
+                EmployeeIds = employeeStoreIds
+            };
+        }
+
+        public async Task<UserResponseDTO?> UpdateProfileAsync(string userId, UpdateProfileDTO info)
+        {
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user is null) return null;
+
+            user.FirstName = info.FirstName;
+            user.LastName = info.LastName;
+
+            if (!string.IsNullOrWhiteSpace(info.Email) &&
+                !string.Equals(user.Email, info.Email, StringComparison.OrdinalIgnoreCase))
+            {
+                var token = await _userManager.GenerateChangeEmailTokenAsync(user, info.Email);
+                var result = await _userManager.ChangeEmailAsync(user, info.Email, token);
+                if (!result.Succeeded) return null;
+            }
+            else
+            {
+                var result = await _userManager.UpdateAsync(user);
+                if (!result.Succeeded) return null;
+            }
+
+            return new UserResponseDTO
+            {
+                Id = user.Id,
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+                Email = user.Email,
+                TenantId = user.TenantId
+            };
+        }
+
+        public async Task<bool> DeactivateUserAsync(string id)
+        {
+            var user = await _userManager.FindByIdAsync(id);
+            if (user is null) return false;
+
+            if (user.IsDeactivated) return true;
+
+            user.IsDeactivated = true;
+
+            var result = await _userManager.UpdateAsync(user);
+            return result.Succeeded;
+        }
+
+        public async Task<bool> DeleteUserAsync(string id)
+        {
+            var user = await _userManager.FindByIdAsync(id);
+            if (user is null) return false;
+
+            var result = await _userManager.DeleteAsync(user);
+            return result.Succeeded;
+        }
+
+        public async Task<bool> ChangePasswordAsync(string userId, ChangePasswordDTO dto)
+        {
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user is null) return false;
+
+            if (dto.NewPassword != dto.ConfirmNewPassword) return false;
+
+            var result = await _userManager.ChangePasswordAsync(
+                user, dto.CurrentPassword, dto.NewPassword);
+
+            return result.Succeeded;
+        }
+
+        public async Task<bool> ChangeUserRoleAsync(string userId, string newRole)
+        {
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user is null) return false;
+
+            if (!await _roleManager.RoleExistsAsync(newRole)) return false;
+
+            var currentRoles = await _userManager.GetRolesAsync(user);
+
+            if (currentRoles.Count == 1 && currentRoles[0] == newRole)
+                return true;
+
+            var toRemove = currentRoles.Where(r => r != newRole).ToList();
+            if (toRemove.Count > 0)
+            {
+                var removeResult = await _userManager.RemoveFromRolesAsync(user, toRemove);
+                if (!removeResult.Succeeded) return false;
+            }
+
+            if (currentRoles.Contains(newRole)) return true;
+
+            var addResult = await _userManager.AddToRoleAsync(user, newRole);
+            return addResult.Succeeded;
+        }
+
+        public async Task<string?> GetUserRole(string userId)
+        {
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user is null) return null;
+
+            var roles = await _userManager.GetRolesAsync(user);
+            return roles.FirstOrDefault();
+        }
+    }
+}

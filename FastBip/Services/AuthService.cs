@@ -1,0 +1,212 @@
+﻿using FastBip.Data;
+using FastBip.DTOs.Auth;
+using FastBip.Errors;
+using FastBip.Models;
+using FastBip.Services.Interfaces;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using System.IdentityModel.Tokens.Jwt;
+using System.Runtime.CompilerServices;
+
+namespace FastBip.Services
+{
+    public class AuthService : IAuthService
+    {
+        /// <summary>Length of the self-service trial every new workspace starts on.</summary>
+        private const int TrialDays = 14;
+
+        private readonly UserManager<AppUser> _userManager;
+        private readonly SignInManager<AppUser> _signInManager;
+        private readonly IJWTService _jwtTokenService;
+        private readonly ITokenBlacklistService _blacklist;
+        private readonly IRefreshTokenService _refreshTokens;
+        private readonly ApplicationDbContext _context;
+
+        public AuthService(
+            UserManager<AppUser> userManager,
+            SignInManager<AppUser> signInManager,
+            IJWTService jwtTokenService,
+            ITokenBlacklistService blacklist,
+            IRefreshTokenService refreshTokens,
+            ApplicationDbContext context)
+        {
+            _userManager = userManager;
+            _signInManager = signInManager;
+            _jwtTokenService = jwtTokenService;
+            _blacklist = blacklist;
+            _refreshTokens = refreshTokens;
+            _context = context;
+        }
+
+        public async Task<IdentityResult> RegisterAsync(RegisterDTO registerDTO)
+        {
+            var user = new AppUser
+            {
+                UserName = registerDTO.Username,
+                Email = registerDTO.Email,
+                FirstName = registerDTO.FirstName,
+                LastName = registerDTO.LastName,
+            };
+
+            var result = await _userManager.CreateAsync(user, registerDTO.Password);
+            if (!result.Succeeded)
+                return result;
+
+            // Signup is the start of a workspace, not just an account: a user who
+            // lands in the app without a tenant cannot create stores, and every
+            // screen would have to special-case the empty state. The trial tenant
+            // is written together with the owner link (same DbContext, one save).
+            var now = DateTime.UtcNow;
+
+            var tenant = new Tenant
+            {
+                Id = Guid.NewGuid(),
+                Name = WorkspaceName(registerDTO),
+                Plan = TenantPlan.Trial,
+                Status = SubscriptionStatus.Trialing,
+                TrialEndsAt = now.AddDays(TrialDays),
+                CreatedAt = now
+            };
+
+            try
+            {
+                var roleResult = await _userManager.AddToRoleAsync(user, "Client");
+                if (!roleResult.Succeeded)
+                {
+                    await _userManager.DeleteAsync(user);
+                    return roleResult;
+                }
+
+                _context.Tenants.Add(tenant);
+                user.TenantId = tenant.Id;
+
+                var attach = await _userManager.UpdateAsync(user);
+                if (!attach.Succeeded)
+                {
+                    await _userManager.DeleteAsync(user);
+                    return attach;
+                }
+            }
+            catch
+            {
+                // A role that was never seeded, or any other failure, must not
+                // leave an account behind without a workspace.
+                var entry = _context.Entry(tenant);
+                if (entry.State == EntityState.Added) entry.State = EntityState.Detached;
+
+                await _userManager.DeleteAsync(user);
+                throw;
+            }
+
+            return IdentityResult.Success;
+        }
+
+        /// <summary>Business name when given, otherwise a workspace named after the owner.</summary>
+        private static string WorkspaceName(RegisterDTO registerDTO)
+        {
+            var business = registerDTO.BusinessName?.Trim();
+            if (!string.IsNullOrEmpty(business))
+                return business;
+
+            var owner = $"{registerDTO.FirstName} {registerDTO.LastName}".Trim();
+            if (string.IsNullOrEmpty(owner))
+                owner = registerDTO.Username.Trim();
+
+            return $"{owner}'s business";
+        }
+
+        public async Task<AuthTokensDTO> LoginAsync(LoginDTO loginDTO)
+        {
+            if (string.IsNullOrWhiteSpace(loginDTO.Email) &&
+                string.IsNullOrWhiteSpace(loginDTO.Username))
+            {
+                throw new InvalidCredentialsException("Email or username is required.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(loginDTO.Email) &&
+                !string.IsNullOrWhiteSpace(loginDTO.Username))
+            {
+                throw new InvalidCredentialsException("Provide only one identifier.");
+            }
+
+            AppUser? user = !string.IsNullOrWhiteSpace(loginDTO.Email)
+                ? await _userManager.FindByEmailAsync(loginDTO.Email)
+                : await _userManager.FindByNameAsync(loginDTO.Username!);
+
+                        if (user is null)
+                throw new InvalidCredentialsException("Invalid credentials.");
+
+            if (user.IsDeactivated)
+                throw new InvalidCredentialsException("This account has been banned.");
+
+            var result = await _signInManager.CheckPasswordSignInAsync(
+                user, loginDTO.Password, lockoutOnFailure: true);
+
+            if (!result.Succeeded)
+                throw new InvalidCredentialsException("Invalid credentials.");
+
+            // No write here: signing in is a read, and a save per login put a
+            // row lock on the hot path for a flag nothing reads.
+
+            var accessToken = await _jwtTokenService.GenerateTokenAsync(user);
+            var refreshToken = await _refreshTokens.GenerateRefreshTokenAsync(user);
+
+            return new AuthTokensDTO
+            {
+                Token = accessToken,
+                RefreshToken = refreshToken
+            };
+        }
+
+        public async Task<AuthTokensDTO?> RefreshAsync(string refreshToken)
+        {
+            if (string.IsNullOrWhiteSpace(refreshToken))
+                return null;
+
+            var user = await _refreshTokens.GetUserAsync(refreshToken);
+
+            if (user is null || user.IsDeactivated)
+                return null;
+
+            if (!await _refreshTokens.ValidateRefreshTokenAsync(refreshToken, user))
+                return null;
+
+            var accessToken = await _jwtTokenService.GenerateTokenAsync(user);
+
+            // Rotation: the presented token is single-use.
+            await _refreshTokens.RevokeRefreshTokenAsync(refreshToken);
+
+            var newRefreshToken = await _refreshTokens.GenerateRefreshTokenAsync(user);
+
+            return new AuthTokensDTO
+            {
+                Token = accessToken,
+                RefreshToken = newRefreshToken
+            };
+        }
+
+        public async Task LogoutAsync(string token, string? refreshToken = null)
+        {
+            var handler = new JwtSecurityTokenHandler();
+            if (!handler.CanReadToken(token))
+                return;
+
+            var jwt = handler.ReadJwtToken(token);
+
+            var jti = jwt.Claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Jti)?.Value;
+            if (jti is not null)
+            {
+                _blacklist.Blacklist(jti, jwt.ValidTo);
+            }
+
+            if (!string.IsNullOrWhiteSpace(refreshToken))
+            {
+                await _refreshTokens.RevokeRefreshTokenAsync(refreshToken);
+            }
+
+            // No-op for JWT, but harmless if cookie auth is ever enabled
+            await _signInManager.SignOutAsync();
+        }
+
+    }
+}

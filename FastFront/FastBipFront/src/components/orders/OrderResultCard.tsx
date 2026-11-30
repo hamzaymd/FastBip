@@ -1,0 +1,98 @@
+import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import type { OrderResponse, OrderStatus } from '../../types/order'
+import { OrderQrCode } from './OrderQrCode'
+import { OrderStatusBadge } from './OrderStatusBadge'
+import { actionsForStatus } from './orderStatusActions'
+
+interface OrderResultCardProps {
+  order: OrderResponse
+  busyAction: OrderStatus | null
+  onAction: (target: OrderStatus) => void
+}
+
+function formatDate(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+}
+
+export function OrderResultCard({ order, busyAction, onAction }: OrderResultCardProps) {
+  const [copied, setCopied] = useState(false)
+  const token = order.customerUrl.split('/order/').pop() ?? ''
+  const actions = actionsForStatus(order.status)
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(order.customerUrl)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // Clipboard access can be denied; the URL stays selectable in the field.
+    }
+  }
+
+  return (
+    <div className="card bg-base-100 shadow-sm">
+      <div className="card-body gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="card-title text-base">Order #{order.orderNumber}</h3>
+          <OrderStatusBadge status={order.status} />
+        </div>
+
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+          <OrderQrCode value={order.customerUrl} />
+
+          <div className="flex flex-1 flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <span className="text-xs uppercase tracking-wide text-base-content/60">
+                Customer link
+              </span>
+              <div className="flex gap-2">
+                <input className="input input-sm w-full" readOnly value={order.customerUrl} />
+                <button type="button" className="btn btn-sm" onClick={handleCopy}>
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+              </div>
+              {token && (
+                <Link to="/order/$token" params={{ token }} className="link link-primary text-sm">
+                  Open the customer view
+                </Link>
+              )}
+            </div>
+
+            <dl className="grid gap-2 text-xs text-base-content/60 sm:grid-cols-2">
+              <div>
+                <dt className="uppercase tracking-wide">Created</dt>
+                <dd>{formatDate(order.createdAt)}</dd>
+              </div>
+              <div>
+                <dt className="uppercase tracking-wide">Link valid until</dt>
+                <dd>{formatDate(order.expiresAt)}</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+
+        {actions.length > 0 && (
+          <div className="flex flex-wrap justify-end gap-2">
+            {actions.map((action) => (
+              <button
+                key={action.target}
+                type="button"
+                className={`btn btn-sm ${action.className}`}
+                onClick={() => onAction(action.target)}
+                disabled={busyAction !== null}
+              >
+                {busyAction === action.target ? (
+                  <span className="loading loading-spinner loading-xs" />
+                ) : (
+                  action.label
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

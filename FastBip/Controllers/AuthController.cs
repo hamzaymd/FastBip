@@ -1,0 +1,80 @@
+﻿using FastBip.DTOs.Auth;
+using FastBip.Services.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+
+namespace FastBip.Controllers
+{
+    [ApiController]
+    [Route("api/[controller]")]
+    public class AuthController : ControllerBase
+    {
+        private readonly IAuthService _authService;
+
+        public AuthController(IAuthService authService)
+        {
+            _authService = authService;
+        }
+
+        [HttpPost("login")]
+        [AllowAnonymous]
+        public async Task<IActionResult> Login([FromBody] LoginDTO loginDTO)
+        {
+            // Bad credentials throw InvalidCredentialsException, which the shared
+            // middleware renders as 401 ProblemDetails.
+            var tokens = await _authService.LoginAsync(loginDTO);
+            return Ok(tokens);
+        }
+
+        // POST: api/Auth/refresh — exchange a refresh token for a fresh pair.
+        [HttpPost("refresh")]
+        [AllowAnonymous]
+        public async Task<IActionResult> Refresh([FromBody] RefreshTokenRequestDTO dto)
+        {
+            var tokens = await _authService.RefreshAsync(dto.RefreshToken);
+
+            if (tokens is null)
+            {
+                return Unauthorized(new
+                {
+                    error = "Refresh token is invalid or expired. Sign in again."
+                });
+            }
+
+            return Ok(tokens);
+        }
+
+        [HttpPost("register")]
+        [AllowAnonymous]
+        public async Task<IActionResult> Register([FromBody] RegisterDTO registerDTO)
+        {
+            var result = await _authService.RegisterAsync(registerDTO);
+
+            if (!result.Succeeded)
+                return BadRequest(new { errors = result.Errors.Select(e => e.Description) });
+
+            return Ok(new { message = "Registration successful." });
+        }
+
+        [HttpPost("logout")]
+        [Authorize]
+        public async Task<IActionResult> Logout(
+            [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)]
+            RefreshTokenRequestDTO? dto = null)
+        {
+            // Extract the raw bearer token from the Authorization header
+            var authHeader = Request.Headers.Authorization.ToString();
+            if (string.IsNullOrWhiteSpace(authHeader) ||
+                !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            {
+                return Unauthorized();
+            }
+
+            var token = authHeader["Bearer ".Length..].Trim();
+
+            await _authService.LogoutAsync(token, dto?.RefreshToken);
+            return Ok(new { message = "Logged out successfully." });
+        }
+    }
+}
