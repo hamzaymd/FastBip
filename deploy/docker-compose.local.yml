@@ -1,0 +1,13 @@
+# Local testing only — no domain, no TLS.
+# App: http://localhost:8084
+# PostgreSQL: localhost:15432
+
+services:
+  app:
+    environment:
+      Frontend__BaseUrl: http://localhost:8084
+      Cors__AllowedOrigins__0: http://localhost:8084
+
+  postgres:
+    ports:
+      - "127.0.0.1:15432:5432"

@@ -145,9 +145,14 @@ export function PushNotificationsCard() {
     }
   }
 
-  const iosNeedsInstall = Boolean(state?.ios && !state?.standalone)
+  // iOS below 16.4 has no Web Push API at all, so adding the site to the Home
+  // Screen would not help: say so instead of pointing at the install steps.
+  const iosTooOld = Boolean(
+    state?.ios && state?.iosVersion != null && state.iosVersion < 16.4,
+  )
+  const iosNeedsInstall = Boolean(state?.ios && !state?.standalone && !iosTooOld)
   const canEnable =
-    state?.supported && state?.serverEnabled && !iosNeedsInstall && !state?.subscribed
+    state?.supported && state?.serverEnabled && !iosNeedsInstall && !iosTooOld && !state?.subscribed
 
   return (
     <div className="card bg-base-100 shadow-sm">
@@ -223,6 +228,14 @@ export function PushNotificationsCard() {
           <Alert variant="info">
             This browser does not support push notifications. Install FastBip or use Chrome,
             Edge, Firefox or Safari on a phone.
+          </Alert>
+        )}
+
+        {iosTooOld && (
+          <Alert variant="info">
+            This iPhone or iPad runs iOS {state?.iosVersion?.toFixed(1)}. Web push needs iOS
+            16.4 or newer (Settings → General → Software Update). Until then the order page
+            still refreshes by itself every few seconds while it is open.
           </Alert>
         )}
 

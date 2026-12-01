@@ -1,4 +1,7 @@
 <Solution>
   <Project Path="FastBip.csproj" />
   <Project Path="../FastBip.Tests/FastBip.Tests.csproj" />
+  <!-- One-off SQL Server → PostgreSQL account copy; in the solution so a plain
+       `dotnet build FastBip.slnx` keeps it compiling. -->
+  <Project Path="../tools/FastBip.AccountMigration/FastBip.AccountMigration.csproj" />
 </Solution>

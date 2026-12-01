@@ -44,8 +44,11 @@ export function PublicOrderPage() {
   }, [isActive, reload])
 
   // Seeing this page stops the repeated "order is ready" alerts the server sends
-  // while the customer has not opened it.
+
+  // Only acknowledge when the customer can actually see that the order is ready.
   useEffect(() => {
+    if (order?.status !== 'Ready') return
+
     const acknowledge = () => {
       if (document.visibilityState !== 'visible') return
 
@@ -59,7 +62,8 @@ export function PublicOrderPage() {
     document.addEventListener('visibilitychange', acknowledge)
 
     return () => document.removeEventListener('visibilitychange', acknowledge)
-  }, [token])
+  }, [order?.status, token])
+
 
   // A customer who opens the link after the status change never saw the push,
   // so the page raises the same banner itself (deduplicated with the push).

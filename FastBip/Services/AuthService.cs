@@ -40,6 +40,17 @@ namespace FastBip.Services
 
         public async Task<IdentityResult> RegisterAsync(RegisterDTO registerDTO)
         {
+            // Workspace names are unique. Checking before the account is created
+            // turns a raw constraint violation into a 400 the user can act on, and
+            // never leaves an account behind without a workspace.
+            var workspaceName = WorkspaceName(registerDTO);
+
+            if (await _context.Tenants.AnyAsync(tenant => tenant.Name == workspaceName))
+            {
+                throw new BadRequestException(
+                    "A workspace with that name already exists. Choose another business name.");
+            }
+
             var user = new AppUser
             {
                 UserName = registerDTO.Username,
@@ -61,7 +72,7 @@ namespace FastBip.Services
             var tenant = new Tenant
             {
                 Id = Guid.NewGuid(),
-                Name = WorkspaceName(registerDTO),
+                Name = workspaceName,
                 Plan = TenantPlan.Trial,
                 Status = SubscriptionStatus.Trialing,
                 TrialEndsAt = now.AddDays(TrialDays),

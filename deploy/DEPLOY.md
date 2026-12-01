@@ -1,0 +1,170 @@
+# Deploying FastBip (app mode, SQL Server) to a VPS
+
+Three containers: the API + built SPA (`app`), PostgreSQL (`postgres`) and
+Caddy, which terminates HTTPS for the subdomain and proxies to the app.
+
+The repository's root `Dockerfile` is shared with the portfolio demo. Here it is
+built with `VITE_DEMO_MODE=false` and every `Demo__*` / SQLite value is
+overridden, so this stack is the real app: PostgreSQL with migrations, no seeded
+data, no Swagger UI.
+
+## 1. Prerequisites
+
+- A VPS with Docker Engine and the Compose plugin. **1 GB RAM is enough**:
+  PostgreSQL needs about 100 MB, where SQL Server Express wanted roughly 2 GB.
+- Ports **80** and **443** free on the host (Caddy needs both for the
+  certificate challenge and for HTTPS).
+- A DNS `A` record for the subdomain pointing at the VPS IP. Caddy only issues a
+  certificate once the name resolves to this server.
+
+## 2. Get the code on the server
+
+```bash
+sudo mkdir -p /opt/fastbip && sudo chown "$USER" /opt/fastbip
+git clone <your-repo-url> /opt/fastbip
+cd /opt/fastbip/deploy
+```
+
+## 3. Fill in the environment file
+
+`deploy/.env` is gitignored. `deploy/.env.example` documents every key.
+
+```bash
+cp .env.example .env    # only when .env does not exist yet
+nano .env
+```
+
+| Variable | What it is |
+| --- | --- |
+| `APP_HOST` | The public subdomain, e.g. `fastbip.example.com`. No scheme. |
+| `POSTGRES_PASSWORD` | Password for the bundled PostgreSQL account. |
+| `CONNECTION_STRING` | Points at the `postgres` service; change only this line to use a managed PostgreSQL. |
+| `JWT_SECRET_KEY` | Token signing key, 32+ bytes. Changing it signs everyone out. |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Web Push key pair. Rotating them makes every device re-subscribe. |
+| `VAPID_SUBJECT` | `mailto:` address on a resolving domain, or the app's own https origin. Apple rejects placeholders such as `.local` or `localhost`. |
+
+Generate missing values with:
+
+```bash
+openssl rand -base64 48          # JWT_SECRET_KEY
+npx web-push generate-vapid-keys # VAPID keys
+```
+
+## 4. Start it
+
+```bash
+docker compose up -d --build
+docker compose logs -f app
+```
+
+The first boot applies the EF Core migrations to the empty database, so give it
+a minute after SQL Server reports healthy.
+
+## 5. Check it
+
+```bash
+curl -i https://<APP_HOST>/health          # 200 Healthy once the DB answers
+docker compose ps                          # all three services Up
+```
+
+Then open `https://<APP_HOST>`, register a workspace, and create an order to see
+the QR/order link and a push device subscription.
+
+## Day-to-day
+
+```bash
+docker compose pull && docker compose up -d --build   # redeploy
+docker compose logs -f app                            # API logs
+docker compose down                                   # stop (data volumes kept)
+```
+
+`docker compose down -v` deletes the database volume as well — only do that when
+you mean to start from an empty database.
+
+## Using an existing reverse proxy or SQL Server
+
+- **Ports 80/443 already taken** (for example by the portfolio's nginx): drop the
+  `caddy` service and its `ports:` from `docker-compose.yml`, change `app` from
+  `expose: 8080` to `ports: ["127.0.0.1:8080:8080"]`, and add an nginx `server`
+  block for the subdomain with `proxy_pass http://127.0.0.1:8080;` plus the usual
+  `proxy_set_header Host $host;` — TLS then stays with whatever already owns 443.
+- **Managed PostgreSQL**: delete the `postgres` service and its volume, remove
+  the `depends_on` block from `app`, and set `CONNECTION_STRING` to that server
+  (usually with `SSL Mode=Require`).
+
+## Running it locally (no domain, no TLS)
+
+`docker-compose.local.yml` is a testing-only override: it publishes the API on
+`http://localhost:8080` and PostgreSQL on `127.0.0.1:15432` (5432 is reserved on
+some Windows machines), and points the app's public URL at the loopback origin.
+
+```bash
+cd deploy
+# name the services: Caddy only belongs in front on the VPS and needs port 80
+# (some Windows machines have it in a reserved range)
+docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build postgres app
+```
+
+Then open <http://localhost:8080> and sign in. Never use that override on the
+VPS: plain `docker compose up` keeps the database off the host network and puts
+Caddy in front.
+
+Running the API with `dotnet run` instead? It reads `appsettings.json`, which
+points at `localhost:15432` with the `fastbip` user — override the password with
+the one from `deploy/.env`:
+
+```bash
+ConnectionStrings__DefaultConnection="Host=localhost;Port=15432;Database=FastBip;Username=fastbip;Password=<from .env>" dotnet run --project FastBip
+```
+
+## Moving your existing accounts
+
+`tools/FastBip.AccountMigration` copies workspaces, accounts, stores, employee
+assignments and role assignments out of the old SQL Server database. Password
+hashes move as-is, so everyone keeps their current password. Orders and push
+subscriptions are deliberately left behind (orders expire after 24 hours, a push
+subscription belongs to one browser).
+
+```bash
+# dry run first: prints what would be copied, writes nothing
+dotnet run --project tools/FastBip.AccountMigration -- \
+  'Server=LEGION\SQLEXPRESS;Database=FastBip;Trusted_Connection=True;TrustServerCertificate=True;' \
+  'Host=localhost;Port=15432;Database=FastBip;Username=fastbip;Password=...' --dry-run
+
+# then for real (re-running is safe: existing rows are skipped)
+dotnet run --project tools/FastBip.AccountMigration -- \
+  '<source>' '<target>'
+```
+
+Against the VPS, the target is the database inside the compose network, which is
+not published. Run the tool on the server with a tunnel, e.g.
+
+```bash
+ssh -L 15432:127.0.0.1:15432 user@vps   # after adding the local override there,
+                                        # or run the tool directly on the VPS
+```
+
+## Known limitations on a single VPS
+
+These are acceptable for a test deployment; none of them affect normal use.
+
+- **Data Protection keys live inside the container.** Password-reset and
+  email-confirmation tokens issued before a redeploy stop working afterwards.
+  Access tokens (JWT) and refresh tokens (hashed in the database) are unaffected.
+- **The access-token blacklist is in memory.** Logging out blacklists the token's
+  `jti` immediately, but a container restart clears that list, so a token that was
+  signed out can be accepted again for at most its remaining lifetime (15 minutes).
+  Refresh tokens are revoked in the database and stay revoked.
+- **No rate limiting** on `/api/Auth/login` or `/api/Auth/register`. If the box is
+  publicly reachable, add a firewall rule or fail2ban for repeated 401s.
+- **One app instance only.** The push outbox claims batches so two instances would
+  not double-send, but the blacklist above and the migration-at-startup step both
+  assume a single container.
+
+Back up the database before anything risky:
+
+```bash
+docker compose exec -T postgres pg_dump -U fastbip FastBip > fastbip-$(date +%F).sql
+# restore into an empty database
+cat fastbip-2026-12-01.sql | docker compose exec -T postgres psql -U fastbip -d FastBip
+```

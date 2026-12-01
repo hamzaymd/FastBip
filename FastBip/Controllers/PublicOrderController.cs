@@ -1,3 +1,4 @@
+
 using FastBip.DTOs.Push;
 using FastBip.Errors;
 using FastBip.Services.Interfaces;
@@ -25,7 +26,11 @@ public class PublicOrderController : ControllerBase
         _logger = logger;
     }
 
-    // GET: api/public/orders/{token}
+    private static string EndpointHost(string endpoint) =>
+        Uri.TryCreate(endpoint, UriKind.Absolute, out var uri)
+            ? uri.Host
+            : "invalid";
+
     [HttpGet("{token}")]
     [AllowAnonymous]
     public async Task<IActionResult> GetOrder(string token)
@@ -38,10 +43,11 @@ public class PublicOrderController : ControllerBase
         return Ok(order);
     }
 
-// POST: api/public/orders/{token}/subscribe — the QR token is the credential.
     [HttpPost("{token}/subscribe")]
     [AllowAnonymous]
-    public async Task<IActionResult> Subscribe(string token, [FromBody] PushSubscriptionDTO dto)
+    public async Task<IActionResult> Subscribe(
+        string token,
+        [FromBody] PushSubscriptionDTO dto)
     {
         var orderId = await _orderService.GetActiveOrderIdAsync(token);
 
@@ -52,23 +58,37 @@ public class PublicOrderController : ControllerBase
         {
             return StatusCode(
                 StatusCodes.Status503ServiceUnavailable,
-                new { message = "Push notifications are not configured on the server." });
+                new
+                {
+                    message = "Push notifications are not configured on the server."
+                });
         }
 
-        await _push.SubscribeOrderAsync(orderId.Value, dto);
+        try
+        {
+            await _push.SubscribeOrderAsync(orderId.Value, dto);
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
 
         _logger.LogInformation(
             "Customer device registered for order {OrderId} via {Host}.",
             orderId,
             EndpointHost(dto.Endpoint));
 
-        return Ok(new { message = "You will be notified when this order is ready." });
+        return Ok(new
+        {
+            message = "You will be notified when this order is ready."
+        });
     }
 
-    // DELETE: api/public/orders/{token}/subscribe
     [HttpDelete("{token}/subscribe")]
     [AllowAnonymous]
-    public async Task<IActionResult> Unsubscribe(string token, [FromBody] PushUnsubscribeDTO dto)
+    public async Task<IActionResult> Unsubscribe(
+        string token,
+        [FromBody] PushUnsubscribeDTO dto)
     {
         var orderId = await _orderService.GetActiveOrderIdAsync(token);
 
@@ -77,10 +97,12 @@ public class PublicOrderController : ControllerBase
 
         await _push.UnsubscribeOrderAsync(orderId.Value, dto.Endpoint);
 
-        return Ok(new { message = "This device will not be notified about this order." });
+        return Ok(new
+        {
+            message = "This device will not be notified about this order."
+        });
     }
 
-    // POST: api/public/orders/{token}/ack — the customer has seen the order page.
     [HttpPost("{token}/ack")]
     [AllowAnonymous]
     public async Task<IActionResult> Acknowledge(string token)
@@ -92,8 +114,4 @@ public class PublicOrderController : ControllerBase
 
         return NoContent();
     }
-
-    /// <summary>Host only: the endpoint path identifies the device.</summary>
-    private static string EndpointHost(string endpoint) =>
-        Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) ? uri.Host : "invalid";
 }

@@ -66,11 +66,11 @@ public sealed class PublicOrderApiTests : IClassFixture<FastBipApiFactory>
     {
         var order = await CreateOrderAsync("13");
 
-        // Staff mark it ready: one outbox row for the customer with 15 deliveries.
+        // Staff mark it ready: one outbox row for the customer with 45 deliveries.
         await MarkReadyAsync(order.Id);
 
         var queued = await ReadCustomerAlertAsync(order.Id);
-        Assert.Equal(14, queued.RemainingAlerts);
+        Assert.Equal(44, queued.RemainingAlerts);
         Assert.Null(queued.CompletedAt);
 
         // The customer's page calls this as soon as it is open.
@@ -81,7 +81,7 @@ public sealed class PublicOrderApiTests : IClassFixture<FastBipApiFactory>
         var acked = await ReadCustomerAlertAsync(order.Id);
         Assert.NotNull(acked.CompletedAt);
         Assert.NotNull(acked.AcknowledgedAt);
-        Assert.Equal(14, acked.RemainingAlerts); // stopped, not delivered
+        Assert.Equal(44, acked.RemainingAlerts); // stopped, not delivered
     }
 
     [Fact]

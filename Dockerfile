@@ -1,10 +1,6 @@
-# Demo image for FastBip: one container, one port, no external database.
-#
-#   docker build -t fastbip-demo .
-#   docker run -d --name fastbip-demo -p 8080:8080 -v fastbip-demo-data:/data \
-#     -e Frontend__BaseUrl=https://demo.example.com fastbip-demo
-#
-# Build from the repository root so both projects are in the build context.
+
+# FastBip: React frontend + ASP.NET Core API in one container.
+# Build from the repository root.
 
 # ── Frontend ────────────────────────────────────────────────────────────────
 FROM node:24-alpine AS frontend
@@ -15,10 +11,12 @@ RUN npm ci
 
 COPY FastFront/FastBipFront/ ./
 
-# Empty base URL: the SPA calls /api on its own origin, where this image serves
-# it. The demo flag makes the sign-in page show the seeded credentials.
-ENV VITE_API_BASE_URL= \
-    VITE_DEMO_MODE=true
+ARG VITE_API_BASE_URL=
+ARG VITE_DEMO_MODE=true
+
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL} \
+    VITE_DEMO_MODE=${VITE_DEMO_MODE}
+
 RUN npm run build
 
 # ── API ─────────────────────────────────────────────────────────────────────
@@ -29,13 +27,16 @@ COPY FastBip/FastBip.csproj ./
 RUN dotnet restore ./FastBip.csproj
 
 COPY FastBip/ ./
-# Name the project: the folder also holds FastBip.slnx, which references the test
-# project that is deliberately not part of the image.
 RUN dotnet publish ./FastBip.csproj -c Release -o /out /p:UseAppHost=false
 
 # ── Runtime ─────────────────────────────────────────────────────────────────
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
+
+# Required native GSSAPI/Kerberos runtime library.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY --from=api /out ./
 COPY --from=frontend /src/dist ./wwwroot
@@ -47,11 +48,14 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
     ConnectionStrings__DefaultConnection="Data Source=/data/fastbip.db" \
     Frontend__BaseUrl=http://localhost:8080
 
-# The SQLite file lives in a volume so the demo survives a container restart.
-RUN mkdir -p /data && chown -R $APP_UID /data
+# Persistent storage for SQLite demo data and ASP.NET Core Data Protection.
+RUN mkdir -p /data /home/app/.aspnet/DataProtection-Keys \
+    && chown -R $APP_UID:$APP_UID /data /home/app/.aspnet
 
 USER $APP_UID
+
 VOLUME ["/data"]
+
 EXPOSE 8080
 
 ENTRYPOINT ["dotnet", "FastBip.dll"]

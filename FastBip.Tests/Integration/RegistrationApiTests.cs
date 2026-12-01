@@ -127,6 +127,43 @@ public sealed class RegistrationApiTests : IClassFixture<FastBipApiFactory>
         Assert.Equal(0, tenant.StoreCount);
     }
 
+    [Fact]
+    public async Task Register_WithATakenWorkspaceName_IsABadRequestAndLeavesNoAccount()
+    {
+        var first = NewAccount();
+        var second = NewAccount();
+
+        var created = await _client.PostAsJsonAsync("/api/Auth/register", new RegisterDTO
+        {
+            FirstName = "Mary",
+            LastName = "Jackson",
+            Email = first.Email,
+            Username = first.Username,
+            Password = Password,
+            BusinessName = first.BusinessName
+        });
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+
+        // Same business name, different person: the unique index would otherwise
+        // surface as a 500 from a raw database constraint violation.
+        var duplicate = await _client.PostAsJsonAsync("/api/Auth/register", new RegisterDTO
+        {
+            FirstName = "Mary",
+            LastName = "Jackson",
+            Email = second.Email,
+            Username = second.Username,
+            Password = Password,
+            BusinessName = first.BusinessName
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
+
+        using var scope = _factory.CreateServiceScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        Assert.False(await db.Users.AnyAsync(row => row.UserName == second.Username));
+    }
+
     private sealed record Account(string Username, string Email, string BusinessName);
 
     private static Account NewAccount()

@@ -1,12 +1,12 @@
-using System.Net;
+
+using System.Security.Cryptography;
 using System.Text.Json;
 using FastBip.Data;
 using FastBip.DTOs.Push;
 using FastBip.Services.Interfaces;
+using FastBip.Services.WebPush;
 using Microsoft.EntityFrameworkCore;
-using WebPush;
 using PushSubscriptionEntity = FastBip.Models.PushSubscription;
-using WebPushSubscription = WebPush.PushSubscription;
 
 namespace FastBip.Services;
 
@@ -15,15 +15,23 @@ namespace FastBip.Services;
 /// VAPID. Works with Chrome/Edge/Firefox on Android and with iOS 16.4+ once the
 /// app is installed on the home screen.
 /// </summary>
-public class PushNotificationService : IPushNotificationService
+public class PushNotificationService : IPushNotificationService, IDisposable
 {
-    /// <summary>One client for every send: it owns a pooled HttpClient.</summary>
-    private static readonly WebPushClient Client = new();
+    /// <summary>One client for every send: it owns a pooled connection pool.</summary>
+    private static readonly HttpClient HttpClient = new(
+        new HttpClientHandler
+        {
+            AllowAutoRedirect = false
+        })
+    {
+        Timeout = TimeSpan.FromSeconds(10)
+    };
 
     private readonly ApplicationDbContext _context;
     private readonly ILogger<PushNotificationService> _logger;
     private readonly string _privateKey;
     private readonly string _subject;
+    private readonly WebPushSender? _sender;
 
     public PushNotificationService(
         ApplicationDbContext context,
@@ -36,33 +44,84 @@ public class PushNotificationService : IPushNotificationService
         PublicKey = configuration["WebPush:PublicKey"] ?? string.Empty;
         _privateKey = configuration["WebPush:PrivateKey"] ?? string.Empty;
 
-        // Apple rejects a VAPID subject whose domain does not resolve (403
-        // BadJwtToken), so a placeholder like mailto:admin@fastbip.local silently
-        // breaks every iOS device while Android keeps working. The app's own
-        // https origin is always a valid subject.
+        // Apple rejects a VAPID subject whose domain does not resolve.
         var subject = configuration["WebPush:Subject"];
+
         if (!IsUsableSubject(subject))
         {
-            logger.LogWarning(
-                "WebPush:Subject \"{Subject}\" is not a valid contact (Apple requires a real https URL or mailto domain); falling back to the frontend origin.",
-                subject);
+            if (!string.IsNullOrWhiteSpace(subject))
+            {
+                logger.LogWarning(
+                    "WebPush:Subject \"{Subject}\" is not a valid contact (Apple requires a real https URL or mailto domain); falling back to the frontend origin.",
+                    subject);
+            }
+
             subject = configuration["Frontend:BaseUrl"]?.TrimEnd('/');
         }
 
-        _subject = string.IsNullOrWhiteSpace(subject) ? "https://fastbip.app" : subject;
+        _subject = string.IsNullOrWhiteSpace(subject)
+            ? "https://fastbip.app"
+            : subject;
 
-        IsConfigured = !string.IsNullOrWhiteSpace(PublicKey)
-            && !string.IsNullOrWhiteSpace(_privateKey);
+        if (!string.IsNullOrWhiteSpace(PublicKey) &&
+            !string.IsNullOrWhiteSpace(_privateKey))
+        {
+            try
+            {
+                _sender = new WebPushSender(
+                    HttpClient,
+                    PublicKey,
+                    _privateKey,
+                    _subject);
+            }
+            catch (Exception exception) when (
+                exception is ArgumentException or CryptographicException)
+            {
+                logger.LogError(
+                    exception,
+                    "The configured WebPush key pair is unusable; push notifications are disabled.");
+            }
+        }
+
+        IsConfigured = _sender is not null;
+    }
+
+    public void Dispose()
+    {
+        _sender?.Dispose();
     }
 
     public bool IsConfigured { get; }
 
     public string PublicKey { get; }
 
-    public async Task SubscribeAsync(string userId, PushSubscriptionDTO dto)
+    /// <summary>
+    /// Reject invalid subscriptions before they can enter the database.
+    /// </summary>
+    private static void ValidateSubscription(PushSubscriptionDTO dto)
     {
+        if (dto is null ||
+            dto.Keys is null ||
+            !WebPushSender.IsValidSubscription(
+                dto.Endpoint,
+                dto.Keys.P256dh,
+                dto.Keys.Auth))
+        {
+            throw new ArgumentException(
+                "The push subscription endpoint or encryption keys are invalid.",
+                nameof(dto));
+        }
+    }
+
+    public async Task SubscribeAsync(
+        string userId,
+        PushSubscriptionDTO dto)
+    {
+        ValidateSubscription(dto);
+
         var existing = await _context.PushSubscriptions
-            .FirstOrDefaultAsync(subscription => subscription.Endpoint == dto.Endpoint);
+            .FirstOrDefaultAsync(subscription =>
+                subscription.Endpoint == dto.Endpoint);
 
         if (existing is null)
         {
@@ -78,7 +137,10 @@ public class PushNotificationService : IPushNotificationService
         else
         {
             // The same device can sign in with another account: move the endpoint.
+            // Clearing OrderId also stops it receiving notifications for an
+            // order it followed as a signed-out customer earlier.
             existing.UserId = userId;
+            existing.OrderId = null;
             existing.P256dh = dto.Keys.P256dh;
             existing.Auth = dto.Keys.Auth;
             existing.LastError = null;
@@ -91,12 +153,15 @@ public class PushNotificationService : IPushNotificationService
     public async Task UnsubscribeAsync(string userId, string endpoint)
     {
         await _context.PushSubscriptions
-            .Where(subscription => subscription.UserId == userId
-                && subscription.Endpoint == endpoint)
+            .Where(subscription =>
+                subscription.UserId == userId &&
+                subscription.Endpoint == endpoint)
             .ExecuteDeleteAsync();
     }
 
-    public async Task<int> SendToUserAsync(string userId, PushPayload payload)
+    public async Task<int> SendToUserAsync(
+        string userId,
+        PushPayload payload)
     {
         if (!IsConfigured)
             return 0;
@@ -110,7 +175,9 @@ public class PushNotificationService : IPushNotificationService
         return result.Sent;
     }
 
-    public async Task<PushDeliveryResult> NotifyStoreAsync(Guid storeId, PushPayload payload)
+    public async Task<PushDeliveryResult> NotifyStoreAsync(
+        Guid storeId,
+        PushPayload payload)
     {
         if (!IsConfigured)
             return PushDeliveryResult.Nothing;
@@ -128,19 +195,26 @@ public class PushNotificationService : IPushNotificationService
         var subscriptions = await _context.PushSubscriptions
             .Where(subscription =>
                 _context.Users.Any(user =>
-                    user.Id == subscription.UserId && user.TenantId == tenantId)
-                || _context.RestaurantEmployees.Any(employee =>
-                    employee.UserId == subscription.UserId
-                    && employee.RestaurantId == storeId))
+                    user.Id == subscription.UserId &&
+                    user.TenantId == tenantId)
+                ||
+                _context.RestaurantEmployees.Any(employee =>
+                    employee.UserId == subscription.UserId &&
+                    employee.RestaurantId == storeId))
             .ToListAsync();
 
         return await SendAsync(subscriptions, payload);
     }
 
-    public async Task SubscribeOrderAsync(Guid orderId, PushSubscriptionDTO dto)
+    public async Task SubscribeOrderAsync(
+        Guid orderId,
+        PushSubscriptionDTO dto)
     {
+        ValidateSubscription(dto);
+
         var existing = await _context.PushSubscriptions
-            .FirstOrDefaultAsync(subscription => subscription.Endpoint == dto.Endpoint);
+            .FirstOrDefaultAsync(subscription =>
+                subscription.Endpoint == dto.Endpoint);
 
         if (existing is null)
         {
@@ -169,11 +243,14 @@ public class PushNotificationService : IPushNotificationService
 
     public Task UnsubscribeOrderAsync(Guid orderId, string endpoint) =>
         _context.PushSubscriptions
-            .Where(subscription => subscription.OrderId == orderId
-                && subscription.Endpoint == endpoint)
+            .Where(subscription =>
+                subscription.OrderId == orderId &&
+                subscription.Endpoint == endpoint)
             .ExecuteDeleteAsync();
 
-    public async Task<PushDeliveryResult> NotifyOrderAsync(Guid orderId, PushPayload payload)
+    public async Task<PushDeliveryResult> NotifyOrderAsync(
+        Guid orderId,
+        PushPayload payload)
     {
         if (!IsConfigured)
             return PushDeliveryResult.Nothing;
@@ -225,8 +302,6 @@ public class PushNotificationService : IPushNotificationService
             tag = payload.Tag
         });
 
-        var vapid = new VapidDetails(_subject, PublicKey, _privateKey);
-
         var sent = 0;
         var failed = 0;
         var removed = 0;
@@ -235,42 +310,46 @@ public class PushNotificationService : IPushNotificationService
 
         foreach (var subscription in subscriptions)
         {
-            try
-            {
-                await Client.SendNotificationAsync(
-                    new WebPushSubscription(
-                        subscription.Endpoint,
-                        subscription.P256dh,
-                        subscription.Auth),
-                    json,
-                    vapid);
+            var result = await _sender!.SendAsync(
+                subscription.Endpoint,
+                subscription.P256dh,
+                subscription.Auth,
+                json);
 
+            if (result.Success)
+            {
                 sent++;
                 await MarkDeliveredAsync(subscription.Id);
             }
-            catch (WebPushException exception)
-                when (exception.StatusCode == HttpStatusCode.NotFound
-                    || exception.StatusCode == HttpStatusCode.Gone)
+            else if (result.SubscriptionGone)
             {
                 // The browser dropped this subscription; stop storing it.
                 removed++;
+
                 await _context.PushSubscriptions
                     .Where(row => row.Id == subscription.Id)
                     .ExecuteDeleteAsync();
             }
-            catch (Exception exception)
+            else
             {
                 failed++;
-                retryable |= IsTransient(exception);
-                lastError = Describe(exception);
+                retryable |= result.Transient;
+                lastError = result.Error;
 
                 // A single failing device must never break the order flow.
                 _logger.LogWarning(
-                    exception,
-                    "Push notification failed for {Endpoint}.",
-                    subscription.Endpoint);
+                    "Push notification failed for {EndpointHost}: {Error}",
+                    Uri.TryCreate(
+                        subscription.Endpoint,
+                        UriKind.Absolute,
+                        out var endpointUri)
+                            ? endpointUri.Host
+                            : "invalid",
+                    result.Error);
 
-                await MarkFailedAsync(subscription.Id, lastError);
+                await MarkFailedAsync(
+                    subscription.Id,
+                    result.Error ?? "Unknown push error");
             }
         }
 
@@ -282,7 +361,11 @@ public class PushNotificationService : IPushNotificationService
                 lastError);
         }
 
-        return new PushDeliveryResult(sent, failed, removed, retryable);
+        return new PushDeliveryResult(
+            sent,
+            failed,
+            removed,
+            retryable);
     }
 
     private Task MarkDeliveredAsync(Guid id) =>
@@ -298,29 +381,13 @@ public class PushNotificationService : IPushNotificationService
             .Where(row => row.Id == id)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(row => row.LastError, error)
-                .SetProperty(row => row.FailedCount, row => row.FailedCount + 1));
-
-    /// <summary>429 and 5xx are worth retrying; a rejected request is not.</summary>
-    private static bool IsTransient(Exception exception) =>
-        exception switch
-        {
-            WebPushException webPush =>
-                webPush.StatusCode == HttpStatusCode.TooManyRequests
-                || (int)webPush.StatusCode >= 500,
-            HttpRequestException => true,
-            TaskCanceledException => true,
-            _ => false
-        };
-
-    private static string Describe(Exception exception) =>
-        exception is WebPushException webPush
-            ? $"HTTP {(int)webPush.StatusCode}: {webPush.Message}"
-            : exception.Message;
+                .SetProperty(
+                    row => row.FailedCount,
+                    row => row.FailedCount + 1));
 
     /// <summary>
-    /// RFC 8292 allows an https URL or a mailto address as the "sub" claim, but
-    /// Apple also requires the domain to exist ("fastbip.local" and "localhost"
-    /// are refused with 403 BadJwtToken).
+    /// RFC 8292 allows an HTTPS URL or mailto address as the "sub" claim.
+    /// Apple also requires the domain to exist.
     /// </summary>
     private static bool IsUsableSubject(string? subject)
     {
@@ -329,11 +396,17 @@ public class PushNotificationService : IPushNotificationService
 
         var value = subject.Trim();
 
-        if (value.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        if (value.StartsWith(
+            "https://",
+            StringComparison.OrdinalIgnoreCase))
+        {
             return Uri.TryCreate(value, UriKind.Absolute, out var uri)
                 && uri.Host.Contains('.');
+        }
 
-        if (value.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
+        if (value.StartsWith(
+            "mailto:",
+            StringComparison.OrdinalIgnoreCase))
         {
             var address = value["mailto:".Length..];
             var at = address.IndexOf('@');
@@ -344,8 +417,12 @@ public class PushNotificationService : IPushNotificationService
             var domain = address[(at + 1)..];
 
             return domain.Contains('.')
-                && !domain.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
-                && !domain.EndsWith("localhost", StringComparison.OrdinalIgnoreCase);
+                && !domain.EndsWith(
+                    ".local",
+                    StringComparison.OrdinalIgnoreCase)
+                && !domain.EndsWith(
+                    "localhost",
+                    StringComparison.OrdinalIgnoreCase);
         }
 
         return false;

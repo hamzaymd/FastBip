@@ -13,7 +13,7 @@ using Microsoft.OpenApi;                                 // ← OpenApi 2.x root
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
 using System.Text;
-using WebPush;
+using FastBip.Services.WebPush;
 
 namespace FastBip
 {
@@ -23,16 +23,14 @@ namespace FastBip
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            var MyAllowSpecificOrigins = "_myAllowSpecificOrigins";
-
             var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
                 ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
             // Demo builds (the portfolio Docker image) use SQLite so the container
-            // is self-contained; normal deployments stay on SQL Server. The model
-            // is provider-agnostic, which is why the integration tests already run
+            // is self-contained; normal deployments use PostgreSQL. The model is
+            // provider-agnostic, which is why the integration tests already run
             // the whole schema on SQLite.
-            var databaseProvider = builder.Configuration["Database:Provider"] ?? "SqlServer";
+            var databaseProvider = builder.Configuration["Database:Provider"] ?? "Postgres";
             var useSqlite = databaseProvider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase);
             var demoMode = builder.Configuration.GetValue("Demo:Enabled", false);
 
@@ -41,10 +39,10 @@ namespace FastBip
             // change and re-subscribes, so the sample keeps working either way.
             if (demoMode && string.IsNullOrWhiteSpace(builder.Configuration["WebPush:PublicKey"]))
             {
-                var vapid = VapidHelper.GenerateVapidKeys();
+                var (publicKey, privateKey) = VapidKeyGenerator.Generate();
 
-                builder.Configuration["WebPush:PublicKey"] = vapid.PublicKey;
-                builder.Configuration["WebPush:PrivateKey"] = vapid.PrivateKey;
+                builder.Configuration["WebPush:PublicKey"] = publicKey;
+                builder.Configuration["WebPush:PrivateKey"] = privateKey;
                 builder.Configuration["WebPush:Subject"] = "mailto:demo@fastbip.dev";
 
                 Console.WriteLine("[demo] Generated VAPID keys for push notifications.");
@@ -92,7 +90,7 @@ namespace FastBip
                 if (useSqlite)
                     options.UseSqlite(connectionString);
                 else
-                    options.UseSqlServer(connectionString);
+                    options.UseNpgsql(connectionString);
             });
 
             // ── App services ─────────────────────────────────────────────
@@ -206,21 +204,6 @@ namespace FastBip
             // ── CORS ─────────────────────────────────────────────────────
             // Configurable so a tunnel or LAN origin can be used when testing the
             // PWA on a phone (push needs HTTPS, which localhost does not provide).
-            /*var allowedOrigins = builder.Configuration
-                .GetSection("Cors:AllowedOrigins")
-                .Get<string[]>() ?? ["http://localhost:5173"];
-
-            builder.Services.AddCors(options =>
-            {
-                options.AddPolicy(name: MyAllowSpecificOrigins, policy =>
-                {
-                    policy
-                        .WithOrigins(allowedOrigins)
-                        .AllowAnyHeader()
-                        .AllowAnyMethod();
-                });
-            });*/
-
             builder.Services.AddCors(options =>
             {
                 options.AddPolicy("FrontendPolicy", policy =>
@@ -256,8 +239,8 @@ namespace FastBip
 
                     if (useSqlite)
                     {
-                        // SQL Server ships migrations; SQLite is the demo database and
-                        // builds its schema from the model instead.
+                        // PostgreSQL ships migrations; SQLite is the demo database
+                        // and builds its schema from the model instead.
                         if (app.Configuration.GetValue("Demo:ResetOnStartup", false))
                             await dbContext.Database.EnsureDeletedAsync();
 
@@ -287,7 +270,6 @@ namespace FastBip
             }
 
 
-            //app.UseCors(MyAllowSpecificOrigins);
             app.UseCors("FrontendPolicy");
 
             // In the container the built SPA is copied into wwwroot and served from

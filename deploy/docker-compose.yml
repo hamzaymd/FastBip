@@ -1,0 +1,51 @@
+
+name: fastbip
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        VITE_DEMO_MODE: "false"
+        VITE_API_BASE_URL: ""
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      Demo__Enabled: "false"
+      Database__Provider: Postgres
+      ConnectionStrings__DefaultConnection: ${CONNECTION_STRING}
+      Frontend__BaseUrl: https://${APP_HOST}
+      Cors__AllowedOrigins__0: https://${APP_HOST}
+      Jwt__SecretKey: ${JWT_SECRET_KEY}
+      WebPush__PublicKey: ${VAPID_PUBLIC_KEY}
+      WebPush__PrivateKey: ${VAPID_PRIVATE_KEY}
+      WebPush__Subject: ${VAPID_SUBJECT:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8084:8080"
+    volumes:
+      - dataprotection-keys:/home/app/.aspnet/DataProtection-Keys
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-FastBip}
+      POSTGRES_USER: ${POSTGRES_USER:-fastbip}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+volumes:
+  postgres-data:
+  dataprotection-keys:

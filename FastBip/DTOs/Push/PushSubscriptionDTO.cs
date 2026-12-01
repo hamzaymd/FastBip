@@ -1,3 +1,4 @@
+
 using System.ComponentModel.DataAnnotations;
 
 namespace FastBip.DTOs.Push;
@@ -5,24 +6,40 @@ namespace FastBip.DTOs.Push;
 public class PushKeysDTO
 {
     [Required(ErrorMessage = "p256dh is required.")]
+    [StringLength(
+        128,
+        MinimumLength = 1,
+        ErrorMessage = "p256dh has an invalid length.")]
     public string P256dh { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "auth is required.")]
+    [StringLength(
+        64,
+        MinimumLength = 1,
+        ErrorMessage = "auth has an invalid length.")]
     public string Auth { get; set; } = string.Empty;
 }
 
 public class PushSubscriptionDTO
 {
     [Required(ErrorMessage = "Endpoint is required.")]
+    [StringLength(
+        4096,
+        MinimumLength = 1,
+        ErrorMessage = "Endpoint has an invalid length.")]
     public string Endpoint { get; set; } = string.Empty;
 
-    [Required]
+    [Required(ErrorMessage = "Subscription keys are required.")]
     public PushKeysDTO Keys { get; set; } = new();
 }
 
 public class PushUnsubscribeDTO
 {
     [Required(ErrorMessage = "Endpoint is required.")]
+    [StringLength(
+        4096,
+        MinimumLength = 1,
+        ErrorMessage = "Endpoint has an invalid length.")]
     public string Endpoint { get; set; } = string.Empty;
 }
 

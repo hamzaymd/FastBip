@@ -78,10 +78,10 @@ public sealed class PushNotificationQueueTests : IDisposable
         Assert.Equal(1, afterFirst.RemainingAlerts);
         Assert.Null(afterFirst.CompletedAt);
         Assert.Equal(0, afterFirst.Attempts); // a repeat is not a failed attempt
-        AssertNear(afterFirst.NextAttemptAt, TimeSpan.FromSeconds(20));
+        AssertNear(afterFirst.NextAttemptAt, TimeSpan.FromSeconds(10));
         Assert.Single(_fixture.Push.Calls);
 
-        // The next alert is 20 s away, so an immediate pass sends nothing.
+        // The next alert is 10 s away, so an immediate pass sends nothing.
         await _fixture.Queue.ProcessDueAsync(CancellationToken.None);
         Assert.Single(_fixture.Push.Calls);
 

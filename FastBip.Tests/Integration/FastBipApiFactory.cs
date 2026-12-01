@@ -44,7 +44,7 @@ public sealed class FastBipApiFactory : WebApplicationFactory<FastBip.Program>
         Environment.SetEnvironmentVariable("Jwt__SecretKey", "integration-tests-only-secret-key-0123456789");
         Environment.SetEnvironmentVariable(
             "ConnectionStrings__DefaultConnection",
-            "Server=(local);Database=FastBipTests;Trusted_Connection=True;TrustServerCertificate=True;");
+            "Host=localhost;Database=FastBipTests;Username=test;Password=test");
     }
 
     public FastBipApiFactory()

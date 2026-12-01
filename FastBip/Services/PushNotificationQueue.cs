@@ -17,8 +17,12 @@ public class PushNotificationQueue : BackgroundService, IPushNotificationQueue
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
 
-    /// <summary>Gap between repeats of an alert the customer has not acknowledged.</summary>
-    private static readonly TimeSpan AlertInterval = TimeSpan.FromSeconds(20);
+    /// <summary>
+    /// Gap between repeats of an alert the customer has not acknowledged. Kept
+    /// short so an unacknowledged "order ready" behaves like an alarm; the whole
+    /// sequence still ends the moment the customer taps it (see /ack).
+    /// </summary>
+    private static readonly TimeSpan AlertInterval = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan PurgeInterval = TimeSpan.FromHours(1);
 
     private readonly IServiceScopeFactory _scopeFactory;

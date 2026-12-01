@@ -282,9 +282,11 @@ public class OrderService : IOrderService
                     $"Your order at {order.Store.Name} is ready for pickup.",
                     $"/order/{order.CustomerToken}",
                     $"order-ready-{order.Id}"),
-                    // Keep re-alerting for about five minutes (20 s apart) until
-                    // the customer opens the tracking page or dismisses the alert.
-                    alerts: 15);
+                    // Keep re-alerting for about seven minutes (10 s apart) until
+                    // the customer opens the tracking page or taps the alert. This
+                    // is the closest a web push can get to an alarm: the platform
+                    // never lets a notification ring by itself.
+                    alerts: 45);
             }
         }
 

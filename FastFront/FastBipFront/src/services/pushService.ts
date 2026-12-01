@@ -21,6 +21,8 @@ export interface PushState {
   standalone: boolean
   /** iPhone/iPad: push only works from the home-screen app, iOS 16.4+. */
   ios: boolean
+  /** iPhone/iPad system version (e.g. 16.4), when the user agent exposes it. */
+  iosVersion: number | null
   permission: NotificationPermission | 'unsupported'
   /** This device already has a subscription in the browser. */
   subscribed: boolean
@@ -35,6 +37,16 @@ function isIos(): boolean {
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   )
+}
+
+function iosVersion(): number | null {
+  if (!isIos()) return null
+
+  // Safari reports "OS 16_4 like Mac OS X". iPadOS 13+ reports itself as a Mac
+  // and exposes no version, so the answer is then simply unknown.
+  const match = /OS (\d+)[._](\d+)/.exec(navigator.userAgent)
+
+  return match ? Number(`${match[1]}.${match[2]}`) : null
 }
 
 function isStandalone(): boolean {
@@ -184,6 +196,7 @@ export const pushService = {
       supported,
       standalone: isStandalone(),
       ios: isIos(),
+      iosVersion: iosVersion(),
       permission: supported ? Notification.permission : 'unsupported',
       subscribed,
       serverEnabled,

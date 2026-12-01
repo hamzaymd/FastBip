@@ -43,9 +43,9 @@ public sealed class OrderServiceTests : IDisposable
         Assert.Equal(1, staffAlert.Alerts);
         Assert.Equal($"/orders", staffAlert.Payload.Url);
 
-        // Customer: 15 deliveries, because a phone may be in a pocket or on silent.
+        // Customer: 45 deliveries, because a phone may be in a pocket or on silent.
         var customerAlert = Assert.Single(_fixture.Queue.Calls, call => call.OrderId == created.Id);
-        Assert.Equal(15, customerAlert.Alerts);
+        Assert.Equal(45, customerAlert.Alerts);
         Assert.Equal($"/order/{Token(created)}", customerAlert.Payload.Url);
         Assert.Equal($"order-ready-{created.Id}", customerAlert.Payload.Tag);
     }
