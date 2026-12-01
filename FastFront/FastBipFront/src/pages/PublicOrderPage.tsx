@@ -7,6 +7,7 @@ import { useAsyncResource } from '../hooks/useAsyncResource'
 import { Alert } from '../components/ui/Alert'
 import { OrderStatusBadge } from '../components/orders/OrderStatusBadge'
 import { OrderNotificationsCard } from '../components/orders/OrderNotificationsCard'
+import { NotificationStatusBar } from '../components/notifications/NotificationStatusBar'
 import type { OrderStatus } from '../types/order'
 
 const STAGES: OrderStatus[] = ['Pending', 'Preparing', 'Ready', 'Completed']
@@ -103,7 +104,7 @@ export function PublicOrderPage() {
   const stageIndex = order ? STAGES.indexOf(order.status) : -1
 
   return (
-    <div className="grid min-h-screen place-items-center bg-base-200 p-4">
+    <div className="grid min-h-screen place-items-center bg-base-200 p-4 pb-28">
       <div className="card w-full max-w-md bg-base-100 shadow-sm">
         <div className="card-body gap-4">
           <div>
@@ -168,6 +169,8 @@ export function PublicOrderPage() {
           </p>
         </div>
       </div>
+
+      <NotificationStatusBar orderToken={token} />
     </div>
   )
 }

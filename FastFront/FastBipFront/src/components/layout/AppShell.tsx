@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useRouterState } from '@tanstack/react-router'
 import { useRole } from '../../hooks/useRole'
+import { NotificationStatusBar } from '../notifications/NotificationStatusBar'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { navigationFor, pageTitle } from './navigation'
@@ -48,12 +49,14 @@ export function AppShell() {
       <div className="flex min-h-screen flex-col lg:pl-64">
         <Topbar title={title} onOpenMenu={() => setMenuOpen(true)} />
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-24">
           <div className="mx-auto w-full max-w-6xl">
             <Outlet />
           </div>
         </main>
       </div>
+
+      <NotificationStatusBar />
 
       {menuOpen && (
         <div className="lg:hidden">

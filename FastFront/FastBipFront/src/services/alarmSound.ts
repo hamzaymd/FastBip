@@ -21,6 +21,14 @@ const TONES = [
 const TONE_SECONDS = 0.3
 const LOOP_MS = 1450
 
+/** Short rising pair of notes: "notifications are armed". */
+const CHIME = [
+  { frequency: 880, at: 0 },
+  { frequency: 1318.5, at: 0.16 },
+]
+
+const CHIME_SECONDS = 0.22
+
 let context: AudioContext | null = null
 let timer: number | null = null
 let ringing = false
@@ -73,6 +81,37 @@ function burst(ctx: AudioContext): void {
     gain.connect(ctx.destination)
     oscillator.start(at)
     oscillator.stop(at + TONE_SECONDS + 0.05)
+  }
+}
+
+/**
+ * One-off confirmation chime, played when this device is fully armed. It is
+ * deliberately different from the siren so a working setup is recognisable.
+ */
+export function playChime(): void {
+  const ctx = audioContext()
+  if (!ctx) return
+
+  unlockAlarm()
+
+  const start = ctx.currentTime + 0.02
+
+  for (const tone of CHIME) {
+    const oscillator = ctx.createOscillator()
+    const gain = ctx.createGain()
+    const at = start + tone.at
+
+    oscillator.type = 'triangle'
+    oscillator.frequency.value = tone.frequency
+
+    gain.gain.setValueAtTime(0.0001, at)
+    gain.gain.exponentialRampToValueAtTime(0.25, at + 0.02)
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + CHIME_SECONDS)
+
+    oscillator.connect(gain)
+    gain.connect(ctx.destination)
+    oscillator.start(at)
+    oscillator.stop(at + CHIME_SECONDS + 0.05)
   }
 }
 
