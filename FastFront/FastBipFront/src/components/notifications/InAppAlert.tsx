@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../services/apiClient'
+import { startAlarm, stopAlarm, unlockAlarm } from '../../services/alarmSound'
 import {
   IN_APP_ALERT_EVENT,
   type InAppAlertInput,
@@ -26,12 +27,33 @@ function orderTokenFor(url: string): string | null {
   return match ? decodeURIComponent(match[1]) : null
 }
 
+function BellIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-5 w-5"
+      aria-hidden="true"
+    >
+      <path d="M18 8a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7" />
+      <path d="M13.7 20a2 2 0 0 1-3.4 0" />
+    </svg>
+  )
+}
+
 /**
  * A push that arrives while the page is in the foreground is usually hidden
  * behind the tab or the home-screen app. The service worker forwards every push
  * to its open windows, and pages raise the same banner for events they only
- * discover when they are opened. The banner animates in, vibrates until it is
- * dismissed and acknowledges customer order alerts.
+ * discover when they are opened. The banner slides in, shakes, glows, flashes
+ * the tab title, vibrates and rings a looping alarm until it is dismissed.
+ *
+ * The alarm needs one earlier tap in the page (browsers refuse audio before a
+ * gesture), so the first interaction unlocks it.
  */
 export function InAppAlert() {
   const [alert, setAlert] = useState<Alert | null>(null)
@@ -56,6 +78,19 @@ export function InAppAlert() {
       url,
       token: message.token ?? orderTokenFor(url),
     })
+  }, [])
+
+  // Audio may only start after a gesture: the first tap anywhere arms the alarm.
+  useEffect(() => {
+    const unlock = () => unlockAlarm()
+
+    window.addEventListener('pointerdown', unlock, { once: true, passive: true })
+    window.addEventListener('keydown', unlock, { once: true })
+
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+    }
   }, [])
 
   useEffect(() => {
@@ -99,7 +134,35 @@ export function InAppAlert() {
     }
   }, [alert])
 
+  // The siren keeps ringing until the banner is confirmed or a newer alert
+  // arrives (which restarts it).
+  useEffect(() => {
+    if (!alert) return
+
+    const stop = startAlarm()
+    return stop
+  }, [alert])
+
+  // Flash the tab title: the banner is invisible while another tab is focused.
+  useEffect(() => {
+    if (!alert) return
+
+    const base = document.title
+    let flagged = false
+
+    const timer = window.setInterval(() => {
+      flagged = !flagged
+      document.title = flagged ? '🔔 New notification' : base
+    }, 1200)
+
+    return () => {
+      window.clearInterval(timer)
+      document.title = base
+    }
+  }, [alert])
+
   const dismiss = useCallback(() => {
+    stopAlarm()
     setAlert(null)
 
     if (!alert?.token) return
@@ -121,29 +184,45 @@ export function InAppAlert() {
   }
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-[100] flex justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-      <div
-        role="alert"
-        aria-live="assertive"
-        className="fastbip-alert pointer-events-auto w-full max-w-md rounded-box border-2 border-primary bg-base-100 p-4 text-base-content shadow-2xl"
-      >
-        <div className="flex items-start gap-3">
-          <span className="fastbip-alert-dot mt-1.5 inline-flex h-3 w-3 shrink-0 rounded-full bg-primary" />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">{alert.title}</p>
-            <p className="mt-0.5 text-sm text-base-content/70">{alert.body}</p>
+    <>
+      {/* Pulsing red frame around the viewport: impossible to miss. */}
+      <div className="fastbip-alert-screen pointer-events-none fixed inset-0 z-[99]" aria-hidden="true" />
+
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-[100] flex justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="fastbip-alert pointer-events-auto w-full max-w-md overflow-hidden rounded-box border-2 border-error bg-base-100 text-base-content shadow-2xl"
+        >
+          <div className="fastbip-alert-stripes h-1.5 w-full" />
+
+          <div className="p-4">
+            <div className="flex items-start gap-3">
+              <span className="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-error/15 text-error">
+                <span className="fastbip-alert-ring absolute inset-0 rounded-full border-2 border-error" />
+                <BellIcon />
+              </span>
+
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold">{alert.title}</p>
+                <p className="mt-0.5 text-sm text-base-content/70">{alert.body}</p>
+                <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-error">
+                  Sound repeats until you confirm
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3 flex gap-2">
+              <button type="button" className="btn btn-error btn-sm flex-1" onClick={open}>
+                {isHere ? 'Got it' : 'Open'}
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={dismiss}>
+                Dismiss
+              </button>
+            </div>
           </div>
         </div>
-
-        <div className="mt-3 flex gap-2">
-          <button type="button" className="btn btn-primary btn-sm flex-1" onClick={open}>
-            {isHere ? 'Got it' : 'Open'}
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={dismiss}>
-            Dismiss
-          </button>
-        </div>
       </div>
-    </div>
+    </>
   )
 }

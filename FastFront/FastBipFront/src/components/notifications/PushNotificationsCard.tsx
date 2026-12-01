@@ -3,6 +3,7 @@ import { getErrorMessage } from '../../services/apiClient'
 import { pushService } from '../../services/pushService'
 import type { PushState, PushStatus } from '../../services/pushService'
 import { Alert } from '../ui/Alert'
+import { IosInstallSheet } from './IosInstallSheet'
 
 const IOS_HINT =
   'On iPhone and iPad, push notifications only work from the installed app (iOS 16.4 or newer): open FastBip in Safari, tap Share → Add to Home Screen, then launch it from the Home Screen and enable notifications here.'
@@ -90,6 +91,7 @@ export function PushNotificationsCard() {
   const [busy, setBusy] = useState<'enable' | 'disable' | 'test' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
 
   const refresh = useCallback(async () => {
     const [nextState, nextStatus] = await Promise.all([
@@ -263,8 +265,8 @@ export function PushNotificationsCard() {
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              onClick={() => run('enable')}
-              disabled={!canEnable || busy !== null}
+              onClick={() => (iosNeedsInstall ? setSheetOpen(true) : run('enable'))}
+              disabled={(!canEnable && !iosNeedsInstall) || busy !== null}
             >
               {busy === 'enable' ? (
                 <span className="loading loading-spinner loading-xs" />
@@ -307,6 +309,8 @@ export function PushNotificationsCard() {
           or a deployed URL when testing on a real device. Signing out unsubscribes this device.
         </p>
       </div>
+
+      <IosInstallSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
     </div>
   )
 }

@@ -171,6 +171,16 @@ function rememberOrderPush(token: string, on: boolean): void {
 export const pushService = {
   isSupported: supportsPush,
 
+  /** iPhone/iPad opened as a browser tab: push needs the Home Screen app. */
+  needsHomeScreenInstall(): boolean {
+    return isIos() && !isStandalone()
+  },
+
+  /** iOS system version as a number (16.4), or null when it is unknown. */
+  iosSystemVersion(): number | null {
+    return iosVersion()
+  },
+
   async getState(): Promise<PushState> {
     const supported = supportsPush()
 

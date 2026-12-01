@@ -1,0 +1,135 @@
+import type { ReactNode } from 'react'
+
+interface Props {
+  open: boolean
+  onClose: () => void
+}
+
+function ShareIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-5 w-5"
+      aria-hidden="true"
+    >
+      <path d="M12 3v11" />
+      <path d="M8.5 6.5 12 3l3.5 3.5" />
+      <path d="M6.5 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1.5" />
+    </svg>
+  )
+}
+
+function Step({
+  number,
+  title,
+  children,
+}: {
+  number: number
+  title: string
+  children: ReactNode
+}) {
+  return (
+    <li className="flex gap-3">
+      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-content">
+        {number}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium">{title}</p>
+        <div className="mt-1 text-xs text-base-content/70">{children}</div>
+      </div>
+    </li>
+  )
+}
+
+/**
+ * iOS only allows Web Push from an app that was added to the Home Screen, and
+ * Apple gives no API to install it for the user. Instead of a permission prompt
+ * that Safari would ignore, the button opens these two steps.
+ */
+export function IosInstallSheet({ open, onClose }: Props) {
+  if (!open) return null
+
+  return (
+    <div
+      className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ios-install-title"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-box bg-base-100 p-5 shadow-2xl sm:rounded-box"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id="ios-install-title" className="text-lg font-semibold">
+              Add FastBip to your Home Screen
+            </h2>
+            <p className="mt-1 text-sm text-base-content/70">
+              iPhone and iPad can only send push notifications from the installed app.
+              This takes two taps, and you only do it once.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm btn-circle shrink-0"
+            onClick={onClose}
+            aria-label="Close"
+          >
+            ✕
+          </button>
+        </div>
+
+        <ol className="mt-5 space-y-4">
+          <Step number={1} title="Tap the Share button">
+            <span className="inline-flex items-center gap-1.5 rounded-field border border-base-300 bg-base-200/60 px-2 py-1 font-medium text-base-content/80">
+              <ShareIcon /> Share
+            </span>
+            <p className="mt-1.5">
+              It sits in the Safari toolbar, at the bottom of the screen (or next to the
+              address bar on iPad).
+            </p>
+          </Step>
+
+          <Step number={2} title="Choose “Add to Home Screen”">
+            <p>Scroll down the share menu until you see it, then tap “Add”.</p>
+            <div className="mt-2 flex items-center gap-2 rounded-field border border-base-300 bg-base-200/60 px-3 py-2 text-xs text-base-content/80">
+              <span className="flex h-6 w-6 items-center justify-center rounded-md border border-base-300 bg-base-100 text-base-content/60">
+                +
+              </span>
+              Add to Home Screen
+            </div>
+          </Step>
+
+          <Step number={3} title="Open FastBip from the new icon">
+            <p>
+              Leave Safari, tap the FastBip icon on your Home Screen, and press{' '}
+              <span className="font-medium text-base-content">Enable notifications</span>{' '}
+              there. That is when iPhone lets the app ask for permission.
+            </p>
+          </Step>
+        </ol>
+
+        <div className="mt-5 rounded-field border border-warning/40 bg-warning/10 p-3 text-xs text-base-content/80">
+          <p className="font-medium">Already added the app?</p>
+          <p className="mt-1">
+            Open it from the Home Screen icon rather than this Safari tab — notifications
+            stay unavailable in the browser tab.
+          </p>
+        </div>
+
+        <div className="mt-4 flex justify-end">
+          <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
+            Got it
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

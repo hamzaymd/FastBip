@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getErrorMessage } from '../../services/apiClient'
 import { pushService } from '../../services/pushService'
 import { Alert } from '../ui/Alert'
+import { IosInstallSheet } from '../notifications/IosInstallSheet'
 
 interface Props {
   token: string
@@ -19,7 +20,10 @@ const IOS_HINT =
 export function OrderNotificationsCard({ token, active }: Props) {
   const [supported, setSupported] = useState(true)
   const [blocked, setBlocked] = useState(false)
+  // iPhone in a Safari tab: Apple only allows push from the Home Screen app.
   const [needsInstall, setNeedsInstall] = useState(false)
+  const [iosTooOld, setIosTooOld] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
   const [on, setOn] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -30,10 +34,11 @@ export function OrderNotificationsCard({ token, active }: Props) {
     setBlocked(
       'Notification' in window && Notification.permission === 'denied',
     )
-    setNeedsInstall(
-      /iPad|iPhone|iPod/.test(navigator.userAgent) &&
-        !window.matchMedia('(display-mode: standalone)').matches,
-    )
+    const inSafariTab = pushService.needsHomeScreenInstall()
+    const version = pushService.iosSystemVersion()
+
+    setNeedsInstall(inSafariTab && (version == null || version >= 16.4))
+    setIosTooOld(inSafariTab && version != null && version < 16.4)
     setOn(pushService.hasOrderPush(token))
   }, [token])
 
@@ -81,6 +86,15 @@ export function OrderNotificationsCard({ token, active }: Props) {
         </div>
       )}
 
+      {iosTooOld && (
+        <div className="mt-2">
+          <Alert variant="info">
+            This iPhone runs an iOS version without web push (iOS 16.4 or newer needed).
+            This page still refreshes by itself every few seconds while it is open.
+          </Alert>
+        </div>
+      )}
+
       {!supported && (
         <div className="mt-2">
           <Alert variant="info">
@@ -113,8 +127,8 @@ export function OrderNotificationsCard({ token, active }: Props) {
       <button
         type="button"
         className={on ? 'btn btn-ghost btn-sm mt-3' : 'btn btn-primary btn-sm mt-3'}
-        onClick={toggle}
-        disabled={busy || !supported || blocked}
+        onClick={() => (needsInstall ? setSheetOpen(true) : toggle())}
+        disabled={busy || !supported || blocked || iosTooOld}
       >
         {busy ? (
           <span className="loading loading-spinner loading-xs" />
@@ -124,6 +138,8 @@ export function OrderNotificationsCard({ token, active }: Props) {
           'Notify me'
         )}
       </button>
+
+      <IosInstallSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
     </div>
   )
 }
