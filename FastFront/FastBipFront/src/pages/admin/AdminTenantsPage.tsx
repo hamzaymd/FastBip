@@ -11,6 +11,7 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { Modal } from '../../components/ui/Modal'
 import { NameForm } from '../../components/forms/NameForm'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { CardGridSkeleton } from '../../components/ui/Skeletons'
 
 const EMPTY_TENANTS: TenantResponse[] = []
 const EMPTY_USERS: UserResponse[] = []
@@ -119,7 +120,7 @@ export function AdminTenantsPage() {
       <Alert variant="error" messages={actionError ? [actionError] : null} />
 
       {tenantsResource.loading && tenants.length === 0 && (
-        <span className="loading loading-spinner loading-md" />
+        <CardGridSkeleton count={4} lines={4} className="lg:grid-cols-2" />
       )}
 
       {!tenantsResource.loading && tenants.length === 0 && (

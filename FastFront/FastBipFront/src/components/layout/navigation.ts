@@ -1,4 +1,3 @@
-import { DEMO_MODE } from '../../config/demo'
 import type { IconName } from './icons'
 
 /** Every route the app shell can link to; keeps Link's typed routes happy. */
@@ -41,11 +40,8 @@ export function navigationFor({ isAdmin, isEmployee }: RoleFlags): NavSection[] 
     : [
         { to: '/', label: 'Dashboard', icon: 'home' },
         { to: '/orders', label: 'Orders', icon: 'orders' },
-        { to: '/stores', label: 'Stores', icon: 'store' },
-        // Organisation/billing setup is part of the demo's hidden plumbing.
-        ...(DEMO_MODE
-          ? []
-          : [{ to: '/tenant', label: 'My business', icon: 'business' } as NavItem]),
+        // The workspace and its stores share one page.
+        { to: '/stores', label: 'Business', icon: 'business' },
       ]
 
   const sections: NavSection[] = [

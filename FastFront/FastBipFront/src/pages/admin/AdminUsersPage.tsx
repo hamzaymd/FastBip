@@ -8,6 +8,7 @@ import { Alert } from '../../components/ui/Alert'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { TableSkeleton } from '../../components/ui/Skeletons'
 
 const EMPTY_USERS: UserResponse[] = []
 
@@ -145,7 +146,7 @@ export function AdminUsersPage() {
       <Alert variant="success" messages={notice ? [notice] : null} />
 
       {usersResource.loading && users.length === 0 && (
-        <span className="loading loading-spinner loading-md" />
+        <TableSkeleton rows={6} columns={4} />
       )}
 
       {!usersResource.loading && users.length === 0 && (

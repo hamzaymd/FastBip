@@ -140,11 +140,14 @@ namespace FastBip.Services
                 throw new InvalidCredentialsException("Provide only one identifier.");
             }
 
-            AppUser? user = !string.IsNullOrWhiteSpace(loginDTO.Email)
-                ? await _userManager.FindByEmailAsync(loginDTO.Email)
-                : await _userManager.FindByNameAsync(loginDTO.Username!);
+            var email = loginDTO.Email?.Trim();
+            var username = loginDTO.Username?.Trim();
 
-                        if (user is null)
+            AppUser? user = !string.IsNullOrWhiteSpace(email)
+                ? await FindByEmailAsync(email)
+                : await FindByUsernameAsync(username!);
+
+            if (user is null)
                 throw new InvalidCredentialsException("Invalid credentials.");
 
             if (user.IsDeactivated)
@@ -168,6 +171,39 @@ namespace FastBip.Services
                 RefreshToken = refreshToken
             };
         }
+
+        /// <summary>
+        /// Email sign-in that also copes with accounts whose email was written
+        /// straight into the database (an import, or the old progressive-sync
+        /// tool) without Identity's normalised copy. The normalised column is
+        /// repaired on the way in so the next sign-in is a plain index lookup.
+        /// </summary>
+        private async Task<AppUser?> FindByEmailAsync(string email)
+        {
+            var user = await _userManager.FindByEmailAsync(email);
+
+            if (user is null)
+            {
+                var lowered = email.ToLowerInvariant();
+
+                user = await _context.Users.FirstOrDefaultAsync(candidate =>
+                    candidate.Email != null && candidate.Email.ToLower() == lowered);
+
+                if (user is not null && string.IsNullOrEmpty(user.NormalizedEmail))
+                {
+                    user.NormalizedEmail = _userManager.NormalizeEmail(email);
+                    await _context.SaveChangesAsync();
+                }
+            }
+
+            // Some accounts are created with the address as their sign-in name.
+            return user ?? await _userManager.FindByNameAsync(email);
+        }
+
+        /// <summary>Username sign-in, falling back to the email when one was typed.</summary>
+        private async Task<AppUser?> FindByUsernameAsync(string identifier) =>
+            await _userManager.FindByNameAsync(identifier)
+            ?? await FindByEmailAsync(identifier);
 
         public async Task<AuthTokensDTO?> RefreshAsync(string refreshToken)
         {

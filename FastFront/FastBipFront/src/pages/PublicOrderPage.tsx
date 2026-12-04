@@ -8,6 +8,7 @@ import { Alert } from '../components/ui/Alert'
 import { OrderStatusBadge } from '../components/orders/OrderStatusBadge'
 import { OrderNotificationsCard } from '../components/orders/OrderNotificationsCard'
 import { NotificationStatusBar } from '../components/notifications/NotificationStatusBar'
+import { TextSkeleton } from '../components/ui/Skeletons'
 import type { OrderStatus } from '../types/order'
 
 const STAGES: OrderStatus[] = ['Pending', 'Preparing', 'Ready', 'Completed']
@@ -37,11 +38,22 @@ export function PublicOrderPage() {
     order && order.status !== 'Completed' && order.status !== 'Cancelled',
   )
 
-  // Poll while the order is still moving; stop once it is final.
+  // Poll while the order is still moving; stop once it is final. Three seconds
+  // keeps the customer's screen within a status change, not up to 10 s behind.
   useEffect(() => {
     if (!isActive) return
-    const timer = window.setInterval(reload, 10000)
-    return () => window.clearInterval(timer)
+
+    const timer = window.setInterval(reload, 3000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') reload()
+    }
+
+    document.addEventListener('visibilitychange', onVisible)
+
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [isActive, reload])
 
   // Seeing this page stops the repeated "order is ready" alerts the server sends
@@ -119,7 +131,7 @@ export function PublicOrderPage() {
             )}
           </div>
 
-          {loading && !order && <span className="loading loading-spinner loading-md" />}
+          {loading && !order && <TextSkeleton lines={4} />}
 
           {!loading && error && <Alert messages={[error]} />}
 

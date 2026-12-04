@@ -7,6 +7,7 @@ import type { StoreEmployee, StoreResponse } from '../../types/store'
 import { Alert } from '../ui/Alert'
 import { Modal } from '../ui/Modal'
 import { TextField } from '../ui/TextField'
+import { TextSkeleton } from '../ui/Skeletons'
 
 const EMPTY_EMPLOYEES: StoreEmployee[] = []
 
@@ -168,9 +169,7 @@ export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps
         <Alert messages={addErrors} variant="error" />
         <Alert messages={removeError ? [removeError] : null} />
 
-        {employeesResource.loading && employees.length === 0 && (
-          <span className="loading loading-spinner loading-sm" />
-        )}
+        {employeesResource.loading && employees.length === 0 && <TextSkeleton lines={3} />}
 
         {!employeesResource.loading && employees.length === 0 && (
           <p className="text-sm text-base-content/70">

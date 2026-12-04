@@ -9,6 +9,7 @@ import { Alert } from '../components/ui/Alert'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader } from '../components/ui/PageHeader'
 import { StatCard } from '../components/ui/StatCard'
+import { CardSkeleton, StatGridSkeleton } from '../components/ui/Skeletons'
 import { OrderStatusBadge } from '../components/orders/OrderStatusBadge'
 import { DEMO_MODE } from '../config/demo'
 import type { OrderStatus } from '../types/order'
@@ -106,7 +107,13 @@ export function DashboardPage() {
       <Alert messages={errors} />
 
       {!summary && dashboardResource.loading && (
-        <span className="loading loading-spinner loading-md" />
+        <>
+          <StatGridSkeleton />
+          <div className="grid gap-4 lg:grid-cols-3">
+            <CardSkeleton className="h-72 lg:col-span-2" lines={4} />
+            <CardSkeleton className="h-72" lines={4} />
+          </div>
+        </>
       )}
 
       {summary && (
@@ -333,10 +340,10 @@ export function DashboardPage() {
 
                   <div className="flex flex-wrap gap-2">
                     <Link to="/stores" className="btn btn-sm">
-                      Manage stores
+                      Business
                     </Link>
                     {!tenant && !tenantResource.loading && !DEMO_MODE && (
-                      <Link to="/tenant" className="btn btn-sm btn-primary">
+                      <Link to="/stores" className="btn btn-sm btn-primary">
                         Create my business
                       </Link>
                     )}
@@ -396,7 +403,7 @@ export function DashboardPage() {
             </Link>
             {!isEmployee && (
               <Link to="/stores" className="btn btn-sm">
-                Manage stores
+                Business
               </Link>
             )}
             <Link to="/profile" className="btn btn-sm">

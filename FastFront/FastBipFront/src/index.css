@@ -44,37 +44,37 @@
   --noise: 0;
 }
 
-/* Dark — espresso surfaces with copper and stone instead of pink. */
+/* Dark — deep navy glass with electric indigo, not the old espresso/copper. */
 @plugin "daisyui/theme" {
   name: "fastbip-dark";
   default: false;
   prefersdark: true;
   color-scheme: dark;
 
-  --color-base-100: #201b18;
-  --color-base-200: #171311;
-  --color-base-300: #2d2723;
-  --color-base-content: #eee7dc;
+  --color-base-100: #131a26;
+  --color-base-200: #0a0f18;
+  --color-base-300: #223047;
+  --color-base-content: #e7edf9;
 
-  /* Copper carries the brand warmth; the old rose read as pink on dark. */
-  --color-primary: #d09a63;
-  --color-primary-content: #241708;
-  --color-secondary: #9aab9f;
-  --color-secondary-content: #121814;
-  --color-accent: #d8b466;
-  --color-accent-content: #241c0d;
-  --color-neutral: #38312c;
-  --color-neutral-content: #eee7dc;
+  --color-primary: #818cf8;
+  --color-primary-content: #0a0f1c;
+  --color-secondary: #2dd4bf;
+  --color-secondary-content: #04120f;
+  --color-accent: #fbbf24;
+  --color-accent-content: #1b1203;
 
-  --color-info: #86aecb;
-  --color-info-content: #0f1920;
-  --color-success: #94b79b;
-  --color-success-content: #101a13;
-  --color-warning: #dfb25f;
-  --color-warning-content: #1f1709;
-  /* Terracotta rather than rose: still clearly an error, no pink cast. */
-  --color-error: #d97a66;
-  --color-error-content: #1d0f0b;
+  /* Panels (topbar, sidebar, status bar) sit a shade above the page. */
+  --color-neutral: #1b2434;
+  --color-neutral-content: #e8eefb;
+
+  --color-info: #60a5fa;
+  --color-info-content: #071426;
+  --color-success: #34d399;
+  --color-success-content: #04140e;
+  --color-warning: #fbbf24;
+  --color-warning-content: #1b1203;
+  --color-error: #fb7185;
+  --color-error-content: #20060b;
 
   --radius-selector: 0.75rem;
   --radius-field: 0.5rem;
@@ -188,6 +188,19 @@
   animation: fastbip-alert-screen 1.4s ease-in-out infinite;
 }
 
+/* Primary actions breathe a soft ring so the next tap is obvious. */
+@keyframes fastbip-btn-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 45%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--color-primary) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 0%, transparent);
+  }
+}
+
 /* Mobile navigation drawer: slides in from the left edge. */
 @keyframes fastbip-panel-in {
   from {
@@ -202,6 +215,11 @@
   animation: fastbip-panel-in 0.2s ease-out;
 }
 
+.btn-primary:not(:disabled),
+.btn-accent:not(:disabled) {
+  animation: fastbip-btn-pulse 2.4s ease-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fastbip-alert-screen {
     animation: none;
@@ -211,7 +229,9 @@
   .fastbip-alert,
   .fastbip-alert-ring,
   .fastbip-alert-stripes,
-  .fastbip-panel {
+  .fastbip-panel,
+  .btn-primary,
+  .btn-accent {
     animation: none;
   }
 }

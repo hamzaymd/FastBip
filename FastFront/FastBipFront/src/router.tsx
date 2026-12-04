@@ -1,5 +1,4 @@
 import { createRootRoute, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router'
-import { DEMO_MODE } from './config/demo'
 import { Alert } from './components/ui/Alert'
 import { AppShell } from './components/layout/AppShell'
 import { RequireAuth } from './components/auth/RequireAuth'
@@ -11,8 +10,7 @@ import { OrdersPage } from './pages/OrdersPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { PublicOrderPage } from './pages/PublicOrderPage'
 import { RegisterPage } from './pages/RegisterPage'
-import { StoresPage } from './pages/StoresPage'
-import { TenantPage } from './pages/TenantPage'
+import { BusinessPage } from './pages/BusinessPage'
 import { AdminTenantsPage } from './pages/admin/AdminTenantsPage'
 import { AdminUsersPage } from './pages/admin/AdminUsersPage'
 
@@ -106,18 +104,16 @@ const businessRoute = createRoute({
 const storesRoute = createRoute({
   getParentRoute: () => businessRoute,
   path: '/stores',
-  component: StoresPage,
+  component: BusinessPage,
 })
 
+/** The business and stores screens were merged; old links still land there. */
 const tenantRoute = createRoute({
   getParentRoute: () => businessRoute,
   path: '/tenant',
-  // The demo hides organisation/billing screens; a direct link lands on the
-  // dashboard instead of a page that makes no sense there.
   beforeLoad: () => {
-    if (DEMO_MODE) throw redirect({ to: '/' })
+    throw redirect({ to: '/stores' })
   },
-  component: TenantPage,
 })
 
 /** Pathless layout restricted to the Admin role. */

@@ -15,6 +15,7 @@ import { OrderResultCard } from '../components/orders/OrderResultCard'
 import { OrderStatusBadge } from '../components/orders/OrderStatusBadge'
 import { actionsForStatus } from '../components/orders/orderStatusActions'
 import { PageHeader } from '../components/ui/PageHeader'
+import { TableSkeleton } from '../components/ui/Skeletons'
 
 const EMPTY_STORES: StoreResponse[] = []
 const EMPTY_ORDERS: OrderListItem[] = []
@@ -60,11 +61,22 @@ export function OrdersPage() {
   const orders = ordersResource.data ?? EMPTY_ORDERS
   const { reload: reloadOrders } = ordersResource
 
-  // Keep the board current while the page stays open.
+  // Keep the board current while the page stays open, and refresh immediately
+  // when the tab comes back instead of waiting for the next tick.
   useEffect(() => {
     if (!storeId) return
-    const timer = window.setInterval(reloadOrders, 15000)
-    return () => window.clearInterval(timer)
+
+    const timer = window.setInterval(reloadOrders, 5000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') reloadOrders()
+    }
+
+    document.addEventListener('visibilitychange', onVisible)
+
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [storeId, reloadOrders])
 
   const selectedStore = stores.find((store) => store.id === storeId)
@@ -163,7 +175,7 @@ export function OrdersPage() {
         <Alert messages={ordersResource.error ? [ordersResource.error] : null} />
 
         {ordersResource.loading && orders.length === 0 ? (
-          <span className="loading loading-spinner loading-sm" />
+          <TableSkeleton rows={5} />
         ) : orders.length === 0 ? (
           <EmptyState
             title="No orders for this store"
