@@ -45,46 +45,58 @@
 }
 
 /* Dark — deep navy glass with electric indigo, not the old espresso/copper. */
+
+/* Dark — Graphite Professional */
 @plugin "daisyui/theme" {
   name: "fastbip-dark";
   default: false;
   prefersdark: true;
   color-scheme: dark;
 
-  --color-base-100: #131a26;
-  --color-base-200: #0a0f18;
-  --color-base-300: #223047;
-  --color-base-content: #e7edf9;
+  /* Main surfaces */
+  --color-base-100: #1F2937;
+  --color-base-200: #111827;
+  --color-base-300: #374151;
+  --color-base-content: #F3F4F6;
 
-  --color-primary: #818cf8;
-  --color-primary-content: #0a0f1c;
-  --color-secondary: #2dd4bf;
-  --color-secondary-content: #04120f;
-  --color-accent: #fbbf24;
-  --color-accent-content: #1b1203;
+  /* Brand */
+  --color-primary: #A34B58;
+  --color-primary-content: #FFFFFF;
+  --color-secondary: #64748B;
+  --color-secondary-content: #F8FAFC;
+  --color-accent: #C5A46D;
+  --color-accent-content: #111827;
 
-  /* Panels (topbar, sidebar, status bar) sit a shade above the page. */
-  --color-neutral: #1b2434;
-  --color-neutral-content: #e8eefb;
+  /* Sidebar, navbar and elevated panels */
+  --color-neutral: #273449;
+  --color-neutral-content: #F3F4F6;
 
-  --color-info: #60a5fa;
-  --color-info-content: #071426;
-  --color-success: #34d399;
-  --color-success-content: #04140e;
-  --color-warning: #fbbf24;
-  --color-warning-content: #1b1203;
-  --color-error: #fb7185;
-  --color-error-content: #20060b;
+  /* Semantic colors */
+  --color-info: #60A5FA;
+  --color-info-content: #0F172A;
 
+  --color-success: #34D399;
+  --color-success-content: #052E22;
+
+  --color-warning: #FBBF24;
+  --color-warning-content: #422006;
+
+  --color-error: #F87171;
+  --color-error-content: #450A0A;
+
+  /* Component styling */
   --radius-selector: 0.75rem;
   --radius-field: 0.5rem;
   --radius-box: 1rem;
+
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
+
   --border: 1px;
   --depth: 0;
   --noise: 0;
 }
+
 
 /* In-page push banner: slides in, then shakes and glows until it is dismissed. */
 @keyframes fastbip-alert-in {
