@@ -116,7 +116,7 @@ export function PublicOrderPage() {
   const stageIndex = order ? STAGES.indexOf(order.status) : -1
 
   return (
-    <div className="grid min-h-screen place-items-center bg-base-200 p-4 pb-28">
+    <div className="fastbip-statusbar-space grid min-h-screen place-items-center bg-base-200 p-4">
       <div className="card w-full max-w-md bg-base-100 shadow-sm">
         <div className="card-body gap-4">
           <div>

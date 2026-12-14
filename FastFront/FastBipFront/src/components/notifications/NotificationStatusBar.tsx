@@ -44,6 +44,7 @@ export function NotificationStatusBar({ orderToken }: Props) {
   const [sheetOpen, setSheetOpen] = useState(false)
   const chimePlayed = useRef(false)
   const stopPreview = useRef<(() => void) | null>(null)
+  const barRef = useRef<HTMLElement | null>(null)
 
   const refresh = useCallback(async () => {
     const next = await pushService.getState().catch(() => null)
@@ -80,6 +81,30 @@ export function NotificationStatusBar({ orderToken }: Props) {
 
   // Never leave the test siren ringing behind a closed page.
   useEffect(() => () => stopPreview.current?.(), [])
+
+  // Publish the bar's real height: the four steps wrap on narrow screens, so the
+  // height is not fixed and pages must not guess it.
+  useEffect(() => {
+    const element = barRef.current
+    if (!element) return
+
+    const root = document.documentElement
+    const measure = () => {
+      root.style.setProperty(
+        '--fastbip-statusbar-height',
+        `${Math.ceil(element.getBoundingClientRect().height)}px`,
+      )
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--fastbip-statusbar-height')
+    }
+  }, [state])
 
   const iosTooOld = Boolean(state?.ios && state.iosVersion != null && state.iosVersion < 16.4)
   const needsInstall = Boolean(state?.ios && !state.standalone && !iosTooOld)
@@ -194,6 +219,7 @@ export function NotificationStatusBar({ orderToken }: Props) {
 
   return (
     <section
+      ref={barRef}
       role="status"
       aria-live="polite"
       aria-label="Notification status"

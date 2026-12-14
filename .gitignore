@@ -29,6 +29,9 @@
 *.sqlite
 *.sqlite3
 
+# Database backups
+deploy/backups/
+
 # Certificates
 *.pfx
 *.pem

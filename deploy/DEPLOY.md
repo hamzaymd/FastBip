@@ -1,4 +1,4 @@
-# Deploying FastBip (app mode, SQL Server) to a VPS
+# Deploying FastBip (app mode, PostgreSQL) to a VPS
 
 Three containers: the API + built SPA (`app`), PostgreSQL (`postgres`) and
 Caddy, which terminates HTTPS for the subdomain and proxies to the app.
@@ -58,7 +58,7 @@ docker compose logs -f app
 ```
 
 The first boot applies the EF Core migrations to the empty database, so give it
-a minute after SQL Server reports healthy.
+a minute after PostgreSQL reports healthy.
 
 ## 5. Check it
 
@@ -81,7 +81,7 @@ docker compose down                                   # stop (data volumes kept)
 `docker compose down -v` deletes the database volume as well — only do that when
 you mean to start from an empty database.
 
-## Using an existing reverse proxy or SQL Server
+## Using an existing reverse proxy or managed PostgreSQL
 
 - **Ports 80/443 already taken** (for example by the portfolio's nginx): drop the
   `caddy` service and its `ports:` from `docker-compose.yml`, change `app` from
@@ -95,7 +95,7 @@ you mean to start from an empty database.
 ## Running it locally (no domain, no TLS)
 
 `docker-compose.local.yml` is a testing-only override: it publishes the API on
-`http://localhost:8080` and PostgreSQL on `127.0.0.1:15432` (5432 is reserved on
+`http://localhost:8084` and PostgreSQL on `127.0.0.1:15432` (5432 is reserved on
 some Windows machines), and points the app's public URL at the loopback origin.
 
 ```bash
@@ -105,7 +105,7 @@ cd deploy
 docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build postgres app
 ```
 
-Then open <http://localhost:8080> and sign in. Never use that override on the
+Then open <http://localhost:8084> and sign in. Never use that override on the
 VPS: plain `docker compose up` keeps the database off the host network and puts
 Caddy in front.
 
@@ -161,10 +161,40 @@ These are acceptable for a test deployment; none of them affect normal use.
   not double-send, but the blacklist above and the migration-at-startup step both
   assume a single container.
 
-Back up the database before anything risky:
+## Backups
+
+`deploy/backup.sh` dumps the database from the running stack and keeps the last
+`KEEP_DAYS` archives (14 by default). It writes to `deploy/backups/`, which is
+gitignored, and it deletes a half-written dump when `pg_dump` fails.
 
 ```bash
-docker compose exec -T postgres pg_dump -U fastbip FastBip > fastbip-$(date +%F).sql
-# restore into an empty database
-cat fastbip-2026-12-01.sql | docker compose exec -T postgres psql -U fastbip -d FastBip
+cd /opt/fastbip/deploy
+./backup.sh                              # backups/fastbip-<date>.sql.gz
+BACKUP_DIR=/mnt/backups ./backup.sh      # somewhere outside the project
+KEEP_DAYS=30 ./backup.sh                 # keep a month
 ```
+
+Run it nightly from cron:
+
+```bash
+crontab -e
+# 03:00 every day, keep the log
+0 3 * * * cd /opt/fastbip/deploy && ./backup.sh >> /var/log/fastbip-backup.log 2>&1
+```
+
+Check that a dump is usable, not just that the file exists:
+
+```bash
+# should list the tables (AspNetUsers, Orders, Stores, ...)
+gunzip -c backups/fastbip-2026-12-14_0300.sql.gz | grep 'CREATE TABLE'
+```
+
+Restore into an empty database (the dump also drops existing tables):
+
+```bash
+gunzip -c backups/fastbip-2026-12-14_0300.sql.gz \
+  | docker compose exec -T postgres psql -U fastbip -d FastBip
+```
+
+A backup on the same disk is not a backup. Copy the folder off the server, for
+example with `rclone` or `scp`, and test a restore once before you trust it.

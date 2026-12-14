@@ -44,9 +44,7 @@
   --noise: 0;
 }
 
-/* Dark — deep navy glass with electric indigo, not the old espresso/copper. */
-
-/* Dark — Graphite Professional */
+/* Dark — graphite surfaces with a muted rose brand colour, not the old espresso/copper. */
 @plugin "daisyui/theme" {
   name: "fastbip-dark";
   default: false;
@@ -254,4 +252,14 @@ body {
   background-color: var(--color-base-200);
   color: var(--color-base-content);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/*
+ * The notification bar is fixed at the bottom and its height changes with the
+ * screen width, because the four steps wrap on phones. The bar measures itself
+ * and publishes --fastbip-statusbar-height; pages that show it reserve that much
+ * space plus a small gap, so no content hides behind it.
+ */
+.fastbip-statusbar-space {
+  padding-bottom: calc(var(--fastbip-statusbar-height, 6rem) + 1.5rem);
 }
