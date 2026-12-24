@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { getErrorMessages } from '../../services/apiClient'
 import { orderService } from '../../services/orderService'
 import { useAsyncResource } from '../../hooks/useAsyncResource'
+import { useI18n } from '../../i18n/I18nProvider'
 import type { OrderResponse } from '../../types/order'
 import type { StoreResponse } from '../../types/store'
 import { Alert } from '../ui/Alert'
@@ -26,6 +27,7 @@ export function CreateOrderForm({
   onCreated,
   refreshKey = 0,
 }: CreateOrderFormProps) {
+  const { t } = useI18n()
   const loadNumbers = useCallback(
     () =>
       storeId
@@ -53,8 +55,8 @@ export function CreateOrderForm({
     event.preventDefault()
 
     const validation: string[] = []
-    if (!storeId) validation.push('Select a store.')
-    if (!orderNumber) validation.push('Select an order number.')
+    if (!storeId) validation.push(t('Select a store.'))
+    if (!orderNumber) validation.push(t('Select an order number.'))
 
     if (validation.length > 0) {
       setErrors(validation)
@@ -84,7 +86,7 @@ export function CreateOrderForm({
 
       <div className="flex flex-col gap-1 sm:max-w-xs">
         <label className="text-sm font-medium" htmlFor="order-store">
-          Store <span className="text-error">*</span>
+          {t('Store')} <span className="text-error">*</span>
         </label>
         <select
           id="order-store"
@@ -93,7 +95,7 @@ export function CreateOrderForm({
           disabled={busy || stores.length === 0}
           onChange={(event) => onStoreChange(event.target.value)}
         >
-          {stores.length === 0 && <option value="">No stores available</option>}
+          {stores.length === 0 && <option value="">{t('No stores available')}</option>}
           {stores.map((store) => (
             <option key={store.id} value={store.id}>
               {store.name}
@@ -106,7 +108,7 @@ export function CreateOrderForm({
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-baseline gap-3">
             <span className="text-xs font-medium uppercase tracking-wide text-base-content/60">
-              Order number
+              {t('Order number')}
             </span>
             <span className="font-mono text-3xl font-semibold tabular-nums text-primary">
               {orderNumber || '—'}
@@ -117,7 +119,7 @@ export function CreateOrderForm({
             className="btn btn-primary"
             disabled={busy || !storeId || numbers.length === 0}
           >
-            {busy ? <span className="loading loading-spinner loading-sm" /> : 'Create order'}
+            {busy ? <span className="loading loading-spinner loading-sm" /> : t('Create order')}
           </button>
         </div>
 
@@ -132,8 +134,9 @@ export function CreateOrderForm({
 
       {noNumbersLeft && !numbersResource.error && (
         <Alert variant="info">
-          All 30 numbers are in use for this store. Complete, cancel or wait for an order to age
-          out to free one.
+          {t(
+            'All 30 numbers are in use for this store. Complete, cancel or wait for an order to age out to free one.',
+          )}
         </Alert>
       )}
     </form>

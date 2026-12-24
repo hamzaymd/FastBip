@@ -1,3 +1,5 @@
+import { useI18n } from '../../i18n/I18nProvider'
+
 const NUMBER_MIN = 1
 const NUMBER_MAX = 30
 
@@ -27,6 +29,8 @@ export function OrderNumberPad({
   disabled = false,
   loading = false,
 }: OrderNumberPadProps) {
+  const { t } = useI18n()
+
   if (loading) {
     return (
       <div className="grid grid-cols-6 gap-2 sm:grid-cols-10" aria-hidden="true">
@@ -42,7 +46,11 @@ export function OrderNumberPad({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-6 gap-2 sm:grid-cols-10" role="group" aria-label="Order numbers 1 to 30">
+      <div
+        className="grid grid-cols-6 gap-2 sm:grid-cols-10"
+        role="group"
+        aria-label={t('Order numbers 1 to 30')}
+      >
         {CELLS.map((number) => {
           const isAvailable = availableSet.has(number)
           const isSelected = value === String(number)
@@ -57,7 +65,11 @@ export function OrderNumberPad({
               onClick={() => onChange(String(number))}
               disabled={disabled || !isAvailable}
               aria-pressed={isSelected}
-              aria-label={isAvailable ? `Order number ${number}` : `Order number ${number} in use`}
+              aria-label={
+                isAvailable
+                  ? t('Order number {number}', { number })
+                  : t('Order number {number} in use', { number })
+              }
             >
               {number}
             </button>
@@ -67,10 +79,10 @@ export function OrderNumberPad({
 
       <p className="text-xs text-base-content/60">
         {loading
-          ? 'Loading numbers…'
+          ? t('Loading numbers…')
           : unavailable.length === 0
-            ? 'All numbers 1–30 are free at this store.'
-            : `Unavailable: ${unavailable.join(', ')}`}
+            ? t('All numbers 1–30 are free at this store.')
+            : t('Unavailable: {list}', { list: unavailable.join(', ') })}
       </p>
     </div>
   )

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { OrderListItem } from '../../types/order'
+import { useI18n } from '../../i18n/I18nProvider'
 import { Modal } from '../ui/Modal'
 import { OrderQrCode } from './OrderQrCode'
 import { OrderStatusBadge } from './OrderStatusBadge'
@@ -12,6 +13,7 @@ interface OrderQrModalProps {
 
 /** Re-opens the customer QR for an order that is still on the board. */
 export function OrderQrModal({ order, onClose }: OrderQrModalProps) {
+  const { t } = useI18n()
   const [copied, setCopied] = useState(false)
   const token = order?.customerUrl.split('/order/').pop() ?? ''
 
@@ -29,7 +31,11 @@ export function OrderQrModal({ order, onClose }: OrderQrModalProps) {
   return (
     <Modal
       open={order !== null}
-      title={order ? `Order #${order.orderNumber} QR code` : 'Order QR code'}
+      title={
+        order
+          ? t('Order #{number} QR code', { number: order.orderNumber })
+          : t('Order QR code')
+      }
       onClose={onClose}
     >
       {order && (
@@ -48,27 +54,28 @@ export function OrderQrModal({ order, onClose }: OrderQrModalProps) {
                   className="input input-sm w-full"
                   readOnly
                   value={order.customerUrl}
-                  aria-label="Customer tracking link"
+                  aria-label={t('Customer tracking link')}
                 />
                 <button type="button" className="btn btn-sm" onClick={handleCopy}>
-                  {copied ? 'Copied' : 'Copy'}
+                  {copied ? t('Copied') : t('Copy')}
                 </button>
               </div>
 
               {token && (
                 <Link to="/order/$token" params={{ token }} className="link link-primary text-sm">
-                  Open the customer view
+                  {t('Open the customer view')}
                 </Link>
               )}
 
               <p className="text-xs text-base-content/60">
-                The QR stays available while the order is on the board.
+                {t('The QR stays available while the order is on the board.')}
               </p>
             </>
           ) : (
             <p className="text-sm text-base-content/70">
-              This order was created before QR links were stored, so its QR cannot be shown
-              again. Orders created from now on can be re-opened here at any time.
+              {t(
+                'This order was created before QR links were stored, so its QR cannot be shown again. Orders created from now on can be re-opened here at any time.',
+              )}
             </p>
           )}
         </>

@@ -1,6 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
+import { useI18n } from '../../i18n/I18nProvider'
 import { useRole } from '../../hooks/useRole'
 import { Icon } from './icons'
 import { isActivePath, type NavSection } from './navigation'
@@ -18,11 +19,12 @@ interface SidebarProps {
 export function Sidebar({ sections, onNavigate }: SidebarProps) {
   const { user, logout } = useAuth()
   const { label } = useRole()
+  const { t } = useI18n()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const [loggingOut, setLoggingOut] = useState(false)
 
   // The session is read from the JWT, which carries a username but no name parts.
-  const name = user?.username || 'Signed in'
+  const name = user?.username || t('Signed in')
   const initials = (name.match(/\b\w/g) ?? ['F']).slice(0, 2).join('').toUpperCase()
 
   async function handleLogout() {
@@ -43,26 +45,26 @@ export function Sidebar({ sections, onNavigate }: SidebarProps) {
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold leading-tight">FastBip</p>
           <p className="text-[11px] uppercase tracking-wider text-base-content/50">
-            Order workspace
+            {t('Order workspace')}
           </p>
         </div>
       </div>
 
       <div className="mx-4 mb-3 rounded-xl border border-base-300 bg-base-200/70 px-3 py-2">
         <p className="text-[11px] font-medium uppercase tracking-wider text-base-content/50">
-          Signed in as
+          {t('Signed in as')}
         </p>
         <p className="truncate text-sm font-medium">{name}</p>
         <span className="mt-1 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-          {label}
+          {t(label)}
         </span>
       </div>
 
-      <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 pb-4">
+      <nav aria-label={t('Main')} className="flex-1 overflow-y-auto px-2 pb-4">
         {sections.map((section) => (
           <div key={section.title} className="mb-4">
             <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-base-content/40">
-              {section.title}
+              {t(section.title)}
             </p>
             <ul className="flex flex-col gap-0.5">
               {section.items.map((item) => {
@@ -81,7 +83,7 @@ export function Sidebar({ sections, onNavigate }: SidebarProps) {
                       }`}
                     >
                       <Icon name={item.icon} />
-                      <span className="truncate">{item.label}</span>
+                      <span className="truncate">{t(item.label)}</span>
                     </Link>
                   </li>
                 )
@@ -99,7 +101,7 @@ export function Sidebar({ sections, onNavigate }: SidebarProps) {
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{name}</p>
             <p className="truncate text-xs text-base-content/60">
-              {user?.email || 'No email on this session'}
+              {user?.email || t('No email on this session')}
             </p>
           </div>
         </div>
@@ -114,7 +116,7 @@ export function Sidebar({ sections, onNavigate }: SidebarProps) {
           ) : (
             <Icon name="logout" />
           )}
-          Sign out
+          {t('Sign out')}
         </button>
       </div>
     </div>

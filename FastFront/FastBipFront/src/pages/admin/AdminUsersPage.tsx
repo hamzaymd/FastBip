@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getErrorMessages } from '../../services/apiClient'
 import { userService } from '../../services/userService'
 import { useAsyncResource } from '../../hooks/useAsyncResource'
+import { useI18n } from '../../i18n/I18nProvider'
 import { APP_ROLES } from '../../types/auth'
 import type { UserResponse } from '../../types/user'
 import { Alert } from '../../components/ui/Alert'
@@ -15,6 +16,7 @@ const EMPTY_USERS: UserResponse[] = []
 type PendingAction = { type: 'deactivate' | 'delete'; user: UserResponse }
 
 export function AdminUsersPage() {
+  const { t } = useI18n()
   const usersResource = useAsyncResource(userService.list)
   const users = usersResource.data ?? EMPTY_USERS
 
@@ -73,7 +75,7 @@ export function AdminUsersPage() {
     try {
       await userService.changeRole(userId, { role })
       setRoles((current) => ({ ...current, [userId]: role }))
-      setNotice('Role updated.')
+      setNotice(t('Role updated.'))
     } catch (error) {
       setActionError(getErrorMessages(error).join(' '))
     } finally {
@@ -89,10 +91,10 @@ export function AdminUsersPage() {
     try {
       if (pendingAction.type === 'delete') {
         await userService.remove(pendingAction.user.id)
-        setNotice('User deleted.')
+        setNotice(t('User deleted.'))
       } else {
         await userService.deactivate(pendingAction.user.id)
-        setNotice('User deactivated.')
+        setNotice(t('User deactivated.'))
       }
       setPendingAction(null)
       usersResource.reload()
@@ -106,8 +108,8 @@ export function AdminUsersPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Users"
-        description="All registered accounts, their role and their business."
+        title={t('Users')}
+        description={t('All registered accounts, their role and their business.')}
       />
 
       <div className="flex flex-col gap-1">
@@ -118,8 +120,8 @@ export function AdminUsersPage() {
           <input
             type="search"
             className="grow"
-            placeholder="Search by name, email, ID or business"
-            aria-label="Search users"
+            placeholder={t('Search by name, email, ID or business')}
+            aria-label={t('Search users')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -129,13 +131,17 @@ export function AdminUsersPage() {
               className="btn btn-ghost btn-xs"
               onClick={() => setQuery('')}
             >
-              Clear
+              {t('Clear')}
             </button>
           )}
         </label>
         {query.trim() && (
           <span className="text-xs text-base-content/60">
-            {filteredUsers.length} of {users.length} users match “{query.trim()}”.
+            {t('{matched} of {total} users match “{query}”.', {
+              matched: filteredUsers.length,
+              total: users.length,
+              query: query.trim(),
+            })}
           </span>
         )}
       </div>
@@ -150,13 +156,16 @@ export function AdminUsersPage() {
       )}
 
       {!usersResource.loading && users.length === 0 && (
-        <EmptyState title="No users" description="No accounts have been registered yet." />
+        <EmptyState
+          title={t('No users')}
+          description={t('No accounts have been registered yet.')}
+        />
       )}
 
       {users.length > 0 && filteredUsers.length === 0 && (
         <EmptyState
-          title="No matching users"
-          description={`No account matches “${query.trim()}”.`}
+          title={t('No matching users')}
+          description={t('No account matches “{query}”.', { query: query.trim() })}
         />
       )}
 
@@ -165,11 +174,11 @@ export function AdminUsersPage() {
           <table className="table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Business</th>
-                <th className="text-right">Actions</th>
+                <th>{t('Name')}</th>
+                <th>{t('Email')}</th>
+                <th>{t('Role')}</th>
+                <th>{t('Business')}</th>
+                <th className="text-right">{t('Actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -186,14 +195,16 @@ export function AdminUsersPage() {
                     <div className="flex items-center gap-2">
                       <select
                         className="select select-sm"
-                        aria-label={`Role for ${user.firstName} ${user.lastName}`}
+                        aria-label={t('Role for {name}', {
+                          name: `${user.firstName} ${user.lastName}`,
+                        })}
                         value={roles[user.id] ?? ''}
                         disabled={busyUserId === user.id}
                         onChange={(event) => handleRoleChange(user.id, event.target.value)}
                       >
                         {!roles[user.id] && (
                           <option value="" disabled>
-                            Unknown
+                            {t('Unknown')}
                           </option>
                         )}
                         {APP_ROLES.map((role) => (
@@ -218,7 +229,7 @@ export function AdminUsersPage() {
                           setActionError(null)
                         }}
                       >
-                        Deactivate
+                        {t('Deactivate')}
                       </button>
                       <button
                         type="button"
@@ -228,7 +239,7 @@ export function AdminUsersPage() {
                           setActionError(null)
                         }}
                       >
-                        Delete
+                        {t('Delete')}
                       </button>
                     </div>
                   </td>
@@ -241,15 +252,22 @@ export function AdminUsersPage() {
 
       <ConfirmDialog
         open={pendingAction !== null}
-        title={pendingAction?.type === 'delete' ? 'Delete user' : 'Deactivate user'}
+        title={t(pendingAction?.type === 'delete' ? 'Delete user' : 'Deactivate user')}
         description={
           pendingAction
             ? pendingAction.type === 'delete'
-              ? `Permanently delete ${pendingAction.user.firstName} ${pendingAction.user.lastName}? This cannot be undone.`
-              : `Deactivate ${pendingAction.user.firstName} ${pendingAction.user.lastName}? The API has no reactivate endpoint, so this cannot be undone from the app.`
+              ? t('Permanently delete {name}? This cannot be undone.', {
+                  name: `${pendingAction.user.firstName} ${pendingAction.user.lastName}`,
+                })
+              : t(
+                  'Deactivate {name}? The API has no reactivate endpoint, so this cannot be undone from the app.',
+                  {
+                    name: `${pendingAction.user.firstName} ${pendingAction.user.lastName}`,
+                  },
+                )
             : ''
         }
-        confirmLabel={pendingAction?.type === 'delete' ? 'Delete' : 'Deactivate'}
+        confirmLabel={t(pendingAction?.type === 'delete' ? 'Delete' : 'Deactivate')}
         busy={confirmBusy}
         error={actionError}
         onCancel={() => setPendingAction(null)}

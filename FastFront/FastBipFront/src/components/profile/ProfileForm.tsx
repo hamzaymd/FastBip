@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { getErrorMessages } from '../../services/apiClient'
+import { useI18n } from '../../i18n/I18nProvider'
 import type { UpdateProfileRequest } from '../../types/user'
 import { Alert } from '../ui/Alert'
 import { TextField } from '../ui/TextField'
@@ -18,6 +19,7 @@ export function ProfileForm({
   initialEmail,
   onSubmit,
 }: ProfileFormProps) {
+  const { t } = useI18n()
   const [firstName, setFirstName] = useState(initialFirstName)
   const [lastName, setLastName] = useState(initialLastName)
   const [email, setEmail] = useState(initialEmail)
@@ -33,10 +35,10 @@ export function ProfileForm({
     const trimmedEmail = email.trim()
 
     const validation: string[] = []
-    if (!trimmedFirstName) validation.push('First name is required.')
-    if (!trimmedLastName) validation.push('Last name is required.')
+    if (!trimmedFirstName) validation.push(t('First name is required.'))
+    if (!trimmedLastName) validation.push(t('Last name is required.'))
     if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      validation.push('Enter a valid email address.')
+      validation.push(t('Enter a valid email address.'))
     }
 
     if (validation.length > 0) {
@@ -54,7 +56,7 @@ export function ProfileForm({
         lastName: trimmedLastName,
         email: trimmedEmail || null,
       })
-      setSuccess('Profile updated.')
+      setSuccess(t('Profile updated.'))
     } catch (error) {
       setErrors(getErrorMessages(error))
     } finally {
@@ -69,7 +71,7 @@ export function ProfileForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField
           id="profile-first-name"
-          label="First name"
+          label={t('First name')}
           value={firstName}
           onChange={setFirstName}
           autoComplete="given-name"
@@ -78,7 +80,7 @@ export function ProfileForm({
         />
         <TextField
           id="profile-last-name"
-          label="Last name"
+          label={t('Last name')}
           value={lastName}
           onChange={setLastName}
           autoComplete="family-name"
@@ -88,17 +90,19 @@ export function ProfileForm({
       </div>
       <TextField
         id="profile-email"
-        label="Email"
+        label={t('Email')}
         type="email"
         value={email}
         onChange={setEmail}
         autoComplete="email"
-        hint="Changing the email updates your account, but your current session keeps the old value until you sign in again."
+        hint={t(
+          'Changing the email updates your account, but your current session keeps the old value until you sign in again.',
+        )}
         disabled={busy}
       />
       <div className="flex justify-end">
         <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
-          {busy ? <span className="loading loading-spinner loading-xs" /> : 'Save profile'}
+          {busy ? <span className="loading loading-spinner loading-xs" /> : t('Save profile')}
         </button>
       </div>
     </form>

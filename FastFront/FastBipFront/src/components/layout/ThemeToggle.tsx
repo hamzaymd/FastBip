@@ -1,4 +1,5 @@
 import { useTheme } from '../../hooks/useTheme'
+import { useI18n } from '../../i18n/I18nProvider'
 
 function SunIcon() {
   return (
@@ -36,7 +37,8 @@ function MoonIcon() {
 
 export function ThemeToggle() {
   const { isDark, toggle } = useTheme()
-  const label = isDark ? 'Switch to light theme' : 'Switch to dark theme'
+  const { t } = useI18n()
+  const label = t(isDark ? 'Switch to light theme' : 'Switch to dark theme')
 
   return (
     <button

@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n/I18nProvider'
 import { Alert } from './Alert'
 import { Modal } from './Modal'
 
@@ -16,12 +17,14 @@ export function ConfirmDialog({
   open,
   title,
   description,
-  confirmLabel = 'Confirm',
+  confirmLabel,
   busy,
   error,
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
+  const { t } = useI18n()
+
   return (
     <Modal
       open={open}
@@ -30,10 +33,14 @@ export function ConfirmDialog({
       footer={
         <>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel} disabled={busy}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button type="button" className="btn btn-error btn-sm" onClick={onConfirm} disabled={busy}>
-            {busy ? <span className="loading loading-spinner loading-xs" /> : confirmLabel}
+            {busy ? (
+              <span className="loading loading-spinner loading-xs" />
+            ) : (
+              t(confirmLabel ?? 'Confirm')
+            )}
           </button>
         </>
       }

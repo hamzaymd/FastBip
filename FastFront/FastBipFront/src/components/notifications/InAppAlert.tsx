@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../services/apiClient'
+import { useI18n } from '../../i18n/I18nProvider'
 import { startAlarm, stopAlarm, unlockAlarm } from '../../services/alarmSound'
 import {
   IN_APP_ALERT_EVENT,
@@ -56,6 +57,7 @@ function BellIcon() {
  * gesture), so the first interaction unlocks it.
  */
 export function InAppAlert() {
+  const { t } = useI18n()
   const [alert, setAlert] = useState<Alert | null>(null)
   const lastShown = useRef({ key: '', at: 0 })
 
@@ -74,11 +76,11 @@ export function InAppAlert() {
     lastShown.current = { key, at: now }
     setAlert({
       title,
-      body: message.body || 'You have a new order update.',
+      body: message.body || t('You have a new order update.'),
       url,
       token: message.token ?? orderTokenFor(url),
     })
-  }, [])
+  }, [t])
 
   // Audio may only start after a gesture: the first tap anywhere arms the alarm.
   useEffect(() => {
@@ -152,14 +154,14 @@ export function InAppAlert() {
 
     const timer = window.setInterval(() => {
       flagged = !flagged
-      document.title = flagged ? '🔔 New notification' : base
+      document.title = flagged ? `🔔 ${t('New notification')}` : base
     }, 1200)
 
     return () => {
       window.clearInterval(timer)
       document.title = base
     }
-  }, [alert])
+  }, [alert, t])
 
   const dismiss = useCallback(() => {
     stopAlarm()
@@ -207,17 +209,17 @@ export function InAppAlert() {
                 <p className="text-sm font-semibold">{alert.title}</p>
                 <p className="mt-0.5 text-sm text-base-content/70">{alert.body}</p>
                 <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-error">
-                  Sound repeats until you confirm
+                  {t('Sound repeats until you confirm')}
                 </p>
               </div>
             </div>
 
             <div className="mt-3 flex gap-2">
               <button type="button" className="btn btn-error btn-sm flex-1" onClick={open}>
-                {isHere ? 'Got it' : 'Open'}
+                {isHere ? t('Got it') : t('Open alert')}
               </button>
               <button type="button" className="btn btn-ghost btn-sm" onClick={dismiss}>
-                Dismiss
+                {t('Dismiss')}
               </button>
             </div>
           </div>

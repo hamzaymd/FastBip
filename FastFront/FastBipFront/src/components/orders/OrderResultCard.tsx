@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { OrderResponse, OrderStatus } from '../../types/order'
+import { useI18n } from '../../i18n/I18nProvider'
 import { OrderQrCode } from './OrderQrCode'
 import { OrderStatusBadge } from './OrderStatusBadge'
 import { actionsForStatus } from './orderStatusActions'
@@ -17,6 +18,7 @@ function formatDate(value: string): string {
 }
 
 export function OrderResultCard({ order, busyAction, onAction }: OrderResultCardProps) {
+  const { t } = useI18n()
   const [copied, setCopied] = useState(false)
   const token = order.customerUrl.split('/order/').pop() ?? ''
   const actions = actionsForStatus(order.status)
@@ -35,7 +37,9 @@ export function OrderResultCard({ order, busyAction, onAction }: OrderResultCard
     <div className="card bg-base-100 shadow-sm">
       <div className="card-body gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="card-title text-base">Order #{order.orderNumber}</h3>
+          <h3 className="card-title text-base">
+            {t('Order #{number}', { number: order.orderNumber })}
+          </h3>
           <OrderStatusBadge status={order.status} />
         </div>
 
@@ -45,28 +49,28 @@ export function OrderResultCard({ order, busyAction, onAction }: OrderResultCard
           <div className="flex flex-1 flex-col gap-3">
             <div className="flex flex-col gap-1">
               <span className="text-xs uppercase tracking-wide text-base-content/60">
-                Customer link
+                {t('Customer link')}
               </span>
               <div className="flex gap-2">
                 <input className="input input-sm w-full" readOnly value={order.customerUrl} />
                 <button type="button" className="btn btn-sm" onClick={handleCopy}>
-                  {copied ? 'Copied' : 'Copy'}
+                  {copied ? t('Copied') : t('Copy')}
                 </button>
               </div>
               {token && (
                 <Link to="/order/$token" params={{ token }} className="link link-primary text-sm">
-                  Open the customer view
+                  {t('Open the customer view')}
                 </Link>
               )}
             </div>
 
             <dl className="grid gap-2 text-xs text-base-content/60 sm:grid-cols-2">
               <div>
-                <dt className="uppercase tracking-wide">Created</dt>
+                <dt className="uppercase tracking-wide">{t('Created')}</dt>
                 <dd>{formatDate(order.createdAt)}</dd>
               </div>
               <div>
-                <dt className="uppercase tracking-wide">Link valid until</dt>
+                <dt className="uppercase tracking-wide">{t('Link valid until')}</dt>
                 <dd>{formatDate(order.expiresAt)}</dd>
               </div>
             </dl>
@@ -86,7 +90,7 @@ export function OrderResultCard({ order, busyAction, onAction }: OrderResultCard
                 {busyAction === action.target ? (
                   <span className="loading loading-spinner loading-xs" />
                 ) : (
-                  action.label
+                  t(action.label)
                 )}
               </button>
             ))}

@@ -1,3 +1,5 @@
+import { useI18n } from '../../i18n/I18nProvider'
+
 const STATUS_CLASS: Record<string, string> = {
   Pending: 'badge-warning',
   Preparing: 'badge-info',
@@ -7,5 +9,7 @@ const STATUS_CLASS: Record<string, string> = {
 }
 
 export function OrderStatusBadge({ status }: { status: string }) {
-  return <span className={`badge ${STATUS_CLASS[status] ?? 'badge-ghost'}`}>{status}</span>
+  const { t } = useI18n()
+
+  return <span className={`badge ${STATUS_CLASS[status] ?? 'badge-ghost'}`}>{t(status)}</span>
 }

@@ -4,6 +4,7 @@ import { orderService } from '../services/orderService'
 import { apiRequest } from '../services/apiClient'
 import { showInAppAlert } from '../services/inAppAlerts'
 import { useAsyncResource } from '../hooks/useAsyncResource'
+import { useI18n } from '../i18n/I18nProvider'
 import { Alert } from '../components/ui/Alert'
 import { OrderStatusBadge } from '../components/orders/OrderStatusBadge'
 import { OrderNotificationsCard } from '../components/orders/OrderNotificationsCard'
@@ -27,6 +28,7 @@ function formatDate(value: string): string {
 
 export function PublicOrderPage() {
   const { token } = useParams({ from: '/order/$token' })
+  const { t } = useI18n()
   const loadOrder = useCallback(() => orderService.getPublic(token), [token])
   // The page reloads while the order is active, so remember that this order was
   // already announced. A push for the same change is deduplicated inside the
@@ -85,14 +87,14 @@ export function PublicOrderPage() {
 
     readyAlerted.current = true
     showInAppAlert({
-      title: `Order #${order.orderNumber} is ready`,
+      title: t('Order #{number} is ready', { number: order.orderNumber }),
       body: order.storeName
-        ? `${order.storeName} — your order is ready for pickup.`
-        : 'Your order is ready for pickup.',
+        ? t('{store} — your order is ready for pickup.', { store: order.storeName })
+        : t('Your order is ready for pickup.'),
       url: `/order/${token}`,
       token,
     })
-  }, [order, token])
+  }, [order, token, t])
 
   // Home-screen name: "Order #12" instead of the staff app's name.
   useEffect(() => {
@@ -121,10 +123,12 @@ export function PublicOrderPage() {
         <div className="card-body gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-base-content/60">
-              FastBip order tracking
+              {t('FastBip order tracking')}
             </p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-              {order ? `Order #${order.orderNumber}` : 'Your order'}
+              {order
+                ? t('Order #{number}', { number: order.orderNumber })
+                : t('Your order')}
             </h1>
             {order?.storeName && (
               <p className="mt-1 text-sm text-base-content/70">{order.storeName}</p>
@@ -138,13 +142,13 @@ export function PublicOrderPage() {
           {order && (
             <>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm text-base-content/70">Current status</span>
+                <span className="text-sm text-base-content/70">{t('Current status')}</span>
                 <OrderStatusBadge status={order.status} />
               </div>
 
               {order.status === 'Cancelled' ? (
                 <Alert variant="error">
-                  This order was cancelled. Please talk to the counter staff.
+                  {t('This order was cancelled. Please talk to the counter staff.')}
                 </Alert>
               ) : (
                 <ul className="steps steps-vertical text-sm">
@@ -153,7 +157,7 @@ export function PublicOrderPage() {
                       key={stage}
                       className={`step ${index <= stageIndex ? 'step-primary' : ''}`}
                     >
-                      {STAGE_LABEL[stage]}
+                      {t(STAGE_LABEL[stage])}
                     </li>
                   ))}
                 </ul>
@@ -161,11 +165,11 @@ export function PublicOrderPage() {
 
               <dl className="grid gap-2 text-xs text-base-content/60 sm:grid-cols-2">
                 <div>
-                  <dt className="uppercase tracking-wide">Created</dt>
+                  <dt className="uppercase tracking-wide">{t('Created')}</dt>
                   <dd>{formatDate(order.createdAt)}</dd>
                 </div>
                 <div>
-                  <dt className="uppercase tracking-wide">Link expires</dt>
+                  <dt className="uppercase tracking-wide">{t('Link expires')}</dt>
                   <dd>{formatDate(order.expiresAt)}</dd>
                 </div>
               </dl>
@@ -176,8 +180,8 @@ export function PublicOrderPage() {
 
           <p className="text-xs text-base-content/50">
             {isActive
-              ? 'This page refreshes automatically while your order is in progress.'
-              : 'This tracking link works while the order is on the board.'}
+              ? t('This page refreshes automatically while your order is in progress.')
+              : t('This tracking link works while the order is on the board.')}
           </p>
         </div>
       </div>

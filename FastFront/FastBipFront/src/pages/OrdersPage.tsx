@@ -5,6 +5,7 @@ import { orderService } from '../services/orderService'
 import { storeService } from '../services/storeService'
 import { useAsyncResource } from '../hooks/useAsyncResource'
 import { useRole } from '../hooks/useRole'
+import { useI18n } from '../i18n/I18nProvider'
 import type { OrderListItem, OrderResponse, OrderStatus } from '../types/order'
 import type { StoreResponse } from '../types/store'
 import { Alert } from '../components/ui/Alert'
@@ -19,6 +20,46 @@ import { TableSkeleton } from '../components/ui/Skeletons'
 
 const EMPTY_STORES: StoreResponse[] = []
 const EMPTY_ORDERS: OrderListItem[] = []
+
+interface OrderActionsProps {
+  order: OrderListItem
+  busy: { orderId: string; target: OrderStatus } | null
+  size: 'xs' | 'sm'
+  className?: string
+  onAction: (orderId: string, target: OrderStatus) => void
+  onShowQr: (orderId: string) => void
+}
+
+function OrderActions({ order, busy, size, className, onAction, onShowQr }: OrderActionsProps) {
+  const { t } = useI18n()
+
+  return (
+    <div className={className ?? 'flex flex-wrap gap-2'}>
+      <button
+        type="button"
+        className={`btn btn-ghost btn-${size}`}
+        onClick={() => onShowQr(order.id)}
+      >
+        {t('QR')}
+      </button>
+      {actionsForStatus(order.status).map((action) => (
+        <button
+          key={action.target}
+          type="button"
+          className={`btn btn-${size} ${action.className}`}
+          onClick={() => onAction(order.id, action.target)}
+          disabled={busy !== null}
+        >
+          {busy?.orderId === order.id && busy.target === action.target ? (
+            <span className={`loading loading-spinner loading-${size}`} />
+          ) : (
+            t(action.label)
+          )}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 function requestStatus(id: string, target: OrderStatus): Promise<OrderListItem> {
   switch (target) {
@@ -37,6 +78,7 @@ function requestStatus(id: string, target: OrderStatus): Promise<OrderListItem> 
 
 export function OrdersPage() {
   const { isEmployee } = useRole()
+  const { t } = useI18n()
   const storesResource = useAsyncResource(storeService.list)
   const stores = storesResource.data ?? EMPTY_STORES
 
@@ -102,11 +144,11 @@ export function OrdersPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={isEmployee ? 'Order pad' : 'Orders'}
+        title={t(isEmployee ? 'Order pad' : 'Orders')}
         description={
           isEmployee
-            ? 'Tap a free number between 1 and 30 to take an order, then move it through the queue.'
-            : 'Create an order, show its QR to the customer and move it through the queue.'
+            ? t('Tap a free number between 1 and 30 to take an order, then move it through the queue.')
+            : t('Create an order, show its QR to the customer and move it through the queue.')
         }
       />
 
@@ -117,11 +159,14 @@ export function OrdersPage() {
         <Alert variant="info">
           <span>
             {isEmployee ? (
-              'You are not assigned to a store yet. Ask the owner to add you to one.'
+              t('You are not assigned to a store yet. Ask the owner to add you to one.')
             ) : (
               <>
-                Orders need a store. <Link to="/stores" className="link">Create a store</Link>{' '}
-                first.
+                {t('Orders need a store.')}{' '}
+                <Link to="/stores" className="link">
+                  {t('Create a store')}
+                </Link>{' '}
+                {t('first.')}
               </>
             )}
           </span>
@@ -130,7 +175,9 @@ export function OrdersPage() {
 
       <div className="card bg-base-100 shadow-sm">
         <div className="card-body gap-4">
-          <h2 className="card-title text-base">{isEmployee ? 'Take an order' : 'New order'}</h2>
+          <h2 className="card-title text-base">
+            {t(isEmployee ? 'Take an order' : 'New order')}
+          </h2>
           <CreateOrderForm
             stores={stores}
             storeId={storeId}
@@ -147,7 +194,7 @@ export function OrdersPage() {
       {latestOrder && (
         <div className="flex flex-col gap-3">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-base-content/60">
-            Just created
+            {t('Just created')}
           </h2>
           <OrderResultCard
             order={latestOrder}
@@ -160,7 +207,9 @@ export function OrdersPage() {
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-base-content/60">
-            {selectedStore ? `Orders at ${selectedStore.name}` : 'Orders'}
+            {selectedStore
+              ? t('Orders at {store}', { store: selectedStore.name })
+              : t('Orders')}
           </h2>
           <button
             type="button"
@@ -168,7 +217,7 @@ export function OrdersPage() {
             onClick={reloadOrders}
             disabled={!storeId || ordersResource.loading}
           >
-            Refresh
+            {t('Refresh')}
           </button>
         </div>
 
@@ -178,24 +227,50 @@ export function OrdersPage() {
           <TableSkeleton rows={5} />
         ) : orders.length === 0 ? (
           <EmptyState
-            title="No orders for this store"
-            description="Orders created here stay in this list for 24 hours, then the API deletes them."
+            title={t('No orders for this store')}
+            description={t(
+              'Orders created here stay in this list for 24 hours, then the API deletes them.',
+            )}
           />
         ) : (
-          <div className="overflow-x-auto rounded-box border border-base-300">
-            <table className="table table-sm">
+          <>
+            {/* Narrow screens: one card per order so the status buttons stay in view. */}
+            <div className="flex flex-col gap-3 md:hidden">
+              {orders.map((order) => (
+                <div key={order.id} className="rounded-box border border-base-300 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-medium">#{order.orderNumber}</span>
+                    <OrderStatusBadge status={order.status} />
+                  </div>
+                  <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-base-content/60">
+                    <span className="truncate">{order.takenByName ?? '—'}</span>
+                    <span>{new Date(order.createdAt).toLocaleTimeString()}</span>
+                  </div>
+                  <OrderActions
+                    order={order}
+                    busy={busy}
+                    size="sm"
+                    className="mt-3 grid grid-cols-2"
+                    onAction={handleAction}
+                    onShowQr={setQrOrderId}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden overflow-x-auto rounded-box border border-base-300 md:block">
+              <table className="table table-sm">
               <thead>
                 <tr>
-                  <th>#</th>
-                  <th>Status</th>
-                  <th>Taken by</th>
-                  <th>Created</th>
-                  <th className="text-right">Actions</th>
+                  <th>{t('#')}</th>
+                  <th>{t('Status')}</th>
+                  <th>{t('Taken by')}</th>
+                  <th>{t('Created')}</th>
+                  <th className="text-right">{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody>
                 {orders.map((order) => {
-                  const actions = actionsForStatus(order.status)
                   return (
                     <tr key={order.id}>
                       <td className="font-mono font-medium">{order.orderNumber}</td>
@@ -209,37 +284,22 @@ export function OrdersPage() {
                         {new Date(order.createdAt).toLocaleTimeString()}
                       </td>
                       <td>
-                        <div className="flex flex-wrap justify-end gap-2">
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs"
-                            onClick={() => setQrOrderId(order.id)}
-                          >
-                            QR
-                          </button>
-                          {actions.map((action) => (
-                            <button
-                              key={action.target}
-                              type="button"
-                              className={`btn btn-xs ${action.className}`}
-                              onClick={() => handleAction(order.id, action.target)}
-                              disabled={busy !== null}
-                            >
-                              {busy?.orderId === order.id && busy.target === action.target ? (
-                                <span className="loading loading-spinner loading-xs" />
-                              ) : (
-                                action.label
-                              )}
-                            </button>
-                          ))}
-                        </div>
+                        <OrderActions
+                          order={order}
+                          busy={busy}
+                          size="xs"
+                          className="flex flex-wrap justify-end gap-2"
+                          onAction={handleAction}
+                          onShowQr={setQrOrderId}
+                        />
                       </td>
                     </tr>
                   )
                 })}
               </tbody>
-            </table>
-          </div>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

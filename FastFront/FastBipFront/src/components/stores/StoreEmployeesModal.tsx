@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { getErrorMessages } from '../../services/apiClient'
 import { storeService } from '../../services/storeService'
 import { useAsyncResource } from '../../hooks/useAsyncResource'
+import { useI18n } from '../../i18n/I18nProvider'
 import type { StoreEmployee, StoreResponse } from '../../types/store'
 import { Alert } from '../ui/Alert'
 import { Modal } from '../ui/Modal'
@@ -26,6 +27,7 @@ interface StoreEmployeesModalProps {
  * the owner can hand it over.
  */
 export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps) {
+  const { t } = useI18n()
   const storeId = store?.id ?? ''
 
   const loadEmployees = useCallback(
@@ -70,10 +72,10 @@ export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps
     const trimmedEmail = email.trim()
 
     const validation: string[] = []
-    if (!trimmedFirstName) validation.push('First name is required.')
-    if (!trimmedLastName) validation.push('Last name is required.')
+    if (!trimmedFirstName) validation.push(t('First name is required.'))
+    if (!trimmedLastName) validation.push(t('Last name is required.'))
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      validation.push('Enter a valid email address.')
+      validation.push(t('Enter a valid email address.'))
     }
     if (validation.length > 0) {
       setAddErrors(validation)
@@ -111,7 +113,7 @@ export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps
     const trimmed = email.trim()
 
     if (!trimmed) {
-      setAddErrors(['Enter the employee email address.'])
+      setAddErrors([t('Enter the employee email address.')])
       return
     }
     if (!storeId) return
@@ -161,7 +163,9 @@ export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps
   return (
     <Modal
       open={store !== null}
-      title={store ? `Employees — ${store.name}` : 'Employees'}
+      title={
+        store ? t('Employees — {store}', { store: store.name }) : t('Employees')
+      }
       onClose={onClose}
     >
       <div className="flex flex-col gap-4">
@@ -173,7 +177,7 @@ export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps
 
         {!employeesResource.loading && employees.length === 0 && (
           <p className="text-sm text-base-content/70">
-            No employees yet. Create an account below and give the password to your employee.
+            {t('No employees yet. Create an account below and give the password to your employee.')}
           </p>
         )}
 
@@ -201,7 +205,7 @@ export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps
                   {removingId === employee.userId ? (
                     <span className="loading loading-spinner loading-xs" />
                   ) : (
-                    'Remove'
+                    t('Remove')
                   )}
                 </button>
               </li>
@@ -213,25 +217,28 @@ export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps
         {created && (
           <div className="rounded-box border border-success/40 bg-success/10 p-3">
             <p className="text-sm font-medium">
-              Account created for {created.firstName} {created.lastName}
+              {t('Account created for {name}', {
+                name: `${created.firstName} ${created.lastName}`,
+              })}
             </p>
             <dl className="mt-2 grid gap-1 text-sm">
               <div className="flex justify-between gap-3">
-                <dt className="text-base-content/70">Email</dt>
+                <dt className="text-base-content/70">{t('Email')}</dt>
                 <dd className="font-mono">{created.email}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-base-content/70">Password</dt>
+                <dt className="text-base-content/70">{t('Password')}</dt>
                 <dd className="font-mono">{created.temporaryPassword}</dd>
               </div>
             </dl>
             <p className="mt-2 text-xs text-base-content/60">
-              Give these to your employee now — the password is never shown again. They
-              sign in on the normal sign-in page and can change it from Profile.
+              {t(
+                'Give these to your employee now — the password is never shown again. They sign in on the normal sign-in page and can change it from Profile.',
+              )}
             </p>
             <div className="mt-2 flex justify-end">
               <button type="button" className="btn btn-ghost btn-xs" onClick={copyCredentials}>
-                {copied ? 'Copied' : 'Copy credentials'}
+                {copied ? t('Copied') : t('Copy credentials')}
               </button>
             </div>
           </div>
@@ -246,7 +253,7 @@ export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps
               aria-selected={mode === 'create'}
               onClick={() => setMode('create')}
             >
-              New account
+              {t('New account')}
             </button>
             <button
               type="button"
@@ -255,7 +262,7 @@ export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps
               aria-selected={mode === 'link'}
               onClick={() => setMode('link')}
             >
-              Existing account
+              {t('Existing account')}
             </button>
           </div>
 
@@ -264,7 +271,7 @@ export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps
               <div className="grid gap-2 sm:grid-cols-2">
                 <TextField
                   id="employee-first-name"
-                  label="First name"
+                  label={t('First name')}
                   value={firstName}
                   onChange={setFirstName}
                   autoComplete="off"
@@ -273,7 +280,7 @@ export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps
                 />
                 <TextField
                   id="employee-last-name"
-                  label="Last name"
+                  label={t('Last name')}
                   value={lastName}
                   onChange={setLastName}
                   autoComplete="off"
@@ -283,33 +290,40 @@ export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps
               </div>
               <TextField
                 id="employee-email"
-                label="Email"
+                label={t('Email')}
                 type="email"
                 value={email}
                 onChange={setEmail}
                 placeholder="employee@example.com"
                 autoComplete="off"
-                hint="This is also the sign-in name you give your employee."
+                hint={t('This is also the sign-in name you give your employee.')}
                 disabled={addBusy}
                 required
               />
               <TextField
                 id="employee-password"
-                label="Temporary password (optional)"
+                label={t('Temporary password (optional)')}
                 type="password"
                 value={password}
                 onChange={setPassword}
                 autoComplete="new-password"
-                hint="Leave empty and FastBip generates a strong one. At least 12 characters with a digit and a symbol."
+                hint={t(
+                  'Leave empty and FastBip generates a strong one. At least 12 characters with a digit and a symbol.',
+                )}
                 disabled={addBusy}
               />
               <p className="text-xs text-base-content/60">
-                Staff accounts are created inside your business with the Employee role, so
-                they only see their store's order pad — never your business settings.
+                {t(
+                  "Staff accounts are created inside your business with the Employee role, so they only see their store's order pad — never your business settings.",
+                )}
               </p>
               <div className="flex justify-end">
                 <button type="submit" className="btn btn-primary btn-sm" disabled={addBusy}>
-                  {addBusy ? <span className="loading loading-spinner loading-xs" /> : 'Create account'}
+                  {addBusy ? (
+                    <span className="loading loading-spinner loading-xs" />
+                  ) : (
+                    t('Create account')
+                  )}
                 </button>
               </div>
             </form>
@@ -317,18 +331,24 @@ export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps
             <form className="flex flex-col gap-2" onSubmit={handleLink}>
               <TextField
                 id="employee-link-email"
-                label="Link an account that already exists"
+                label={t('Link an account that already exists')}
                 type="email"
                 value={email}
                 onChange={setEmail}
                 placeholder="employee@example.com"
-                hint="Only for accounts created by an administrator. Accounts you create here use the New account tab."
+                hint={t(
+                  'Only for accounts created by an administrator. Accounts you create here use the New account tab.',
+                )}
                 disabled={addBusy}
                 required
               />
               <div className="flex justify-end">
                 <button type="submit" className="btn btn-primary btn-sm" disabled={addBusy}>
-                  {addBusy ? <span className="loading loading-spinner loading-xs" /> : 'Add employee'}
+                  {addBusy ? (
+                    <span className="loading loading-spinner loading-xs" />
+                  ) : (
+                    t('Add employee')
+                  )}
                 </button>
               </div>
             </form>

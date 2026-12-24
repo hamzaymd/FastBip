@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
+import { useI18n } from '../../i18n/I18nProvider'
 
 interface ModalProps {
   open: boolean
@@ -10,6 +11,7 @@ interface ModalProps {
 }
 
 export function Modal({ open, title, onClose, children, footer }: ModalProps) {
+  const { t } = useI18n()
   useEffect(() => {
     if (!open) return
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -39,7 +41,7 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={onClose}
-              aria-label="Close dialog"
+              aria-label={t('Close dialog')}
             >
               ✕
             </button>

@@ -13,20 +13,37 @@ import { RegisterPage } from './pages/RegisterPage'
 import { BusinessPage } from './pages/BusinessPage'
 import { AdminTenantsPage } from './pages/admin/AdminTenantsPage'
 import { AdminUsersPage } from './pages/admin/AdminUsersPage'
+import { useI18n } from './i18n/I18nProvider'
 
 function RootLayout() {
   return <Outlet />
 }
 
+function RouteError({ error }: { error: unknown }) {
+  const { t } = useI18n()
+
+  return (
+    <div className="mx-auto max-w-xl p-8">
+      <Alert
+        messages={[
+          error instanceof Error ? error.message : t('An unexpected error occurred.'),
+        ]}
+      />
+    </div>
+  )
+}
+
 function AdminOnlyLayout() {
-  return <RequireRole roles="Admin" title="This page is restricted to administrators." />
+  const { t } = useI18n()
+  return <RequireRole roles="Admin" title={t('This page is restricted to administrators.')} />
 }
 
 function BusinessOnlyLayout() {
+  const { t } = useI18n()
   return (
     <RequireRole
       roles={['Client', 'Admin']}
-      title="Stores and business settings are managed by the owner (or an administrator)."
+      title={t('Stores and business settings are managed by the owner (or an administrator).')}
     />
   )
 }
@@ -34,13 +51,7 @@ function BusinessOnlyLayout() {
 const rootRoute = createRootRoute({
   component: RootLayout,
   notFoundComponent: NotFoundPage,
-  errorComponent: ({ error }) => (
-    <div className="mx-auto max-w-xl p-8">
-      <Alert
-        messages={[error instanceof Error ? error.message : 'An unexpected error occurred.']}
-      />
-    </div>
-  ),
+  errorComponent: ({ error }) => <RouteError error={error} />,
 })
 
 const loginRoute = createRoute({

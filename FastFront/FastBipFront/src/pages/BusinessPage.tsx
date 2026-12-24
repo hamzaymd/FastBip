@@ -5,6 +5,7 @@ import { storeService } from '../services/storeService'
 import { tenantService } from '../services/tenantService'
 import { useAsyncResource } from '../hooks/useAsyncResource'
 import { useAuth } from '../hooks/useAuth'
+import { useI18n } from '../i18n/I18nProvider'
 import type { StoreResponse } from '../types/store'
 import { Alert } from '../components/ui/Alert'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
@@ -28,6 +29,7 @@ export function BusinessPage() {
   const storesResource = useAsyncResource(storeService.list)
   const tenantResource = useAsyncResource(tenantService.mine)
   const { user } = useAuth()
+  const { t } = useI18n()
 
   const stores = storesResource.data ?? EMPTY_STORES
   const tenant = tenantResource.data
@@ -64,8 +66,8 @@ export function BusinessPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Business"
-        description="Your workspace, its plan and every store your team works from."
+        title={t('Business')}
+        description={t('Your workspace, its plan and every store your team works from.')}
         actions={
           canManage && hasTenant ? (
             <button
@@ -73,7 +75,7 @@ export function BusinessPage() {
               className="btn btn-primary btn-sm"
               onClick={() => setCreateOpen(true)}
             >
-              New store
+              {t('New store')}
             </button>
           ) : undefined
         }
@@ -109,17 +111,18 @@ export function BusinessPage() {
       {!DEMO_MODE && !tenantResource.loading && tenant === null && (
         <div className="card overflow-hidden bg-base-100">
           <div className="px-6 py-5">
-            <h2 className="text-lg font-semibold tracking-tight">Create your business</h2>
+            <h2 className="text-lg font-semibold tracking-tight">{t('Create your business')}</h2>
             <p className="mt-1 text-sm text-base-content/70">
-              Your account has no business yet. Creating one opens a trial workspace
-              with a store you can start taking orders from.
+              {t(
+                'Your account has no business yet. Creating one opens a trial workspace with a store you can start taking orders from.',
+              )}
             </p>
           </div>
           <div className="card-body gap-4 pt-2">
             <NameForm
               idPrefix="self-tenant"
-              label="Business name"
-              submitLabel="Create business"
+              label={t('Business name')}
+              submitLabel={t('Create business')}
               onSubmit={async (name) => {
                 await tenantService.createSelf({ name })
                 tenantResource.reload()
@@ -134,7 +137,7 @@ export function BusinessPage() {
           <div className="flex flex-wrap items-start justify-between gap-4 px-6 py-5">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-base-content/50">
-                Workspace
+                {t('Workspace')}
               </p>
               <h2 className="mt-1 truncate text-xl font-semibold tracking-tight">{tenant.name}</h2>
               <p className="mt-1 font-mono text-[11px] text-base-content/50">{tenant.id}</p>
@@ -148,7 +151,9 @@ export function BusinessPage() {
           <div className="card-body gap-4 pt-2">
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-box bg-base-200/70 px-3 py-2">
-                <dt className="text-[11px] uppercase tracking-wide text-base-content/50">Stores</dt>
+                <dt className="text-[11px] uppercase tracking-wide text-base-content/50">
+                  {t('Stores')}
+                </dt>
                 <dd className="mt-0.5 text-lg font-semibold">
                   {tenant.storeCount}
                   <span className="text-sm font-normal text-base-content/50">
@@ -158,16 +163,20 @@ export function BusinessPage() {
                 </dd>
               </div>
               <div className="rounded-box bg-base-200/70 px-3 py-2">
-                <dt className="text-[11px] uppercase tracking-wide text-base-content/50">Members</dt>
+                <dt className="text-[11px] uppercase tracking-wide text-base-content/50">
+                  {t('Members')}
+                </dt>
                 <dd className="mt-0.5 text-lg font-semibold">{tenant.userCount}</dd>
               </div>
               <div className="rounded-box bg-base-200/70 px-3 py-2">
-                <dt className="text-[11px] uppercase tracking-wide text-base-content/50">Plan</dt>
+                <dt className="text-[11px] uppercase tracking-wide text-base-content/50">
+                  {t('Plan')}
+                </dt>
                 <dd className="mt-0.5 text-lg font-semibold">{tenant.plan ?? '—'}</dd>
               </div>
               <div className="rounded-box bg-base-200/70 px-3 py-2">
                 <dt className="text-[11px] uppercase tracking-wide text-base-content/50">
-                  {tenant.trialEndsAt ? 'Trial ends' : 'Status'}
+                  {tenant.trialEndsAt ? t('Trial ends') : t('Status')}
                 </dt>
                 <dd className="mt-0.5 text-lg font-semibold">
                   {tenant.trialEndsAt
@@ -178,7 +187,7 @@ export function BusinessPage() {
             </dl>
 
             <p className="text-xs text-base-content/60">
-              Renaming, deleting and assigning members is restricted to administrators.
+              {t('Renaming, deleting and assigning members is restricted to administrators.')}
             </p>
           </div>
         </section>
@@ -187,7 +196,7 @@ export function BusinessPage() {
       {!tenantResource.loading && !hasTenant && !DEMO_MODE && (
         <Alert variant="info">
           <span>
-            Stores belong to a business. Create your business above before adding stores.
+            {t('Stores belong to a business. Create your business above before adding stores.')}
           </span>
         </Alert>
       )}
@@ -195,10 +204,12 @@ export function BusinessPage() {
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-base-content/60">
-            Stores
+            {t('Stores')}
           </h2>
           <span className="text-xs text-base-content/50">
-            {stores.length} store{stores.length === 1 ? '' : 's'}
+            {stores.length === 1
+              ? t('{count} store', { count: stores.length })
+              : t('{count} stores', { count: stores.length })}
           </span>
         </div>
 
@@ -206,8 +217,8 @@ export function BusinessPage() {
 
         {!storesResource.loading && stores.length === 0 && (
           <EmptyState
-            title="No stores yet"
-            description="Create your first store to start using FastBip."
+            title={t('No stores yet')}
+            description={t('Create your first store to start using FastBip.')}
             action={
               canManage && hasTenant ? (
                 <button
@@ -215,7 +226,7 @@ export function BusinessPage() {
                   className="btn btn-primary btn-sm"
                   onClick={() => setCreateOpen(true)}
                 >
-                  Create store
+                  {t('Create store')}
                 </button>
               ) : undefined
             }
@@ -241,7 +252,7 @@ export function BusinessPage() {
 
                   <div className="flex flex-wrap items-center gap-2">
                     <Link to="/orders" className="btn btn-ghost btn-sm">
-                      Open orders
+                      {t('Open orders')}
                     </Link>
                     {canManage && (
                       <>
@@ -250,7 +261,7 @@ export function BusinessPage() {
                           className="btn btn-ghost btn-sm"
                           onClick={() => setEmployeesStore(store)}
                         >
-                          Employees
+                          {t('Employees')}
                         </button>
                         <button
                           type="button"
@@ -260,7 +271,7 @@ export function BusinessPage() {
                             setPendingDelete(store)
                           }}
                         >
-                          Delete
+                          {t('Delete')}
                         </button>
                       </>
                     )}
@@ -272,11 +283,11 @@ export function BusinessPage() {
         )}
       </section>
 
-      <Modal open={createOpen} title="New store" onClose={() => setCreateOpen(false)}>
+      <Modal open={createOpen} title={t('New store')} onClose={() => setCreateOpen(false)}>
         <NameForm
           idPrefix="create-store"
-          label="Store name"
-          submitLabel="Create store"
+          label={t('Store name')}
+          submitLabel={t('Create store')}
           onSubmit={async (name) => {
             await storeService.create({ name })
             setCreateOpen(false)
@@ -291,13 +302,13 @@ export function BusinessPage() {
 
       <ConfirmDialog
         open={pendingDelete !== null}
-        title="Delete store"
+        title={t('Delete store')}
         description={
           pendingDelete
-            ? `Delete "${pendingDelete.name}"? This cannot be undone.`
-            : 'Delete this store?'
+            ? t('Delete "{name}"? This cannot be undone.', { name: pendingDelete.name })
+            : t('Delete this store?')
         }
-        confirmLabel="Delete"
+        confirmLabel={t('Delete')}
         busy={deleteBusy}
         error={deleteError}
         onCancel={() => setPendingDelete(null)}

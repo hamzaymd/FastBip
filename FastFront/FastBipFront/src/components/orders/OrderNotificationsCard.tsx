@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getErrorMessage } from '../../services/apiClient'
+import { useI18n } from '../../i18n/I18nProvider'
 import { pushService } from '../../services/pushService'
 import { Alert } from '../ui/Alert'
 import { IosInstallSheet } from '../notifications/IosInstallSheet'
@@ -18,6 +19,7 @@ const IOS_HINT =
  * authorizes this browser to receive updates for this one order.
  */
 export function OrderNotificationsCard({ token, active }: Props) {
+  const { t } = useI18n()
   const [supported, setSupported] = useState(true)
   const [blocked, setBlocked] = useState(false)
   // iPhone in a Safari tab: Apple only allows push from the Home Screen app.
@@ -53,11 +55,11 @@ export function OrderNotificationsCard({ token, active }: Props) {
       if (on) {
         await pushService.disableForOrder(token)
         setOn(false)
-        setNotice('Notifications are off for this order.')
+        setNotice(t('Notifications are off for this order.'))
       } else {
         await pushService.enableForOrder(token)
         setOn(true)
-        setNotice('Notifications are on for this order.')
+        setNotice(t('Notifications are on for this order.'))
       }
     } catch (actionError) {
       setError(getErrorMessage(actionError))
@@ -69,19 +71,18 @@ export function OrderNotificationsCard({ token, active }: Props) {
   return (
     <div className="rounded-box border border-base-300 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Get notified when it is ready</h2>
-        {on && <span className="badge badge-success badge-sm">On</span>}
+        <h2 className="text-sm font-semibold">{t('Get notified when it is ready')}</h2>
+        {on && <span className="badge badge-success badge-sm">{t('On')}</span>}
       </div>
 
       <p className="mt-1 text-xs text-base-content/70">
-        We can send a notification to this device when your order is ready. No account
-        needed.
+        {t('We can send a notification to this device when your order is ready. No account needed.')}
       </p>
 
       {needsInstall && (
         <div className="mt-2">
           <Alert variant="info">
-            <span>{IOS_HINT}</span>
+            <span>{t(IOS_HINT)}</span>
           </Alert>
         </div>
       )}
@@ -89,8 +90,9 @@ export function OrderNotificationsCard({ token, active }: Props) {
       {iosTooOld && (
         <div className="mt-2">
           <Alert variant="info">
-            This iPhone runs an iOS version without web push (iOS 16.4 or newer needed).
-            This page still refreshes by itself every few seconds while it is open.
+            {t(
+              'This iPhone runs an iOS version without web push (iOS 16.4 or newer needed). This page still refreshes by itself every few seconds while it is open.',
+            )}
           </Alert>
         </div>
       )}
@@ -98,7 +100,7 @@ export function OrderNotificationsCard({ token, active }: Props) {
       {!supported && (
         <div className="mt-2">
           <Alert variant="info">
-            This browser cannot show notifications. Open this link in Chrome or Safari.
+            {t('This browser cannot show notifications. Open this link in Chrome or Safari.')}
           </Alert>
         </div>
       )}
@@ -106,8 +108,9 @@ export function OrderNotificationsCard({ token, active }: Props) {
       {blocked && (
         <div className="mt-2">
           <Alert variant="warning">
-            Notifications are blocked for this site. Allow them in the browser settings for
-            this page, then reload.
+            {t(
+              'Notifications are blocked for this site. Allow them in the browser settings for this page, then reload.',
+            )}
           </Alert>
         </div>
       )}
@@ -133,9 +136,9 @@ export function OrderNotificationsCard({ token, active }: Props) {
         {busy ? (
           <span className="loading loading-spinner loading-xs" />
         ) : on ? (
-          'Turn off for this order'
+          t('Turn off for this order')
         ) : (
-          'Notify me'
+          t('Notify me')
         )}
       </button>
 

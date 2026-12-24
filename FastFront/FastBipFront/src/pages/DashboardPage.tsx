@@ -4,6 +4,7 @@ import { dashboardService } from '../services/dashboardService'
 import { tenantService } from '../services/tenantService'
 import { useAsyncResource } from '../hooks/useAsyncResource'
 import { useAuth } from '../hooks/useAuth'
+import { useI18n } from '../i18n/I18nProvider'
 import { useRole } from '../hooks/useRole'
 import { Alert } from '../components/ui/Alert'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -47,9 +48,9 @@ function hourLabel(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
-function waitingLabel(iso: string): string {
+function waitingLabel(iso: string, t: (key: string) => string): string {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000))
-  if (minutes < 1) return 'just now'
+  if (minutes < 1) return t('just now')
   if (minutes < 60) return `${minutes} min`
 
   const hours = Math.floor(minutes / 60)
@@ -58,6 +59,7 @@ function waitingLabel(iso: string): string {
 
 export function DashboardPage() {
   const { user } = useAuth()
+  const { t } = useI18n()
   const { isEmployee, isClient, isAdmin, label } = useRole()
 
   // Staff cannot read the workspace, so only owners and admins ask for it.
@@ -96,11 +98,11 @@ export function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={`Welcome${user?.username ? `, ${user.username}` : ''}`}
+        title={user?.username ? t('Welcome, {name}', { name: user.username }) : t('Welcome')}
         description={
           isEmployee
-            ? 'Your shift at a glance: what is waiting, what is ready, how fast the queue moves.'
-            : 'Live service overview across every store in your workspace.'
+            ? t('Your shift at a glance: what is waiting, what is ready, how fast the queue moves.')
+            : t('Live service overview across every store in your workspace.')
         }
       />
 
@@ -121,45 +123,52 @@ export function DashboardPage() {
           {/* ── Headline KPIs ─────────────────────────────────────── */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <StatCard
-              label={`Orders · ${summary.windowHours}h`}
+              label={t('Orders · {hours}h', { hours: summary.windowHours })}
               value={String(summary.ordersInWindow)}
-              hint={summary.scope}
+              hint={t(summary.scope)}
             />
             <StatCard
-              label="Open now"
+              label={t('Open now')}
               value={String(summary.openNow)}
               hint={
                 summary.oldestOpenMinutes !== null
-                  ? `Oldest #${summary.oldestOpenOrderNumber} · ${minutesLabel(summary.oldestOpenMinutes)}`
-                  : 'Queue is clear'
+                  ? t('Oldest #{number} · {time}', {
+                      number: summary.oldestOpenOrderNumber ?? '',
+                      time: minutesLabel(summary.oldestOpenMinutes),
+                    })
+                  : t('Queue is clear')
               }
             />
             <StatCard
-              label="Ready for pickup"
+              label={t('Ready for pickup')}
               value={String(summary.readyNow)}
-              hint={summary.readyNow === 0 ? 'Nothing waiting on the counter' : 'Waiting for the customer'}
+              hint={
+                summary.readyNow === 0
+                  ? t('Nothing waiting on the counter')
+                  : t('Waiting for the customer')
+              }
             />
             <StatCard
-              label="Completed"
+              label={t('Completed')}
               value={String(summary.completedInWindow)}
-              hint={`Last ${summary.windowHours} hours`}
+              hint={t('Last {hours} hours', { hours: summary.windowHours })}
             />
             <StatCard
-              label="Avg prep time"
+              label={t('Avg prep time')}
               value={minutesLabel(summary.averagePrepMinutes)}
               hint={
                 summary.averageWaitMinutes !== null
-                  ? `${minutesLabel(summary.averageWaitMinutes)} average wait now`
-                  : 'Order created → ready'
+                  ? t('{time} average wait now', { time: minutesLabel(summary.averageWaitMinutes) })
+                  : t('Order created → ready')
               }
             />
             <StatCard
-              label="Cancelled"
+              label={t('Cancelled')}
               value={String(summary.cancelledInWindow)}
               hint={
                 summary.cancelledInWindow === 0
-                  ? 'No cancellations'
-                  : `${cancellationRate}% of orders`
+                  ? t('No cancellations')
+                  : t('{percent}% of orders', { percent: cancellationRate })
               }
             />
           </div>
@@ -169,11 +178,11 @@ export function DashboardPage() {
             <div className="card bg-base-100 shadow-sm lg:col-span-2">
               <div className="card-body gap-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="card-title text-base">Orders per hour</h2>
-                  <span className="text-xs text-base-content/60">Last 12 hours</span>
+                  <h2 className="card-title text-base">{t('Orders per hour')}</h2>
+                  <span className="text-xs text-base-content/60">{t('Last 12 hours')}</span>
                 </div>
 
-                <div className="flex h-44 items-end gap-1" role="img" aria-label="Orders per hour">
+                <div className="flex h-44 items-end gap-1" role="img" aria-label={t('Orders per hour')}>
                   {summary.byHour.map((bucket, index) => (
                     <div key={bucket.hourStart} className="flex h-full flex-1 flex-col items-center gap-1">
                       <div className="flex w-full flex-1 items-end">
@@ -191,15 +200,17 @@ export function DashboardPage() {
                 </div>
 
                 <p className="text-xs text-base-content/60">
-                  Current hour highlighted by the last bar. Orders disappear after {summary.windowHours}h, so this
-                  is the full history.
+                  {t(
+                    'Current hour highlighted by the last bar. Orders disappear after {hours}h, so this is the full history.',
+                    { hours: summary.windowHours },
+                  )}
                 </p>
               </div>
             </div>
 
             <div className="card bg-base-100 shadow-sm">
               <div className="card-body gap-4">
-                <h2 className="card-title text-base">Status mix</h2>
+                <h2 className="card-title text-base">{t('Status mix')}</h2>
 
                 <div className="flex h-3 overflow-hidden rounded-full bg-base-200">
                   {summary.byStatus
@@ -209,7 +220,7 @@ export function DashboardPage() {
                         key={slice.status}
                         className={STATUS_BAR[slice.status]}
                         style={{ width: `${(slice.count / Math.max(1, statusTotal)) * 100}%` }}
-                        title={`${STATUS_LABEL[slice.status]} · ${slice.count}`}
+                        title={`${t(STATUS_LABEL[slice.status])} · ${slice.count}`}
                       />
                     ))}
                 </div>
@@ -219,7 +230,7 @@ export function DashboardPage() {
                     <li key={slice.status} className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-2">
                         <span className={`h-2 w-2 rounded-full ${STATUS_BAR[slice.status]}`} />
-                        {STATUS_LABEL[slice.status]}
+                        {t(STATUS_LABEL[slice.status])}
                       </span>
                       <span className="font-mono text-xs">{slice.count}</span>
                     </li>
@@ -227,7 +238,10 @@ export function DashboardPage() {
                 </ul>
 
                 <p className="text-xs text-base-content/60">
-                  {statusTotal} order(s) in the last {summary.windowHours} hours.
+                  {t('{count} order(s) in the last {hours} hours.', {
+                    count: statusTotal,
+                    hours: summary.windowHours,
+                  })}
                 </p>
               </div>
             </div>
@@ -238,27 +252,27 @@ export function DashboardPage() {
             <div className="card bg-base-100 shadow-sm lg:col-span-2">
               <div className="card-body gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="card-title text-base">Live queue</h2>
+                  <h2 className="card-title text-base">{t('Live queue')}</h2>
                   <Link to="/orders" className="btn btn-sm btn-primary">
-                    Open order pad
+                    {t('Open order pad')}
                   </Link>
                 </div>
 
                 {summary.activeOrders.length === 0 ? (
                   <EmptyState
-                    title="Nothing in the queue"
-                    description="New orders show up here within a few seconds."
+                    title={t('Nothing in the queue')}
+                    description={t('New orders show up here within a few seconds.')}
                   />
                 ) : (
                   <div className="overflow-x-auto rounded-box border border-base-300">
                     <table className="table table-sm">
                       <thead>
                         <tr>
-                          <th>#</th>
-                          <th>Store</th>
-                          <th>Status</th>
-                          <th>Taken by</th>
-                          <th>Waiting</th>
+                          <th>{t('#')}</th>
+                          <th>{t('Store')}</th>
+                          <th>{t('Status')}</th>
+                          <th>{t('Taken by')}</th>
+                          <th>{t('Waiting')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -273,7 +287,7 @@ export function DashboardPage() {
                               {order.takenByName ?? '—'}
                             </td>
                             <td className="whitespace-nowrap text-xs text-base-content/60">
-                              {waitingLabel(order.createdAt)}
+                              {waitingLabel(order.createdAt, t)}
                             </td>
                           </tr>
                         ))}
@@ -287,16 +301,22 @@ export function DashboardPage() {
             {isEmployee ? (
               <div className="card bg-base-100 shadow-sm">
                 <div className="card-body gap-2">
-                  <h2 className="card-title text-base">Your account</h2>
+                  <h2 className="card-title text-base">{t('Your account')}</h2>
                   <p className="text-sm text-base-content/70">
-                    Role: {label} · {user?.email || 'No email on this session'}
+                    {t('Role: {role} · {email}', {
+                      role: t(label),
+                      email: user?.email || t('No email on this session'),
+                    })}
                   </p>
                   <p className="text-sm text-base-content/70">
-                    {summary.stores.length} store(s) assigned · {summary.assignedStaff} staff on the team
+                    {t('{count} store(s) assigned · {count2} staff on the team', {
+                      count: summary.stores.length,
+                      count2: summary.assignedStaff,
+                    })}
                   </p>
                   <div>
                     <Link to="/profile" className="btn btn-ghost btn-sm">
-                      Profile settings
+                      {t('Profile settings')}
                     </Link>
                   </div>
                 </div>
@@ -304,33 +324,33 @@ export function DashboardPage() {
             ) : (
               <div className="card bg-base-100 shadow-sm">
                 <div className="card-body gap-3">
-                  <h2 className="card-title text-base">Workspace</h2>
+                  <h2 className="card-title text-base">{t('Workspace')}</h2>
 
                   <div className="flex flex-col gap-2 text-sm">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-base-content/70">Plan</span>
+                      <span className="text-base-content/70">{t('Plan')}</span>
                       <span className="badge badge-outline">{tenant?.plan ?? '…'}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-base-content/70">Status</span>
+                      <span className="text-base-content/70">{t('Status')}</span>
                       <span className="text-xs font-medium">
-                        {tenant?.status ?? (tenantResource.loading ? '…' : 'Not set up')}
+                        {tenant?.status ?? (tenantResource.loading ? '…' : t('Not set up'))}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-base-content/70">Stores</span>
+                      <span className="text-base-content/70">{t('Stores')}</span>
                       <span className="text-xs font-medium">
                         {tenant?.storeCount ?? summary.stores.length}
                         {tenant?.storeLimit ? ` / ${tenant.storeLimit}` : ''}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-base-content/70">Staff assigned</span>
+                      <span className="text-base-content/70">{t('Staff assigned')}</span>
                       <span className="text-xs font-medium">{summary.assignedStaff}</span>
                     </div>
                     {tenant?.trialEndsAt && (
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-base-content/70">Trial ends</span>
+                        <span className="text-base-content/70">{t('Trial ends')}</span>
                         <span className="text-xs font-medium">
                           {new Date(tenant.trialEndsAt).toLocaleDateString()}
                         </span>
@@ -340,11 +360,11 @@ export function DashboardPage() {
 
                   <div className="flex flex-wrap gap-2">
                     <Link to="/stores" className="btn btn-sm">
-                      Business
+                      {t('Business')}
                     </Link>
                     {!tenant && !tenantResource.loading && !DEMO_MODE && (
                       <Link to="/stores" className="btn btn-sm btn-primary">
-                        Create my business
+                        {t('Create my business')}
                       </Link>
                     )}
                   </div>
@@ -356,20 +376,20 @@ export function DashboardPage() {
           {/* ── Per-store performance ─────────────────────────────── */}
           <div className="card bg-base-100 shadow-sm">
             <div className="card-body gap-3">
-              <h2 className="card-title text-base">Store performance</h2>
+              <h2 className="card-title text-base">{t('Store performance')}</h2>
 
               <div className="overflow-x-auto rounded-box border border-base-300">
                 <table className="table table-sm">
                   <thead>
                     <tr>
-                      <th>Store</th>
-                      <th className="text-right">Orders</th>
-                      <th className="text-right">Open</th>
-                      <th className="text-right">Ready</th>
-                      <th className="text-right">Completed</th>
-                      <th className="text-right">Cancelled</th>
-                      <th className="text-right">Avg prep</th>
-                      <th className="text-right">Staff</th>
+                      <th>{t('Store')}</th>
+                      <th className="text-right">{t('Orders')}</th>
+                      <th className="text-right">{t('Open')}</th>
+                      <th className="text-right">{t('Ready')}</th>
+                      <th className="text-right">{t('Completed')}</th>
+                      <th className="text-right">{t('Cancelled')}</th>
+                      <th className="text-right">{t('Avg prep')}</th>
+                      <th className="text-right">{t('Staff')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -396,22 +416,22 @@ export function DashboardPage() {
       {/* ── Shortcuts ────────────────────────────────────────────── */}
       <div className="card bg-base-100 shadow-sm">
         <div className="card-body gap-3">
-          <h2 className="card-title text-base">Shortcuts</h2>
+          <h2 className="card-title text-base">{t('Shortcuts')}</h2>
           <div className="flex flex-wrap gap-2">
             <Link to="/orders" className="btn btn-sm">
-              Order pad
+              {t('Order pad')}
             </Link>
             {!isEmployee && (
               <Link to="/stores" className="btn btn-sm">
-                Business
+                {t('Business')}
               </Link>
             )}
             <Link to="/profile" className="btn btn-sm">
-              Profile settings
+              {t('Profile settings')}
             </Link>
             {user?.isAdmin && (
               <Link to="/admin/users" className="btn btn-sm">
-                Admin: users
+                {t('Admin: users')}
               </Link>
             )}
           </div>

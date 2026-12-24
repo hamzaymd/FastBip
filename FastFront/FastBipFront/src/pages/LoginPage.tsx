@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { getErrorMessages } from '../services/apiClient'
 import { useAuth } from '../hooks/useAuth'
+import { useI18n } from '../i18n/I18nProvider'
 import { Alert } from '../components/ui/Alert'
 import { TextField } from '../components/ui/TextField'
 import { AuthLayout } from '../components/layout/AuthLayout'
@@ -15,6 +16,7 @@ const DEMO_PASSWORD = 'DemoFastBip!2026'
 
 export function LoginPage() {
   const { login, isAuthenticated } = useAuth()
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
@@ -30,7 +32,7 @@ export function LoginPage() {
     const trimmedIdentifier = identifier.trim()
 
     if (!trimmedIdentifier || !password) {
-      setErrors(['Enter your email or username and your password.'])
+      setErrors([t('Enter your email or username and your password.')])
       return
     }
 
@@ -53,13 +55,13 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      title="Sign in"
-      subtitle="Open your workspace with your email or username."
+      title={t('Sign in')}
+      subtitle={t('Open your workspace with your email or username.')}
       footer={
         <>
-          No account yet?{' '}
+          {t('No account yet?')}{' '}
           <Link to="/register" className="link link-primary">
-            Create one
+            {t('Create one')}
           </Link>
         </>
       }
@@ -68,7 +70,7 @@ export function LoginPage() {
         <Alert messages={errors} />
         {DEMO_MODE && (
           <div className="rounded-box border border-base-300 bg-base-200 p-3 text-sm">
-            <p className="font-semibold">Demo workspace</p>
+            <p className="font-semibold">{t('Demo workspace')}</p>
             <p className="text-xs opacity-70">
               {DEMO_EMAIL} · {DEMO_PASSWORD}
             </p>
@@ -80,13 +82,13 @@ export function LoginPage() {
                 setPassword(DEMO_PASSWORD)
               }}
             >
-              Fill demo credentials
+              {t('Fill demo credentials')}
             </button>
           </div>
         )}
         <TextField
           id="login-identifier"
-          label="Email or username"
+          label={t('Email or username')}
           value={identifier}
           onChange={setIdentifier}
           autoComplete="username"
@@ -95,7 +97,7 @@ export function LoginPage() {
         />
         <TextField
           id="login-password"
-          label="Password"
+          label={t('Password')}
           type="password"
           value={password}
           onChange={setPassword}
@@ -104,7 +106,7 @@ export function LoginPage() {
           disabled={busy}
         />
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? <span className="loading loading-spinner loading-sm" /> : 'Sign in'}
+          {busy ? <span className="loading loading-spinner loading-sm" /> : t('Sign in')}
         </button>
       </form>
     </AuthLayout>

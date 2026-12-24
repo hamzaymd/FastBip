@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useI18n } from '../../i18n/I18nProvider'
 
 interface Props {
   open: boolean
@@ -52,6 +53,8 @@ function Step({
  * that Safari would ignore, the button opens these two steps.
  */
 export function IosInstallSheet({ open, onClose }: Props) {
+  const { t } = useI18n()
+
   if (!open) return null
 
   return (
@@ -69,64 +72,68 @@ export function IosInstallSheet({ open, onClose }: Props) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id="ios-install-title" className="text-lg font-semibold">
-              Add FastBip to your Home Screen
+              {t('Add FastBip to your Home Screen')}
             </h2>
             <p className="mt-1 text-sm text-base-content/70">
-              iPhone and iPad can only send push notifications from the installed app.
-              This takes two taps, and you only do it once.
+              {t(
+                'iPhone and iPad can only send push notifications from the installed app. This takes two taps, and you only do it once.',
+              )}
             </p>
           </div>
           <button
             type="button"
             className="btn btn-ghost btn-sm btn-circle shrink-0"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('Close')}
           >
             ✕
           </button>
         </div>
 
         <ol className="mt-5 space-y-4">
-          <Step number={1} title="Tap the Share button">
+          <Step number={1} title={t('Tap the Share button')}>
             <span className="inline-flex items-center gap-1.5 rounded-field border border-base-300 bg-base-200/60 px-2 py-1 font-medium text-base-content/80">
-              <ShareIcon /> Share
+              <ShareIcon /> {t('Share')}
             </span>
             <p className="mt-1.5">
-              It sits in the Safari toolbar, at the bottom of the screen (or next to the
-              address bar on iPad).
+              {t(
+                'It sits in the Safari toolbar, at the bottom of the screen (or next to the address bar on iPad).',
+              )}
             </p>
           </Step>
 
-          <Step number={2} title="Choose “Add to Home Screen”">
-            <p>Scroll down the share menu until you see it, then tap “Add”.</p>
+          <Step number={2} title={t('Choose “Add to Home Screen”')}>
+            <p>{t('Scroll down the share menu until you see it, then tap “Add”.')}</p>
             <div className="mt-2 flex items-center gap-2 rounded-field border border-base-300 bg-base-200/60 px-3 py-2 text-xs text-base-content/80">
               <span className="flex h-6 w-6 items-center justify-center rounded-md border border-base-300 bg-base-100 text-base-content/60">
                 +
               </span>
-              Add to Home Screen
+              {t('Add to Home Screen')}
             </div>
           </Step>
 
-          <Step number={3} title="Open FastBip from the new icon">
+          <Step number={3} title={t('Open FastBip from the new icon')}>
             <p>
-              Leave Safari, tap the FastBip icon on your Home Screen, and press{' '}
-              <span className="font-medium text-base-content">Enable notifications</span>{' '}
-              there. That is when iPhone lets the app ask for permission.
+              {t(
+                'Leave Safari, tap the FastBip icon on your Home Screen, and press {button} there. That is when iPhone lets the app ask for permission.',
+                { button: t('Enable notifications') },
+              )}
             </p>
           </Step>
         </ol>
 
         <div className="mt-5 rounded-field border border-warning/40 bg-warning/10 p-3 text-xs text-base-content/80">
-          <p className="font-medium">Already added the app?</p>
+          <p className="font-medium">{t('Already added the app?')}</p>
           <p className="mt-1">
-            Open it from the Home Screen icon rather than this Safari tab — notifications
-            stay unavailable in the browser tab.
+            {t(
+              'Open it from the Home Screen icon rather than this Safari tab — notifications stay unavailable in the browser tab.',
+            )}
           </p>
         </div>
 
         <div className="mt-4 flex justify-end">
           <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
-            Got it
+            {t('Got it')}
           </button>
         </div>
       </div>

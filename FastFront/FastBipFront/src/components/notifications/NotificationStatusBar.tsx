@@ -4,6 +4,7 @@ import { pushService } from '../../services/pushService'
 import type { PushState } from '../../services/pushService'
 import { playChime, startAlarm } from '../../services/alarmSound'
 import { IosInstallSheet } from './IosInstallSheet'
+import { useI18n } from '../../i18n/I18nProvider'
 
 interface Props {
   /** Customer tracking page: the order token authorizes this one device. */
@@ -36,6 +37,7 @@ interface Step {
  * only get the system notification, one per alert the server sends.
  */
 export function NotificationStatusBar({ orderToken }: Props) {
+  const { t } = useI18n()
   const [state, setState] = useState<PushState | null>(null)
   const [devices, setDevices] = useState<number | null>(null)
   const [on, setOn] = useState(false)
@@ -140,37 +142,45 @@ export function NotificationStatusBar({ orderToken }: Props) {
 
   const steps: Step[] = [
     {
-      label: needsInstall ? 'Home Screen' : 'Browser',
+      label: needsInstall ? t('Home Screen') : t('Browser'),
       ok: state.supported && !needsInstall && !iosTooOld,
       hint: needsInstall
-        ? 'iPhone and iPad only allow push from the Home Screen app: open FastBip from the icon on the Home Screen.'
+        ? t(
+            'iPhone and iPad only allow push from the Home Screen app: open FastBip from the icon on the Home Screen.',
+          )
         : iosTooOld
-          ? `iOS ${state.iosVersion?.toFixed(1)} has no web push. iOS 16.4 or newer is required.`
-          : 'This browser can receive push notifications.',
+          ? t('iOS {version} has no web push. iOS 16.4 or newer is required.', {
+              version: state.iosVersion?.toFixed(1) ?? '',
+            })
+          : t('This browser can receive push notifications.'),
     },
     {
-      label: 'Permission',
+      label: t('Permission'),
       ok: state.permission === 'granted',
       hint:
         state.permission === 'denied'
-          ? 'Notifications are blocked for this site: allow them in the browser settings, then reload.'
-          : 'The browser must be allowed to show notifications.',
+          ? t(
+              'Notifications are blocked for this site: allow them in the browser settings, then reload.',
+            )
+          : t('The browser must be allowed to show notifications.'),
     },
     {
-      label: 'This device',
+      label: t('This device'),
       ok: on,
       hint: orderToken
-        ? 'This device is subscribed to this order.'
-        : 'This device has a push subscription for your account.',
+        ? t('This device is subscribed to this order.')
+        : t('This device has a push subscription for your account.'),
     },
     {
-      label: 'Server',
+      label: t('Server'),
       ok: serverOk,
       hint: serverOk
         ? orderToken
-          ? 'The server can send a notification to this device.'
-          : `${devices ?? 0} device${devices === 1 ? '' : 's'} registered for your account.`
-        : 'The server has no push keys yet, or no device is registered.',
+          ? t('The server can send a notification to this device.')
+          : devices === 1
+            ? t('{count} device registered for your account.', { count: devices })
+            : t('{count} devices registered for your account.', { count: devices ?? 0 })
+        : t('The server has no push keys yet, or no device is registered.'),
     },
   ]
 
@@ -200,21 +210,25 @@ export function NotificationStatusBar({ orderToken }: Props) {
   let action: { label: string; onClick: () => void; disabled: boolean } | null = null
 
   if (!state.supported) {
-    action = { label: 'No push support', onClick: () => undefined, disabled: true }
+    action = { label: t('No push support'), onClick: () => undefined, disabled: true }
   } else if (iosTooOld) {
     action = {
-      label: `iOS ${state.iosVersion?.toFixed(1)} too old`,
+      label: t('iOS {version} too old', { version: state.iosVersion?.toFixed(1) ?? '' }),
       onClick: () => undefined,
       disabled: true,
     }
   } else if (needsInstall) {
-    action = { label: 'Add to Home Screen', onClick: () => setSheetOpen(true), disabled: false }
+    action = {
+      label: t('Add to Home Screen'),
+      onClick: () => setSheetOpen(true),
+      disabled: false,
+    }
   } else if (state.permission === 'denied') {
-    action = { label: 'Blocked in settings', onClick: () => undefined, disabled: true }
+    action = { label: t('Blocked in settings'), onClick: () => undefined, disabled: true }
   } else if (!state.serverEnabled) {
-    action = { label: 'Server not ready', onClick: () => undefined, disabled: true }
+    action = { label: t('Server not ready'), onClick: () => undefined, disabled: true }
   } else if (!on) {
-    action = { label: 'Enable notifications', onClick: () => void enable(), disabled: false }
+    action = { label: t('Enable notifications'), onClick: () => void enable(), disabled: false }
   }
 
   return (
@@ -222,7 +236,7 @@ export function NotificationStatusBar({ orderToken }: Props) {
       ref={barRef}
       role="status"
       aria-live="polite"
-      aria-label="Notification status"
+      aria-label={t('Notification status')}
       className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-primary/40 bg-neutral text-neutral-content shadow-[0_-8px_24px_rgba(0,0,0,0.18)]"
     >
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-xs sm:px-6">
@@ -232,7 +246,7 @@ export function NotificationStatusBar({ orderToken }: Props) {
               everythingReady ? 'animate-pulse bg-success' : 'bg-warning'
             }`}
           />
-          Alerts
+          {t('Alerts')}
         </span>
 
         <ol className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -263,9 +277,9 @@ export function NotificationStatusBar({ orderToken }: Props) {
 
           {everythingReady ? (
             <>
-              <span className="hidden font-medium text-success sm:inline">Alarm ready</span>
+              <span className="hidden font-medium text-success sm:inline">{t('Alarm ready')}</span>
               <button type="button" className="btn btn-warning btn-xs" onClick={testAlarm}>
-                Test alarm
+                {t('Test alarm')}
               </button>
             </>
           ) : (

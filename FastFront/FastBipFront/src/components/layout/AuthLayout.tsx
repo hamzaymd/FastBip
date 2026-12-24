@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { useI18n } from '../../i18n/I18nProvider'
+import { LanguageSwitcher } from './LanguageSwitcher'
 
 interface AuthLayoutProps {
   title: string
@@ -16,6 +18,8 @@ interface AuthLayoutProps {
  * workspace before and after login.
  */
 export function AuthLayout({ title, subtitle, children, footer, wide }: AuthLayoutProps) {
+  const { t } = useI18n()
+
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-2">
       <aside className="hidden flex-col justify-between bg-primary p-10 text-primary-content lg:flex">
@@ -28,25 +32,31 @@ export function AuthLayout({ title, subtitle, children, footer, wide }: AuthLayo
 
         <div className="max-w-sm">
           <h2 className="text-2xl font-semibold leading-snug">
-            Take the order, hand over a QR, let the phone do the calling.
+            {t('Take the order, hand over a QR, let the phone do the calling.')}
           </h2>
           <ul className="mt-6 flex flex-col gap-3 text-sm text-primary-content/80">
-            <li>Number pad, live order board and customer QR in one screen.</li>
-            <li>Customers follow their order without an account.</li>
-            <li>Stores and staff managed per business, from one login.</li>
+            <li>{t('Number pad, live order board and customer QR in one screen.')}</li>
+            <li>{t('Customers follow their order without an account.')}</li>
+            <li>{t('Stores and staff managed per business, from one login.')}</li>
           </ul>
         </div>
 
-        <p className="text-xs text-primary-content/60">Restaurant order workspace</p>
+        <p className="text-xs text-primary-content/60">{t('Restaurant order workspace')}</p>
       </aside>
 
       <div className="flex min-h-screen items-center justify-center bg-base-200 px-4 py-10 sm:px-8">
         <div className={`w-full ${wide ? 'max-w-lg' : 'max-w-md'}`}>
-          <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-content">
-              FB
-            </span>
-            <span className="text-lg font-semibold tracking-tight">FastBip</span>
+          <div className="mb-6 flex items-center justify-between gap-2.5 lg:hidden">
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-content">
+                FB
+              </span>
+              <span className="text-lg font-semibold tracking-tight">FastBip</span>
+            </div>
+          </div>
+
+          <div className="mb-3 flex justify-end">
+            <LanguageSwitcher />
           </div>
 
           <div className="rounded-2xl border border-base-300 bg-base-100 p-6 shadow-sm sm:p-8">

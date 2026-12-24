@@ -3,6 +3,7 @@ import { getErrorMessages } from '../../services/apiClient'
 import { tenantService } from '../../services/tenantService'
 import { userService } from '../../services/userService'
 import { useAsyncResource } from '../../hooks/useAsyncResource'
+import { useI18n } from '../../i18n/I18nProvider'
 import type { TenantResponse } from '../../types/tenant'
 import type { UserResponse } from '../../types/user'
 import { Alert } from '../../components/ui/Alert'
@@ -17,6 +18,7 @@ const EMPTY_TENANTS: TenantResponse[] = []
 const EMPTY_USERS: UserResponse[] = []
 
 export function AdminTenantsPage() {
+  const { t } = useI18n()
   const tenantsResource = useAsyncResource(tenantService.list)
   const usersResource = useAsyncResource(userService.list)
 
@@ -48,7 +50,7 @@ export function AdminTenantsPage() {
 
   async function handleAssign() {
     if (!assigning || !assignUserId) {
-      setAssignError('Select a user first.')
+      setAssignError(t('Select a user first.'))
       return
     }
     setAssignBusy(true)
@@ -99,15 +101,15 @@ export function AdminTenantsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Tenants"
-        description="Businesses, their members and their stores."
+        title={t('Tenants')}
+        description={t('Businesses, their members and their stores.')}
         actions={
           <button
             type="button"
             className="btn btn-primary btn-sm"
             onClick={() => setCreateOpen(true)}
           >
-            New tenant
+            {t('New tenant')}
           </button>
         }
       />
@@ -125,15 +127,15 @@ export function AdminTenantsPage() {
 
       {!tenantsResource.loading && tenants.length === 0 && (
         <EmptyState
-          title="No tenants"
-          description="Create a business to group users and stores."
+          title={t('No tenants')}
+          description={t('Create a business to group users and stores.')}
           action={
             <button
               type="button"
               className="btn btn-primary btn-sm"
               onClick={() => setCreateOpen(true)}
             >
-              Create tenant
+              {t('Create tenant')}
             </button>
           }
         />
@@ -149,8 +151,14 @@ export function AdminTenantsPage() {
                   <div>
                     <h2 className="card-title text-base">{tenant.name}</h2>
                     <div className="mt-1 flex flex-wrap gap-2">
-                      <span className="badge badge-ghost">{tenant.userCount} member(s)</span>
-                      <span className="badge badge-ghost">{tenant.storeCount} store(s)</span>
+                      <span className="badge badge-ghost">
+                        {t('{count} member(s)', { count: tenant.userCount })}
+                      </span>
+                      <span className="badge badge-ghost">
+                        {tenant.storeCount === 1
+                          ? t('{count} store', { count: tenant.storeCount })
+                          : t('{count} stores', { count: tenant.storeCount })}
+                      </span>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -159,14 +167,14 @@ export function AdminTenantsPage() {
                       className="btn btn-sm"
                       onClick={() => openAssign(tenant)}
                     >
-                      Assign user
+                      {t('Assign user')}
                     </button>
                     <button
                       type="button"
                       className="btn btn-sm"
                       onClick={() => setRenaming(tenant)}
                     >
-                      Rename
+                      {t('Rename')}
                     </button>
                     <button
                       type="button"
@@ -176,15 +184,17 @@ export function AdminTenantsPage() {
                         setPendingDelete(tenant)
                       }}
                     >
-                      Delete
+                      {t('Delete')}
                     </button>
                   </div>
                 </div>
 
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-base-content/60">Members</p>
+                  <p className="text-xs uppercase tracking-wide text-base-content/60">
+                    {t('Members')}
+                  </p>
                   {members.length === 0 ? (
-                    <p className="mt-1 text-sm text-base-content/60">No users assigned.</p>
+                    <p className="mt-1 text-sm text-base-content/60">{t('No users assigned.')}</p>
                   ) : (
                     <ul className="mt-2 flex flex-col gap-1">
                       {members.map((member) => (
@@ -205,7 +215,7 @@ export function AdminTenantsPage() {
                             {memberBusyId === member.id ? (
                               <span className="loading loading-spinner loading-xs" />
                             ) : (
-                              'Remove'
+                              t('Remove')
                             )}
                           </button>
                         </li>
@@ -219,11 +229,11 @@ export function AdminTenantsPage() {
         })}
       </div>
 
-      <Modal open={createOpen} title="New tenant" onClose={() => setCreateOpen(false)}>
+      <Modal open={createOpen} title={t('New tenant')} onClose={() => setCreateOpen(false)}>
         <NameForm
           idPrefix="create-tenant"
-          label="Tenant name"
-          submitLabel="Create tenant"
+          label={t('Tenant name')}
+          submitLabel={t('Create tenant')}
           onSubmit={async (name) => {
             await tenantService.create({ name })
             setCreateOpen(false)
@@ -233,13 +243,13 @@ export function AdminTenantsPage() {
         />
       </Modal>
 
-      <Modal open={renaming !== null} title="Rename tenant" onClose={() => setRenaming(null)}>
+      <Modal open={renaming !== null} title={t('Rename tenant')} onClose={() => setRenaming(null)}>
         {renaming && (
           <NameForm
             idPrefix="rename-tenant"
-            label="Tenant name"
+            label={t('Tenant name')}
             initialName={renaming.name}
-            submitLabel="Save"
+            submitLabel={t('Save')}
             onSubmit={async (name) => {
               await tenantService.update(renaming.id, { name })
               setRenaming(null)
@@ -252,7 +262,11 @@ export function AdminTenantsPage() {
 
       <Modal
         open={assigning !== null}
-        title={`Assign user${assigning ? ` to ${assigning.name}` : ''}`}
+        title={
+          assigning
+            ? t('Assign user to {tenant}', { tenant: assigning.name })
+            : t('Assign user')
+        }
         onClose={() => setAssigning(null)}
         footer={
           <>
@@ -262,7 +276,7 @@ export function AdminTenantsPage() {
               onClick={() => setAssigning(null)}
               disabled={assignBusy}
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="button"
@@ -270,7 +284,11 @@ export function AdminTenantsPage() {
               onClick={handleAssign}
               disabled={assignBusy || !assignUserId}
             >
-              {assignBusy ? <span className="loading loading-spinner loading-xs" /> : 'Assign'}
+              {assignBusy ? (
+                <span className="loading loading-spinner loading-xs" />
+              ) : (
+                t('Assign')
+              )}
             </button>
           </>
         }
@@ -279,11 +297,11 @@ export function AdminTenantsPage() {
           <Alert messages={assignError ? [assignError] : null} />
           <select
             className="select w-full"
-            aria-label="User to assign"
+            aria-label={t('User to assign')}
             value={assignUserId}
             onChange={(event) => setAssignUserId(event.target.value)}
           >
-            <option value="">Select a user…</option>
+            <option value="">{t('Select a user…')}</option>
             {assignableUsers.map((user) => (
               <option key={user.id} value={user.id}>
                 {user.firstName} {user.lastName} ({user.email ?? user.id})
@@ -292,24 +310,28 @@ export function AdminTenantsPage() {
           </select>
           {assignableUsers.length === 0 && (
             <p className="text-xs text-base-content/60">
-              Every user already belongs to this tenant.
+              {t('Every user already belongs to this tenant.')}
             </p>
           )}
           <p className="text-xs text-base-content/60">
-            The API assigns a user to one tenant; selecting a member of another tenant moves them.
+            {t(
+              'The API assigns a user to one tenant; selecting a member of another tenant moves them.',
+            )}
           </p>
         </div>
       </Modal>
 
       <ConfirmDialog
         open={pendingDelete !== null}
-        title="Delete tenant"
+        title={t('Delete tenant')}
         description={
           pendingDelete
-            ? `Delete "${pendingDelete.name}"? The API refuses while the tenant still has users or stores.`
+            ? t('Delete "{name}"? The API refuses while the tenant still has users or stores.', {
+                name: pendingDelete.name,
+              })
             : ''
         }
-        confirmLabel="Delete"
+        confirmLabel={t('Delete')}
         busy={deleteBusy}
         error={deleteError}
         onCancel={() => setPendingDelete(null)}

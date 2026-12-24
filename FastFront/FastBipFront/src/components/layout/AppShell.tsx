@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useRouterState } from '@tanstack/react-router'
 import { useRole } from '../../hooks/useRole'
+import { useI18n } from '../../i18n/I18nProvider'
 import { NotificationStatusBar } from '../notifications/NotificationStatusBar'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
@@ -13,6 +14,7 @@ import { navigationFor, pageTitle } from './navigation'
  */
 export function AppShell() {
   const { isAdmin, isEmployee } = useRole()
+  const { t } = useI18n()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -42,11 +44,11 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-base-200">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-base-300 lg:block">
+      <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-base-300 lg:block">
         <Sidebar sections={sections} />
       </aside>
 
-      <div className="flex min-h-screen flex-col lg:pl-64">
+      <div className="flex min-h-screen flex-col lg:ps-64">
         <Topbar title={title} onOpenMenu={() => setMenuOpen(true)} />
 
         <main className="fastbip-statusbar-space flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -62,15 +64,15 @@ export function AppShell() {
         <div className="lg:hidden">
           <button
             type="button"
-            aria-label="Close navigation"
+            aria-label={t('Close navigation')}
             className="fixed inset-0 z-40 bg-black/40"
             onClick={() => setMenuOpen(false)}
           />
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Navigation"
-            className="fastbip-panel fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] border-r border-base-300 shadow-2xl"
+            aria-label={t('Navigation')}
+            className="fastbip-panel fixed inset-y-0 start-0 z-50 w-72 max-w-[85vw] border-e border-base-300 shadow-2xl"
           >
             <Sidebar sections={sections} onNavigate={() => setMenuOpen(false)} />
           </div>

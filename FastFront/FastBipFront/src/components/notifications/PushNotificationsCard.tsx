@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getErrorMessage } from '../../services/apiClient'
+import { useI18n } from '../../i18n/I18nProvider'
 import { pushService } from '../../services/pushService'
 import type { PushState, PushStatus } from '../../services/pushService'
 import { Alert } from '../ui/Alert'
@@ -56,28 +57,32 @@ function StatusChip({
 
 /** Mock of the OS notification, so the design is visible before enabling it. */
 function NotificationPreview() {
+  const { t } = useI18n()
+
   return (
     <div className="rounded-box border border-base-300 bg-base-200/60 p-3">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-1">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
-          What it looks like
+          {t('What it looks like')}
         </span>
-        <span className="text-[11px] text-base-content/40">Android, iOS and desktop</span>
+        <span className="text-[11px] text-base-content/40">
+          {t('Android, iOS and desktop')}
+        </span>
       </div>
 
       <div className="flex items-start gap-3 rounded-field bg-base-100 p-3 shadow-sm">
         <img src="/icons/icon-192.png" alt="" className="h-10 w-10 rounded-lg" />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
-            <p className="truncate text-sm font-semibold">Order #12 is ready</p>
-            <span className="shrink-0 text-[10px] text-base-content/40">now</span>
+            <p className="truncate text-sm font-semibold">{t('Order #12 is ready')}</p>
+            <span className="shrink-0 text-[10px] text-base-content/40">{t('just now')}</span>
           </div>
           <p className="mt-0.5 line-clamp-2 text-xs text-base-content/70">
-            Demo Bistro — order #12 is ready for pickup.
+            {t('Demo Bistro — order #12 is ready for pickup.')}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <span className="badge badge-primary badge-sm">Track order</span>
-            <span className="badge badge-ghost badge-sm">Got it</span>
+            <span className="badge badge-primary badge-sm">{t('Track order')}</span>
+            <span className="badge badge-ghost badge-sm">{t('Got it')}</span>
           </div>
         </div>
       </div>
@@ -86,6 +91,7 @@ function NotificationPreview() {
 }
 
 export function PushNotificationsCard() {
+  const { t } = useI18n()
   const [state, setState] = useState<PushState | null>(null)
   const [status, setStatus] = useState<PushStatus | null>(null)
   const [busy, setBusy] = useState<'enable' | 'disable' | 'test' | null>(null)
@@ -126,16 +132,18 @@ export function PushNotificationsCard() {
     try {
       if (action === 'enable') {
         await pushService.enable()
-        setNotice('Notifications enabled on this device.')
+        setNotice(t('Notifications enabled on this device.'))
       } else if (action === 'disable') {
         await pushService.disable()
-        setNotice('Notifications disabled on this device.')
+        setNotice(t('Notifications disabled on this device.'))
       } else {
         const sent = await pushService.sendTest()
         setNotice(
           sent > 0
-            ? `Test notification sent to ${sent} device${sent === 1 ? '' : 's'}.`
-            : 'No device accepted the notification. Re-enable notifications on the phone.',
+            ? sent === 1
+              ? t('Test notification sent to {count} device.', { count: sent })
+              : t('Test notification sent to {count} devices.', { count: sent })
+            : t('No device accepted the notification. Re-enable notifications on the phone.'),
         )
       }
       await refresh()
@@ -166,17 +174,18 @@ export function PushNotificationsCard() {
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="card-title text-base">Push notifications</h2>
+              <h2 className="card-title text-base">{t('Push notifications')}</h2>
               <span
                 className={`badge badge-sm ${state?.subscribed ? 'badge-success' : 'badge-ghost'}`}
               >
-                {state?.subscribed ? 'On this device' : 'Off'}
+                {state?.subscribed ? t('On this device') : t('Off')}
               </span>
             </div>
 
             <p className="mt-1 text-sm text-base-content/70">
-              Get an alert when an order is created or marked ready. Works on Android and desktop
-              right away, and on iPhone once FastBip is added to the Home Screen (iOS 16.4+).
+              {t(
+                'Get an alert when an order is created or marked ready. Works on Android and desktop right away, and on iPhone once FastBip is added to the Home Screen (iOS 16.4+).',
+              )}
             </p>
           </div>
         </div>
@@ -187,26 +196,30 @@ export function PushNotificationsCard() {
           <div className="flex flex-wrap gap-1.5">
             <StatusChip
               ok={state.supported}
-              label={state.supported ? 'Push supported' : 'No push API'}
+              label={state.supported ? t('Push supported') : t('No push API')}
             />
             <StatusChip
               ok={state.permission === 'granted'}
-              label={`Permission: ${state.permission}`}
+              label={t('Permission: {value}', { value: state.permission })}
             />
             <StatusChip
               ok={state.serverEnabled}
-              label={state.serverEnabled ? 'Server ready' : 'No VAPID keys'}
+              label={state.serverEnabled ? t('Server ready') : t('No VAPID keys')}
             />
             {status && (
               <StatusChip
                 ok={status.devices > 0}
-                label={`${status.devices} device${status.devices === 1 ? '' : 's'}`}
+                label={
+                  status.devices === 1
+                    ? t('{count} device', { count: status.devices })
+                    : t('{count} devices', { count: status.devices })
+                }
               />
             )}
             <StatusChip
               neutral
               ok={false}
-              label={state.standalone ? 'Installed app' : 'Browser tab'}
+              label={state.standalone ? t('Installed app') : t('Browser tab')}
             />
           </div>
         )}
@@ -214,13 +227,18 @@ export function PushNotificationsCard() {
         {state?.subscribed && status && (
           <p className="text-xs text-base-content/60">
             {status.lastSuccessAt
-              ? `Last delivered ${new Date(status.lastSuccessAt).toLocaleString()}`
-              : 'No delivery yet — send a test to check this device.'}
+              ? t('Last delivered {time}', {
+                  time: new Date(status.lastSuccessAt).toLocaleString(),
+                })
+              : t('No delivery yet — send a test to check this device.')}
           </p>
         )}
 
         {status?.lastError && (
-          <Alert variant="warning" messages={[`Last delivery error: ${status.lastError}`]} />
+          <Alert
+            variant="warning"
+            messages={[t('Last delivery error: {error}', { error: status.lastError })]}
+          />
         )}
 
         <Alert variant="error" messages={error ? [error] : null} />
@@ -228,35 +246,38 @@ export function PushNotificationsCard() {
 
         {state && !state.supported && (
           <Alert variant="info">
-            This browser does not support push notifications. Install FastBip or use Chrome,
-            Edge, Firefox or Safari on a phone.
+            {t(
+              'This browser does not support push notifications. Install FastBip or use Chrome, Edge, Firefox or Safari on a phone.',
+            )}
           </Alert>
         )}
 
         {iosTooOld && (
           <Alert variant="info">
-            This iPhone or iPad runs iOS {state?.iosVersion?.toFixed(1)}. Web push needs iOS
-            16.4 or newer (Settings → General → Software Update). Until then the order page
-            still refreshes by itself every few seconds while it is open.
+            {t(
+              'This iPhone or iPad runs iOS {version}. Web push needs iOS 16.4 or newer (Settings → General → Software Update). Until then the order page still refreshes by itself every few seconds while it is open.',
+              { version: state?.iosVersion?.toFixed(1) ?? '' },
+            )}
           </Alert>
         )}
 
         {iosNeedsInstall && (
           <Alert variant="info">
-            <span>{IOS_HINT}</span>
+            <span>{t(IOS_HINT)}</span>
           </Alert>
         )}
 
         {state?.supported && !state.serverEnabled && (
           <Alert variant="warning">
-            The API has no VAPID keys configured, so notifications cannot be enabled yet.
+            {t('The API has no VAPID keys configured, so notifications cannot be enabled yet.')}
           </Alert>
         )}
 
         {state?.supported && state.permission === 'denied' && (
           <Alert variant="warning">
-            Notifications are blocked for this site. Allow them in the browser's site settings,
-            then reload this page.
+            {t(
+              "Notifications are blocked for this site. Allow them in the browser's site settings, then reload this page.",
+            )}
           </Alert>
         )}
 
@@ -271,7 +292,7 @@ export function PushNotificationsCard() {
               {busy === 'enable' ? (
                 <span className="loading loading-spinner loading-xs" />
               ) : (
-                'Enable notifications'
+                t('Enable notifications')
               )}
             </button>
           ) : (
@@ -285,7 +306,7 @@ export function PushNotificationsCard() {
                 {busy === 'test' ? (
                   <span className="loading loading-spinner loading-xs" />
                 ) : (
-                  'Send test notification'
+                  t('Send test notification')
                 )}
               </button>
               <button
@@ -297,7 +318,7 @@ export function PushNotificationsCard() {
                 {busy === 'disable' ? (
                   <span className="loading loading-spinner loading-xs" />
                 ) : (
-                  'Disable on this device'
+                  t('Disable on this device')
                 )}
               </button>
             </>
@@ -305,8 +326,9 @@ export function PushNotificationsCard() {
         </div>
 
         <p className="text-xs text-base-content/50">
-          Push needs HTTPS (or localhost). Phones must reach the app over HTTPS, so use a tunnel
-          or a deployed URL when testing on a real device. Signing out unsubscribes this device.
+          {t(
+            'Push needs HTTPS (or localhost). Phones must reach the app over HTTPS, so use a tunnel or a deployed URL when testing on a real device. Signing out unsubscribes this device.',
+          )}
         </p>
       </div>
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { getErrorMessages } from '../../services/apiClient'
+import { useI18n } from '../../i18n/I18nProvider'
 import { Alert } from '../ui/Alert'
 import { TextField } from '../ui/TextField'
 
@@ -20,13 +21,15 @@ interface NameFormProps {
  */
 export function NameForm({
   idPrefix,
-  label = 'Name',
+  label,
   initialName = '',
   submitLabel,
   hint,
   onSubmit,
   onCancel,
 }: NameFormProps) {
+  const { t } = useI18n()
+  const fieldLabel = label ?? t('Name')
   const [name, setName] = useState(initialName)
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<string[] | null>(null)
@@ -36,11 +39,11 @@ export function NameForm({
     const trimmed = name.trim()
 
     if (!trimmed) {
-      setErrors([`${label} is required.`])
+      setErrors([t('{label} is required.', { label: fieldLabel })])
       return
     }
     if (trimmed.length > 200) {
-      setErrors([`${label} must be 200 characters or fewer.`])
+      setErrors([t('{label} must be 200 characters or fewer.', { label: fieldLabel })])
       return
     }
 
@@ -60,7 +63,7 @@ export function NameForm({
       <Alert messages={errors} />
       <TextField
         id={`${idPrefix}-name`}
-        label={label}
+        label={fieldLabel}
         value={name}
         onChange={setName}
         hint={hint}
@@ -70,7 +73,7 @@ export function NameForm({
       <div className="flex justify-end gap-2">
         {onCancel && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel} disabled={busy}>
-            Cancel
+            {t('Cancel')}
           </button>
         )}
         <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
