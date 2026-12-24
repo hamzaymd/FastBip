@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getErrorMessage } from '../../services/apiClient'
 import { pushService } from '../../services/pushService'
-import type { PushState } from '../../services/pushService'
+import type { PushState, PushStatus } from '../../services/pushService'
 import { playChime, startAlarm } from '../../services/alarmSound'
 import { IosInstallSheet } from './IosInstallSheet'
 import { useI18n } from '../../i18n/I18nProvider'
@@ -39,7 +39,7 @@ interface Step {
 export function NotificationStatusBar({ orderToken }: Props) {
   const { t } = useI18n()
   const [state, setState] = useState<PushState | null>(null)
-  const [devices, setDevices] = useState<number | null>(null)
+  const [status, setStatus] = useState<PushStatus | null>(null)
   const [on, setOn] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -58,9 +58,19 @@ export function NotificationStatusBar({ orderToken }: Props) {
     // The status endpoint needs the signed-in account; customers have none.
     if (orderToken) return
 
-    const status = await pushService.status().catch(() => null)
-    if (status) setDevices(status.devices)
+    const nextStatus = await pushService.status().catch(() => null)
+    if (nextStatus) setStatus(nextStatus)
   }, [orderToken])
+
+  const devices = status?.devices ?? null
+  const failingDevices = orderToken ? 0 : (status?.failingDevices ?? 0)
+  const failingHint = (status?.deviceList ?? [])
+    .filter((device) => device.failing)
+    .map(
+      (device) =>
+        `${device.label || t('Device')}: ${device.lastError ?? t('Not receiving alerts')}`,
+    )
+    .join('\n')
 
   useEffect(() => {
     void refresh()
@@ -267,6 +277,21 @@ export function NotificationStatusBar({ orderToken }: Props) {
             </li>
           ))}
         </ol>
+
+        {failingDevices > 0 && (
+          <span
+            className="flex items-center gap-1.5 font-medium text-warning"
+            title={
+              failingHint ||
+              t('Open Profile → Push notifications to see which device and why.')
+            }
+          >
+            <span className="h-2 w-2 rounded-full bg-warning" />
+            {failingDevices === 1
+              ? t('{count} device not receiving alerts', { count: failingDevices })
+              : t('{count} devices not receiving alerts', { count: failingDevices })}
+          </span>
+        )}
 
         <div className="ml-auto flex items-center gap-2">
           {error && (

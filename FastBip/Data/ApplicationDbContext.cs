@@ -82,6 +82,9 @@ namespace FastBip.Data
                     .IsRequired()
                     .HasMaxLength(8)
                     .HasDefaultValue(PushLanguages.English);
+                subscription.Property(x => x.DeviceName)
+                    .IsRequired()
+                    .HasMaxLength(80);
                 subscription.HasIndex(x => x.Endpoint).IsUnique();
                 subscription.HasIndex(x => x.UserId);
                 subscription.HasIndex(x => x.OrderId);

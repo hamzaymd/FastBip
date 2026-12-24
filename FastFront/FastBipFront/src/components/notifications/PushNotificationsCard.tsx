@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getErrorMessage } from '../../services/apiClient'
 import { useI18n } from '../../i18n/I18nProvider'
+import { LANGUAGES, localizeServerText } from '../../i18n/messages'
 import { pushService } from '../../services/pushService'
 import type { PushState, PushStatus } from '../../services/pushService'
 import { Alert } from '../ui/Alert'
@@ -239,6 +240,100 @@ export function PushNotificationsCard() {
             variant="warning"
             messages={[t('Last delivery error: {error}', { error: status.lastError })]}
           />
+        )}
+
+        {status && (status.deviceList?.length ?? 0) > 0 && (
+          <div className="rounded-box border border-base-300 p-3">
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <h3 className="text-sm font-semibold">{t('Devices receiving alerts')}</h3>
+              <span className="text-[11px] text-base-content/50">
+                {t('Removed automatically after {count} failed deliveries in a row.', {
+                  count: status.removeAfterFailures ?? 8,
+                })}
+              </span>
+            </div>
+
+            <ul className="flex flex-col gap-2">
+              {(status.deviceList ?? []).map((device) => (
+                <li
+                  key={device.id}
+                  className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 rounded-field bg-base-200/50 px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-medium">{device.label || t('Device')}</span>
+                      <span className="badge badge-ghost badge-sm">
+                        {LANGUAGES.find((item) => item.code === device.language)?.native ??
+                          device.language}
+                      </span>
+                      {device.thisAccount && (
+                        <span className="badge badge-outline badge-sm">
+                          {t('This account')}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-base-content/60">
+                      {device.lastSuccessAt
+                        ? t('Last delivered {time}', {
+                            time: new Date(device.lastSuccessAt).toLocaleString(),
+                          })
+                        : t('No alert delivered yet.')}
+                    </p>
+                    {device.failing && (
+                      <p className="mt-0.5 break-words text-error">
+                        {t('Failed {count} time(s)', { count: device.failedCount })}
+                        {device.lastError
+                          ? ` — ${t('Last delivery error: {error}', {
+                              error: device.lastError,
+                            })}`
+                          : ''}
+                      </p>
+                    )}
+                  </div>
+                  <span
+                    className={`badge badge-sm shrink-0 ${
+                      device.failing ? 'badge-error' : 'badge-success'
+                    }`}
+                  >
+                    {device.failing ? t('Not receiving alerts') : t('Receiving alerts')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {status && (status.recentFailures?.length ?? 0) > 0 && (
+          <div className="rounded-box border border-base-300 p-3">
+            <h3 className="mb-2 text-sm font-semibold">{t('Recent failed deliveries')}</h3>
+            <ul className="flex flex-col gap-2">
+              {(status.recentFailures ?? []).map((failure, index) => (
+                <li
+                  key={`${failure.at}-${index}`}
+                  className="rounded-field bg-base-200/50 px-3 py-2 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">{localizeServerText(failure.title)}</span>
+                    <span
+                      className={`badge badge-sm ${
+                        failure.completedAt ? 'badge-error' : 'badge-warning'
+                      }`}
+                    >
+                      {failure.completedAt ? t('Gave up') : t('Retrying')}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-base-content/60">
+                    {new Date(failure.at).toLocaleString()}
+                  </p>
+                  {failure.error && (
+                    <p className="mt-0.5 break-words text-base-content/70">
+                      {localizeServerText(failure.error)}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
         <Alert variant="error" messages={error ? [error] : null} />

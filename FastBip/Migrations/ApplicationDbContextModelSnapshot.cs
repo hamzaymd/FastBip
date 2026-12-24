@@ -241,6 +241,11 @@ namespace FastBip.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DeviceName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
                     b.Property<string>("Endpoint")
                         .IsRequired()
                         .HasMaxLength(450)
@@ -248,6 +253,9 @@ namespace FastBip.Migrations
 
                     b.Property<int>("FailedCount")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("FailingSince")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Language")
                         .IsRequired()

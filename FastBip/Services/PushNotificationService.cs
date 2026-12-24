@@ -1,4 +1,5 @@
 
+using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using FastBip.Data;
@@ -17,6 +18,16 @@ namespace FastBip.Services;
 /// </summary>
 public class PushNotificationService : IPushNotificationService, IDisposable
 {
+    /// <summary>
+    /// A device is removed after this many failed deliveries in a row that span
+    /// at least <see cref="MinFailureSpan"/>. Success resets the streak. Expired
+    /// subscriptions (404/410) go at once.
+    /// </summary>
+    public const int MaxConsecutiveFailures = 8;
+
+    /// <summary>Guards against emptying the device list during a provider outage.</summary>
+    public static readonly TimeSpan MinFailureSpan = TimeSpan.FromHours(6);
+
     /// <summary>One client for every send: it owns a pooled connection pool.</summary>
     private static readonly HttpClient HttpClient = new(
         new HttpClientHandler
@@ -98,6 +109,9 @@ public class PushNotificationService : IPushNotificationService, IDisposable
     /// <summary>
     /// Reject invalid subscriptions before they can enter the database.
     /// </summary>
+    private static string NormalizeDeviceName(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? string.Empty : name.Trim();
+
     private static void ValidateSubscription(PushSubscriptionDTO dto)
     {
         if (dto is null ||
@@ -132,6 +146,7 @@ public class PushNotificationService : IPushNotificationService, IDisposable
                 P256dh = dto.Keys.P256dh,
                 Auth = dto.Keys.Auth,
                 Language = PushLanguages.Normalize(dto.Language),
+                DeviceName = NormalizeDeviceName(dto.DeviceName),
                 CreatedAt = DateTime.UtcNow
             });
         }
@@ -145,8 +160,11 @@ public class PushNotificationService : IPushNotificationService, IDisposable
             existing.P256dh = dto.Keys.P256dh;
             existing.Auth = dto.Keys.Auth;
             existing.Language = PushLanguages.Normalize(dto.Language);
+            if (!string.IsNullOrWhiteSpace(dto.DeviceName))
+                existing.DeviceName = NormalizeDeviceName(dto.DeviceName);
             existing.LastError = null;
             existing.FailedCount = 0;
+            existing.FailingSince = null;
         }
 
         await _context.SaveChangesAsync();
@@ -240,6 +258,7 @@ public class PushNotificationService : IPushNotificationService, IDisposable
                 P256dh = dto.Keys.P256dh,
                 Auth = dto.Keys.Auth,
                 Language = PushLanguages.Normalize(dto.Language),
+                DeviceName = NormalizeDeviceName(dto.DeviceName),
                 CreatedAt = DateTime.UtcNow
             });
         }
@@ -251,8 +270,11 @@ public class PushNotificationService : IPushNotificationService, IDisposable
             existing.P256dh = dto.Keys.P256dh;
             existing.Auth = dto.Keys.Auth;
             existing.Language = PushLanguages.Normalize(dto.Language);
+            if (!string.IsNullOrWhiteSpace(dto.DeviceName))
+                existing.DeviceName = NormalizeDeviceName(dto.DeviceName);
             existing.LastError = null;
             existing.FailedCount = 0;
+            existing.FailingSince = null;
         }
 
         await _context.SaveChangesAsync();
@@ -281,7 +303,7 @@ public class PushNotificationService : IPushNotificationService, IDisposable
 
     public async Task<PushStatusDTO> GetStatusAsync(string userId)
     {
-        var devices = await _context.PushSubscriptions
+        var own = await _context.PushSubscriptions
             .AsNoTracking()
             .Where(subscription => subscription.UserId == userId)
             .Select(subscription => new
@@ -292,15 +314,98 @@ public class PushNotificationService : IPushNotificationService, IDisposable
             })
             .ToListAsync();
 
+        var tenantId = await _context.Users
+            .AsNoTracking()
+            .Where(user => user.Id == userId)
+            .Select(user => user.TenantId)
+            .FirstOrDefaultAsync();
+
+        // Staff devices that receive alerts for the same workspace: the caller's
+        // own devices plus colleagues in the tenant / assigned to its stores.
+        var workspace = await _context.PushSubscriptions
+            .AsNoTracking()
+            .Where(subscription => subscription.UserId != null &&
+                (subscription.UserId == userId ||
+                 (tenantId != null &&
+                  (_context.Users.Any(user =>
+                       user.Id == subscription.UserId && user.TenantId == tenantId)
+                   || _context.RestaurantEmployees.Any(employee =>
+                       employee.UserId == subscription.UserId &&
+                       _context.Stores.Any(store =>
+                           store.Id == employee.RestaurantId &&
+                           store.TenantId == tenantId))))))
+            .OrderByDescending(subscription => subscription.FailedCount)
+            .ThenByDescending(subscription => subscription.CreatedAt)
+            .Select(subscription => new
+            {
+                subscription.Id,
+                subscription.DeviceName,
+                subscription.Language,
+                subscription.LastSuccessAt,
+                subscription.LastError,
+                subscription.FailedCount,
+                subscription.CreatedAt,
+                Own = subscription.UserId == userId
+            })
+            .ToListAsync();
+
+        var storeIds = tenantId is null
+            ? new List<Guid>()
+            : await _context.Stores
+                .AsNoTracking()
+                .Where(store => store.TenantId == tenantId.Value)
+                .Select(store => store.Id)
+                .ToListAsync();
+
+        // Alerts still failing (retrying) or given up on in the last 24 hours.
+        var failures = storeIds.Count == 0
+            ? new List<PushFailureDTO>()
+            : await _context.PushOutbox
+                .AsNoTracking()
+                .Where(item => item.LastError != null
+                    && item.LastError != "Customer opened the order."
+                    && item.CreatedAt > DateTime.UtcNow.AddHours(-24)
+                    && ((item.StoreId != null && storeIds.Contains(item.StoreId.Value))
+                        || (item.OrderId != null && _context.Orders.Any(order =>
+                            order.Id == item.OrderId && storeIds.Contains(order.StoreId)))))
+                .OrderByDescending(item => item.CreatedAt)
+                .Take(10)
+                .Select(item => new PushFailureDTO
+                {
+                    Title = item.Title,
+                    Error = item.LastError,
+                    At = item.CreatedAt,
+                    CompletedAt = item.CompletedAt
+                })
+                .ToListAsync();
+
         return new PushStatusDTO
         {
-            Devices = devices.Count,
-            LastSuccessAt = devices.Max(device => device.LastSuccessAt),
-            LastError = devices
+            Devices = own.Count,
+            LastSuccessAt = own.Max(device => device.LastSuccessAt),
+            LastError = own
                 .Where(device => device.LastError != null)
                 .OrderByDescending(device => device.FailedCount)
                 .Select(device => device.LastError)
-                .FirstOrDefault()
+                .FirstOrDefault(),
+            DeviceList = workspace
+                .Select(device => new PushDeviceStatusDTO
+                {
+                    Id = device.Id,
+                    Label = device.DeviceName,
+                    Language = device.Language,
+                    LastSuccessAt = device.LastSuccessAt,
+                    LastError = device.LastError,
+                    FailedCount = device.FailedCount,
+                    Failing = device.FailedCount > 0 && device.LastError != null,
+                    ThisAccount = device.Own,
+                    CreatedAt = device.CreatedAt
+                })
+                .ToList(),
+            FailingDevices = workspace.Count(device =>
+                device.FailedCount > 0 && device.LastError != null),
+            RemoveAfterFailures = MaxConsecutiveFailures,
+            RecentFailures = failures
         };
     }
 
@@ -359,20 +464,39 @@ public class PushNotificationService : IPushNotificationService, IDisposable
                 retryable |= result.Transient;
                 lastError = result.Error;
 
+                var failures = subscription.FailedCount + 1;
+                var failingSince = subscription.FailingSince ?? DateTime.UtcNow;
+
                 // A single failing device must never break the order flow.
                 _logger.LogWarning(
-                    "Push notification failed for {EndpointHost}: {Error}",
-                    Uri.TryCreate(
-                        subscription.Endpoint,
-                        UriKind.Absolute,
-                        out var endpointUri)
-                            ? endpointUri.Host
-                            : "invalid",
+                    "Push notification failed for {EndpointHost} ({Failures} in a row): {Error}",
+                    EndpointHost(subscription.Endpoint),
+                    failures,
                     result.Error);
 
                 await MarkFailedAsync(
                     subscription.Id,
-                    result.Error ?? "Unknown push error");
+                    result.Error ?? "Unknown push error",
+                    failingSince);
+
+                if (CountsTowardRemoval(result)
+                    && failures >= MaxConsecutiveFailures
+                    && failingSince <= DateTime.UtcNow - MinFailureSpan)
+                {
+                    // The device keeps failing: drop it so future alerts do not
+                    // fail silently for it. The alert itself is done, not retried.
+                    await _context.PushSubscriptions
+                        .Where(row => row.Id == subscription.Id)
+                        .ExecuteDeleteAsync();
+
+                    removed++;
+                    failed--;
+
+                    _logger.LogWarning(
+                        "Removed push device {EndpointHost} after {Failures} failed deliveries in a row.",
+                        EndpointHost(subscription.Endpoint),
+                        failures);
+                }
             }
         }
 
@@ -391,22 +515,40 @@ public class PushNotificationService : IPushNotificationService, IDisposable
             retryable);
     }
 
+    /// <summary>
+    /// A rejected request (bad payload or server credentials) would hit every
+    /// device, so it must not count toward removing a device during a
+    /// configuration mistake.
+    /// </summary>
+    private static bool CountsTowardRemoval(WebPushSendResult result) =>
+        result.Status is not (HttpStatusCode.BadRequest
+            or HttpStatusCode.Unauthorized
+            or HttpStatusCode.Forbidden
+            or HttpStatusCode.RequestEntityTooLarge);
+
+    private static string EndpointHost(string endpoint) =>
+        Uri.TryCreate(endpoint, UriKind.Absolute, out var uri)
+            ? uri.Host
+            : "invalid";
+
     private Task MarkDeliveredAsync(Guid id) =>
         _context.PushSubscriptions
             .Where(row => row.Id == id)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(row => row.LastSuccessAt, DateTime.UtcNow)
                 .SetProperty(row => row.LastError, (string?)null)
-                .SetProperty(row => row.FailedCount, 0));
+                .SetProperty(row => row.FailedCount, 0)
+                .SetProperty(row => row.FailingSince, (DateTime?)null));
 
-    private Task MarkFailedAsync(Guid id, string error) =>
+    private Task MarkFailedAsync(Guid id, string error, DateTime failingSince) =>
         _context.PushSubscriptions
             .Where(row => row.Id == id)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(row => row.LastError, error)
                 .SetProperty(
                     row => row.FailedCount,
-                    row => row.FailedCount + 1));
+                    row => row.FailedCount + 1)
+                .SetProperty(row => row.FailingSince, failingSince));
 
     /// <summary>
     /// RFC 8292 allows an HTTPS URL or mailto address as the "sub" claim.

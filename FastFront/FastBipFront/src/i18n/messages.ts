@@ -455,6 +455,22 @@ const fr: Table = {
   'No delivery yet — send a test to check this device.':
     'Aucune livraison pour l’instant : envoyez un test pour vérifier cet appareil.',
   'Last delivery error: {error}': 'Dernière erreur de livraison : {error}',
+  'Devices receiving alerts': 'Appareils qui reçoivent les alertes',
+  'Removed automatically after {count} failed deliveries in a row.':
+    'Retiré automatiquement après {count} échecs consécutifs de livraison.',
+  Device: 'Appareil',
+  'This account': 'Ce compte',
+  'No alert delivered yet.': 'Aucune alerte livrée pour le moment.',
+  'Failed {count} time(s)': 'Échec {count} fois',
+  'Not receiving alerts': 'Ne reçoit pas les alertes',
+  'Receiving alerts': 'Reçoit les alertes',
+  'Recent failed deliveries': 'Échecs de livraison récents',
+  'Gave up': 'Abandonné',
+  Retrying: 'Nouvelle tentative',
+  '{count} device not receiving alerts': '{count} appareil ne reçoit pas les alertes',
+  '{count} devices not receiving alerts': '{count} appareils ne reçoivent pas les alertes',
+  'Open Profile → Push notifications to see which device and why.':
+    'Ouvrez Profil → Notifications push pour voir quel appareil et pourquoi.',
   'This browser does not support push notifications. Install FastBip or use Chrome, Edge, Firefox or Safari on a phone.':
     'Ce navigateur ne prend pas en charge les notifications push. Installez FastBip ou utilisez Chrome, Edge, Firefox ou Safari sur un téléphone.',
   'Send test notification': 'Envoyer une notification de test',
@@ -936,6 +952,22 @@ const ar: Table = {
   'No delivery yet — send a test to check this device.':
     'لم يتم الإرسال بعد. أرسل اختبارا للتحقق من هذا الجهاز.',
   'Last delivery error: {error}': 'آخر خطأ في الإرسال: {error}',
+  'Devices receiving alerts': 'الأجهزة التي تستقبل التنبيهات',
+  'Removed automatically after {count} failed deliveries in a row.':
+    'يُزال تلقائيًا بعد {count} محاولات تسليم فاشلة متتالية.',
+  Device: 'جهاز',
+  'This account': 'هذا الحساب',
+  'No alert delivered yet.': 'لم يتم تسليم أي تنبيه بعد.',
+  'Failed {count} time(s)': 'فشل {count} مرة',
+  'Not receiving alerts': 'لا يستقبل التنبيهات',
+  'Receiving alerts': 'يستقبل التنبيهات',
+  'Recent failed deliveries': 'عمليات التسليم الفاشلة الأخيرة',
+  'Gave up': 'تم التخلي عن الإرسال',
+  Retrying: 'إعادة المحاولة',
+  '{count} device not receiving alerts': '{count} جهاز لا يستقبل التنبيهات',
+  '{count} devices not receiving alerts': '{count} أجهزة لا تستقبل التنبيهات',
+  'Open Profile → Push notifications to see which device and why.':
+    'افتح الملف الشخصي ← الإشعارات لمعرفة الجهاز والسبب.',
   'This browser does not support push notifications. Install FastBip or use Chrome, Edge, Firefox or Safari on a phone.':
     'هذا المتصفح لا يدعم الإشعارات. ثبّت FastBip أو استخدم Chrome أو Edge أو Firefox أو Safari على الهاتف.',
   'Send test notification': 'إرسال إشعار تجريبي',
@@ -1300,6 +1332,26 @@ const SERVER_PATTERNS: ServerPattern[] = [
     pattern: /^Cannot reach the API at (.+)\. Make sure the backend is running\.$/,
     fr: (m) => `Impossible de joindre l’API à ${m[1]}. Vérifiez que le serveur est démarré.`,
     ar: (m) => `تعذر الوصول إلى الخادم على ${m[1]}. تأكد من تشغيل الخادم.`,
+  },
+  {
+    pattern: /^Order #(\d+) is ready$/,
+    fr: (m) => `Commande n° ${m[1]} prête`,
+    ar: (m) => `الطلب رقم ${m[1]} جاهز`,
+  },
+  {
+    pattern: /^New order #(\d+)$/,
+    fr: (m) => `Nouvelle commande n° ${m[1]}`,
+    ar: (m) => `طلب جديد رقم ${m[1]}`,
+  },
+  {
+    pattern: /^Gave up after (\d+) attempt\(s\)\.$/,
+    fr: (m) => `Abandonné après ${m[1]} tentative(s).`,
+    ar: (m) => `تم التخلي بعد ${m[1]} محاولة.`,
+  },
+  {
+    pattern: /^Attempt (\d+) failed: (\d+) device\(s\) rejected\.$/,
+    fr: (m) => `Tentative ${m[1]} échouée : ${m[2]} appareil(s) refusé(s).`,
+    ar: (m) => `فشلت المحاولة ${m[1]}: رفض ${m[2]} جهاز.`,
   },
 ]
 

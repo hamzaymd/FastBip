@@ -6,6 +6,27 @@ interface PushKeyResponse {
   enabled: boolean
 }
 
+export interface PushDeviceStatus {
+  id: string
+  /** Browser/phone name sent by the device; empty for older rows. */
+  label: string
+  language: string
+  lastSuccessAt: string | null
+  lastError: string | null
+  failedCount: number
+  failing: boolean
+  thisAccount: boolean
+  createdAt: string
+}
+
+export interface PushFailure {
+  title: string
+  error: string | null
+  at: string
+  /** Null while the server is still retrying this alert. */
+  completedAt: string | null
+}
+
 export interface PushStatus {
   /** Devices the server can deliver to for this account. */
   devices: number
@@ -13,6 +34,14 @@ export interface PushStatus {
   lastSuccessAt: string | null
   /** Most recent delivery error, null when every device is healthy. */
   lastError: string | null
+  /** Staff devices that can receive this workspace's alerts. */
+  deviceList?: PushDeviceStatus[]
+  /** Devices in the workspace whose last delivery failed. */
+  failingDevices?: number
+  /** Consecutive failures after which a device is removed. */
+  removeAfterFailures?: number
+  /** Alerts the server could not deliver in the last 24 hours. */
+  recentFailures?: PushFailure[]
 }
 
 export interface PushState {
@@ -148,6 +177,40 @@ async function ensureSubscription(): Promise<PushSubscription> {
   return subscription
 }
 
+function deviceName(): string {
+  const ua = navigator.userAgent
+  const platform = navigator.platform || ''
+
+  const os = /Android/i.test(ua)
+    ? 'Android'
+    : /iPhone|iPad|iPod/.test(ua) ||
+        (/Mac/i.test(platform) && navigator.maxTouchPoints > 1)
+      ? 'iOS'
+      : /Windows/i.test(ua)
+        ? 'Windows'
+        : /Mac/i.test(platform)
+          ? 'macOS'
+          : /Linux/i.test(ua)
+            ? 'Linux'
+            : ''
+
+  const browser = /Edg\//.test(ua)
+    ? 'Edge'
+    : /OPR\//.test(ua)
+      ? 'Opera'
+      : /Chrome\//.test(ua)
+        ? 'Chrome'
+        : /Firefox\//.test(ua)
+          ? 'Firefox'
+          : /Safari\//.test(ua)
+            ? 'Safari'
+            : ''
+
+  const app = isStandalone() ? 'FastBip' : browser
+
+  return [app, os].filter(Boolean).join(' · ') || 'Browser'
+}
+
 function currentEndpoint(subscription: PushSubscription) {
   const json = subscription.toJSON()
 
@@ -159,6 +222,8 @@ function currentEndpoint(subscription: PushSubscription) {
     },
     // The server writes alert title and body in the language of each device.
     language: storedLanguage(),
+    // Staff see this name next to the device's delivery state.
+    deviceName: deviceName(),
   }
 }
 

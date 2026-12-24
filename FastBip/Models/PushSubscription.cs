@@ -33,6 +33,12 @@ public class PushSubscription
     /// </summary>
     public string Language { get; set; } = PushLanguages.English;
 
+    /// <summary>
+    /// Friendly browser/phone name sent by the device, e.g. "Chrome · Android",
+    /// so staff can tell which device is not receiving alerts.
+    /// </summary>
+    public string DeviceName { get; set; } = string.Empty;
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     /// <summary>Last time the push service accepted a notification for this device.</summary>
@@ -42,4 +48,11 @@ public class PushSubscription
     public string? LastError { get; set; }
 
     public int FailedCount { get; set; }
+
+    /// <summary>
+    /// First failure of the current streak. The removal rule needs both a failure
+    /// count and this time span, so a short push-provider outage cannot remove
+    /// every device at once.
+    /// </summary>
+    public DateTime? FailingSince { get; set; }
 }
