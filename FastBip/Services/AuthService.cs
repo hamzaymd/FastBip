@@ -326,10 +326,18 @@ namespace FastBip.Services
             }
 
             // A forgotten password often comes with a locked account and old
-            // sessions: clear the lockout and end every refresh token.
+            // sessions: clear the lockout and end every existing session.
             await _userManager.ResetAccessFailedCountAsync(user);
             await _userManager.SetLockoutEndDateAsync(user, null);
             await _refreshTokens.RevokeAllRefreshTokensAsync(user.Id);
+
+            // Bump the per-user version so access tokens issued before the reset
+            // are rejected on their next request, not only refresh tokens.
+            await _context.Users
+                .Where(candidate => candidate.Id == user.Id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(
+                    candidate => candidate.AccessTokenVersion,
+                    candidate => candidate.AccessTokenVersion + 1));
 
             return result;
         }

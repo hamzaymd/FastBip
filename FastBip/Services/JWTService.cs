@@ -3,6 +3,7 @@ using FastBip.Models;
 using FastBip.Services.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -11,6 +12,9 @@ namespace FastBip.Services;
 
 public class JWTService : IJWTService
 {
+    /// <summary>Per-user token version, checked against the database on every request.</summary>
+    public const string AccessTokenVersionClaim = "token_version";
+
     private readonly IConfiguration _configuration;
     private readonly UserManager<AppUser> _userManager;
 
@@ -53,6 +57,9 @@ public class JWTService : IJWTService
         var claims = new List<Claim>
         {
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new Claim(
+                AccessTokenVersionClaim,
+                user.AccessTokenVersion.ToString(CultureInfo.InvariantCulture)),
             new Claim(ClaimTypes.NameIdentifier, user.Id),
             new Claim(ClaimTypes.Name, user.UserName ?? string.Empty),
             new Claim(ClaimTypes.Email, user.Email ?? string.Empty)

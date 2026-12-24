@@ -36,6 +36,11 @@ public sealed class PasswordResetApiTests : IClassFixture<FastBipApiFactory>
         oldSession.EnsureSuccessStatusCode();
         var oldTokens = await oldSession.Content.ReadFromJsonAsync<AuthTokensDTO>();
         Assert.False(string.IsNullOrWhiteSpace(oldTokens?.RefreshToken));
+        Assert.False(string.IsNullOrWhiteSpace(oldTokens?.Token));
+
+        // The old access token works before the reset.
+        var oldAccessBefore = await PushStatusAsync(oldTokens!.Token);
+        Assert.Equal(HttpStatusCode.OK, oldAccessBefore.StatusCode);
 
         var forgot = await _client.PostAsJsonAsync(
             "/api/Auth/forgot-password", new { email = account.Email, language = "fr" });
@@ -51,19 +56,27 @@ public sealed class PasswordResetApiTests : IClassFixture<FastBipApiFactory>
             new { email = link.Email, token = link.Token, newPassword = NewPassword });
         Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
 
-        // The old password and every refresh token from before the reset stop working.
+        // The old password, access token and refresh token from before the reset
+        // all stop working immediately.
         var oldLogin = await _client.PostAsJsonAsync(
             "/api/Auth/login", new { email = account.Email, password = InitialPassword });
         Assert.Equal(HttpStatusCode.Unauthorized, oldLogin.StatusCode);
 
+        var oldAccessAfter = await PushStatusAsync(oldTokens.Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, oldAccessAfter.StatusCode);
+
         var oldRefresh = await _client.PostAsJsonAsync(
-            "/api/Auth/refresh", new { refreshToken = oldTokens!.RefreshToken });
+            "/api/Auth/refresh", new { refreshToken = oldTokens.RefreshToken });
         Assert.Equal(HttpStatusCode.Unauthorized, oldRefresh.StatusCode);
 
-        // The new password works.
+        // The new password works, and the new access token is accepted.
         var newLogin = await _client.PostAsJsonAsync(
             "/api/Auth/login", new { email = account.Email, password = NewPassword });
         Assert.Equal(HttpStatusCode.OK, newLogin.StatusCode);
+        var newTokens = await newLogin.Content.ReadFromJsonAsync<AuthTokensDTO>();
+        Assert.False(string.IsNullOrWhiteSpace(newTokens?.Token));
+        var newAccess = await PushStatusAsync(newTokens!.Token);
+        Assert.Equal(HttpStatusCode.OK, newAccess.StatusCode);
 
         // The same link cannot be used a second time.
         var reuse = await _client.PostAsJsonAsync(
@@ -137,6 +150,15 @@ public sealed class PasswordResetApiTests : IClassFixture<FastBipApiFactory>
         return (
             Uri.UnescapeDataString(match.Groups[1].Value),
             Uri.UnescapeDataString(match.Groups[2].Value));
+    }
+
+    /// <summary>Any protected GET endpoint; Push status only needs a signed-in user.</summary>
+    private Task<HttpResponseMessage> PushStatusAsync(string accessToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/Push/status");
+        request.Headers.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+        return _client.SendAsync(request);
     }
 
     private async Task<Account> RegisterAsync()

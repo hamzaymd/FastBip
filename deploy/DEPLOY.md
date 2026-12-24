@@ -69,6 +69,10 @@ TLS on port 465. While `EMAIL_HOST` or `EMAIL_FROM_ADDRESS` is blank, the
 forgot-password endpoint answers 503 and nothing else changes. The reset link is
 built from `Frontend__BaseUrl`, so `APP_HOST` must be the public domain.
 
+A successful reset ends every existing session at once: refresh tokens are
+revoked and old access tokens are rejected on their next request. Access tokens
+normally last 15 minutes (`Jwt:ExpirationInMinutes`).
+
 ## 4. Start it
 
 ```bash

@@ -16,5 +16,11 @@ public class AppUser : IdentityUser
 
     /// <summary>Banned account: cannot sign in and cannot refresh a session.</summary>
     public bool IsDeactivated { get; set; }
+
+    /// <summary>
+    /// Bumped on password reset. Access tokens carry the version they were
+    /// issued with and are rejected once the stored value no longer matches.
+    /// </summary>
+    public int AccessTokenVersion { get; set; }
     public ICollection<RestaurantEmployee> Employees { get; set; } = new List<RestaurantEmployee>();
 }

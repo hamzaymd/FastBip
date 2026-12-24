@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;                                 // ← OpenApi 2.x root namespace
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -191,21 +192,50 @@ namespace FastBip
                         ClockSkew = TimeSpan.Zero
                     };
 
-                    // Reject tokens that were blacklisted via /logout
+                    // Reject tokens that were blacklisted via /logout, and tokens
+                    // issued before a user-level revocation such as a password reset.
                     options.Events = new JwtBearerEvents
                     {
-                        OnTokenValidated = ctx =>
+                        OnTokenValidated = async ctx =>
                         {
-                            var jti = ctx.Principal?
+                            var principal = ctx.Principal;
+                            var jti = principal?
                                 .FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
 
                             var blacklist = ctx.HttpContext.RequestServices
                                 .GetRequiredService<ITokenBlacklistService>();
 
                             if (string.IsNullOrEmpty(jti) || blacklist.IsBlacklisted(jti))
+                            {
                                 ctx.Fail("Token has been revoked.");
+                                return;
+                            }
 
-                            return Task.CompletedTask;
+                            // The account keeps a version number. Password reset
+                            // bumps it, so every access token from before the reset
+                            // stops working on its next request, across restarts.
+                            var userId = principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                            var versionValue = principal?
+                                .FindFirst(JWTService.AccessTokenVersionClaim)?.Value;
+
+                            if (string.IsNullOrEmpty(userId)
+                                || !int.TryParse(versionValue, out var tokenVersion))
+                            {
+                                ctx.Fail("Token has been revoked.");
+                                return;
+                            }
+
+                            var db = ctx.HttpContext.RequestServices
+                                .GetRequiredService<ApplicationDbContext>();
+
+                            var currentVersion = await db.Users
+                                .AsNoTracking()
+                                .Where(user => user.Id == userId)
+                                .Select(user => (int?)user.AccessTokenVersion)
+                                .FirstOrDefaultAsync();
+
+                            if (currentVersion != tokenVersion)
+                                ctx.Fail("Token has been revoked.");
                         }
                     };
                 });
