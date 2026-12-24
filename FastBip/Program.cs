@@ -193,7 +193,8 @@ namespace FastBip
                     };
 
                     // Reject tokens that were blacklisted via /logout, and tokens
-                    // issued before a user-level revocation such as a password reset.
+                    // issued before a user-level revocation: password reset,
+                    // password change or account deactivation.
                     options.Events = new JwtBearerEvents
                     {
                         OnTokenValidated = async ctx =>
@@ -211,9 +212,11 @@ namespace FastBip
                                 return;
                             }
 
-                            // The account keeps a version number. Password reset
-                            // bumps it, so every access token from before the reset
-                            // stops working on its next request, across restarts.
+                            // The account keeps a version number. Password reset,
+                            // password change and deactivation bump it, so every
+                            // access token from before stops working on its next
+                            // request, across restarts. A deactivated account is
+                            // refused as well.
                             var userId = principal?.FindFirstValue(ClaimTypes.NameIdentifier);
                             var versionValue = principal?
                                 .FindFirst(JWTService.AccessTokenVersionClaim)?.Value;
@@ -228,13 +231,15 @@ namespace FastBip
                             var db = ctx.HttpContext.RequestServices
                                 .GetRequiredService<ApplicationDbContext>();
 
-                            var currentVersion = await db.Users
+                            var account = await db.Users
                                 .AsNoTracking()
                                 .Where(user => user.Id == userId)
-                                .Select(user => (int?)user.AccessTokenVersion)
+                                .Select(user => new { user.AccessTokenVersion, user.IsDeactivated })
                                 .FirstOrDefaultAsync();
 
-                            if (currentVersion != tokenVersion)
+                            if (account is null
+                                || account.IsDeactivated
+                                || account.AccessTokenVersion != tokenVersion)
                                 ctx.Fail("Token has been revoked.");
                         }
                     };

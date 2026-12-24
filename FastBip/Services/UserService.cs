@@ -12,15 +12,18 @@ namespace FastBip.Services
         private readonly UserManager<AppUser> _userManager;
         private readonly RoleManager<IdentityRole> _roleManager;   // ← fixed generic
         private readonly ApplicationDbContext _context;
+        private readonly IRefreshTokenService _refreshTokens;
 
         public UserService(
             UserManager<AppUser> userManager,
             RoleManager<IdentityRole> roleManager,
-            ApplicationDbContext context)
+            ApplicationDbContext context,
+            IRefreshTokenService refreshTokens)
         {
             _userManager = userManager;
             _roleManager = roleManager;
             _context = context;
+            _refreshTokens = refreshTokens;
         }
 
         public async Task<List<UserResponseDTO>> GetListUsersAsync()
@@ -117,12 +120,17 @@ namespace FastBip.Services
             var user = await _userManager.FindByIdAsync(id);
             if (user is null) return false;
 
-            if (user.IsDeactivated) return true;
+            if (!user.IsDeactivated)
+            {
+                user.IsDeactivated = true;
 
-            user.IsDeactivated = true;
+                var result = await _userManager.UpdateAsync(user);
+                if (!result.Succeeded) return false;
+            }
 
-            var result = await _userManager.UpdateAsync(user);
-            return result.Succeeded;
+            // End every session, including one opened before this deploy.
+            await EndAllSessionsAsync(user.Id);
+            return true;
         }
 
         public async Task<bool> DeleteUserAsync(string id)
@@ -144,7 +152,27 @@ namespace FastBip.Services
             var result = await _userManager.ChangePasswordAsync(
                 user, dto.CurrentPassword, dto.NewPassword);
 
-            return result.Succeeded;
+            if (!result.Succeeded) return false;
+
+            // The password changed: end every access and refresh token from
+            // before the change, on this device and on all others.
+            await EndAllSessionsAsync(user.Id);
+            return true;
+        }
+
+        /// <summary>
+        /// Revokes all refresh tokens and bumps the access-token version, so
+        /// tokens issued earlier are rejected on their next request.
+        /// </summary>
+        private async Task EndAllSessionsAsync(string userId)
+        {
+            await _refreshTokens.RevokeAllRefreshTokensAsync(userId);
+
+            await _context.Users
+                .Where(candidate => candidate.Id == userId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(
+                    candidate => candidate.AccessTokenVersion,
+                    candidate => candidate.AccessTokenVersion + 1));
         }
 
         public async Task<bool> ChangeUserRoleAsync(string userId, string newRole)
