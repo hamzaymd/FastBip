@@ -6,13 +6,17 @@ using FastBip.Serialization;
 using FastBip.Services;
 using FastBip.Services.Interfaces;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;                                 // ← OpenApi 2.x root namespace
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.RateLimiting;
 using FastBip.Services.WebPush;
 
 namespace FastBip
@@ -221,6 +225,74 @@ namespace FastBip
 
             builder.Services.AddAuthorization();
 
+            // ── Proxy headers + rate limiting ────────────────────────────
+            // Caddy sits in front of the app in production, so the real client
+            // IP and scheme arrive in X-Forwarded-* headers. Only the compose
+            // network can reach the app port, so accepting them is safe.
+            builder.Services.Configure<ForwardedHeadersOptions>(options =>
+            {
+                options.ForwardedHeaders =
+                    ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                options.KnownIPNetworks.Clear();
+                options.KnownProxies.Clear();
+            });
+
+            builder.Services.AddRateLimiter(options =>
+            {
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+                // Same body shape as every other API failure (ProblemDetails + message).
+                options.OnRejected = async (context, cancellationToken) =>
+                {
+                    const string message =
+                        "Too many requests. Wait a minute and try again.";
+
+                    context.HttpContext.Response.Headers.RetryAfter = "60";
+                    context.HttpContext.Response.ContentType =
+                        "application/problem+json";
+
+                    var problem = new ProblemDetails
+                    {
+                        Status = StatusCodes.Status429TooManyRequests,
+                        Title = "Too Many Requests",
+                        Detail = message,
+                        Instance = context.HttpContext.Request.Path
+                    };
+                    problem.Extensions["message"] = message;
+
+                    await context.HttpContext.Response.WriteAsJsonAsync(
+                        problem,
+                        options: null,
+                        contentType: "application/problem+json",
+                        cancellationToken: cancellationToken);
+                };
+
+                static string ClientKey(HttpContext context) =>
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+                // Sign-in, sign-up and token refresh: 10 requests per minute per IP.
+                options.AddPolicy("auth", context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        ClientKey(context),
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 10,
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0
+                        }));
+
+                // Public order push subscribe and acknowledge: 60 per minute per IP.
+                options.AddPolicy("public", context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        ClientKey(context),
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 60,
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0
+                        }));
+            });
+
             // GET /health answers for load balancers and uptime monitors.
             builder.Services
                 .AddHealthChecks()
@@ -261,6 +333,51 @@ namespace FastBip
             }
 
             // ── Pipeline ─────────────────────────────────────────────────
+            // Must run before rate limiting so the limiter sees the real IP.
+            app.UseForwardedHeaders();
+
+            // Baseline browser hardening for the SPA and the API. Swagger UI and
+            // the push diagnostics page use inline script, so they skip the CSP.
+            app.Use(async (context, next) =>
+            {
+                context.Response.OnStarting(() =>
+                {
+                    var headers = context.Response.Headers;
+                    headers["X-Content-Type-Options"] = "nosniff";
+                    headers["X-Frame-Options"] = "DENY";
+                    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+                    headers["Permissions-Policy"] =
+                        "camera=(), microphone=(), geolocation=(), payment=()";
+
+                    if (context.Request.IsHttps)
+                    {
+                        headers["Strict-Transport-Security"] =
+                            "max-age=31536000; includeSubDomains";
+                    }
+
+                    var path = context.Request.Path;
+                    if (!path.StartsWithSegments("/swagger")
+                        && !path.StartsWithSegments("/push-test.html"))
+                    {
+                        headers["Content-Security-Policy"] =
+                            "default-src 'self'; script-src 'self'; " +
+                            "style-src 'self' 'unsafe-inline'; " +
+                            "img-src 'self' data: blob:; font-src 'self'; " +
+                            "connect-src 'self'; manifest-src 'self'; " +
+                            "worker-src 'self'; frame-ancestors 'none'; " +
+                            "base-uri 'self'; form-action 'self'";
+                    }
+
+                    return Task.CompletedTask;
+                });
+
+                await next();
+            });
+
+            // Off in the test host so the integration suite can sign in freely.
+            if (!app.Environment.IsEnvironment("Test"))
+                app.UseRateLimiter();
+
             // The demo exposes Swagger on purpose: it is part of what the
             // portfolio is showing. Normal production builds stay locked down.
             if (app.Environment.IsDevelopment() || demoMode)

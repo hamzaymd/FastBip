@@ -990,6 +990,347 @@ const ar: Table = {
   'Open alert': 'فتح التنبيه',
 }
 
+// ── Server and API text ────────────────────────────────────────────
+// The API answers in English. These tables translate its error and success
+// messages at display time, so a French or Arabic user never sees raw English.
+// Kept separate from the UI tables so a shared key can never be a duplicate.
+
+const LANGUAGE_STORAGE_KEY = 'fastbip-language'
+
+/** Language saved by the picker; used outside React (API client). */
+export function storedLanguage(): Language {
+  try {
+    const stored = window.localStorage.getItem(LANGUAGE_STORAGE_KEY)
+    if (stored === 'en' || stored === 'fr' || stored === 'ar') return stored
+  } catch {
+    // Storage can be blocked; keep English.
+  }
+  return 'en'
+}
+
+const serverFr: Table = {
+  // Auth
+  'Email or username is required.': 'L’e-mail ou le nom d’utilisateur est obligatoire.',
+  'Provide only one identifier.': 'Fournissez un seul identifiant.',
+  'Invalid credentials.': 'Identifiants invalides.',
+  'This account has been banned.': 'Ce compte a été banni.',
+  'A workspace with that name already exists. Choose another business name.':
+    'Un espace de travail porte déjà ce nom. Choisissez un autre nom d’entreprise.',
+  'Refresh token is invalid or expired. Sign in again.':
+    'Le jeton de renouvellement est invalide ou expiré. Reconnectez-vous.',
+  'Registration successful.': 'Inscription réussie.',
+  'Logged out successfully.': 'Déconnexion réussie.',
+  'Incorrect password.': 'Mot de passe incorrect.',
+  'Invalid token.': 'Jeton invalide.',
+  'A user with this login already exists.': 'Un utilisateur avec cet identifiant existe déjà.',
+  'Passwords must have at least one non alphanumeric character.':
+    'Le mot de passe doit contenir au moins un caractère spécial.',
+  "Passwords must have at least one digit ('0'-'9').":
+    'Le mot de passe doit contenir au moins un chiffre (0-9).',
+  "Passwords must have at least one uppercase ('A'-'Z').":
+    'Le mot de passe doit contenir au moins une majuscule (A-Z).',
+  "Passwords must have at least one lowercase ('a'-'z').":
+    'Le mot de passe doit contenir au moins une minuscule (a-z).',
+
+  // Admin and account management
+  'User not found.': 'Utilisateur introuvable.',
+  'Profile update failed.': 'La mise à jour du profil a échoué.',
+  'Password changed successfully.': 'Mot de passe modifié.',
+  'Password change failed.': 'Le changement de mot de passe a échoué.',
+  'User deactivated successfully.': 'Utilisateur désactivé.',
+  'User deactivation failed.': 'La désactivation de l’utilisateur a échoué.',
+  'User deleted successfully.': 'Utilisateur supprimé.',
+  'User not found or deletion failed.': 'Utilisateur introuvable ou suppression impossible.',
+  'User or role not found.': 'Utilisateur ou rôle introuvable.',
+  'User role changed successfully.': 'Rôle modifié.',
+  'Role change failed.': 'Le changement de rôle a échoué.',
+  'Tenant or user not found.': 'Espace de travail ou utilisateur introuvable.',
+  'User not in this tenant.': 'Cet utilisateur n’appartient pas à cet espace de travail.',
+  'User not found or already assigned to a tenant.':
+    'Utilisateur introuvable ou déjà rattaché à un espace de travail.',
+  'Tenant not found or still has users/stores.':
+    'Espace de travail introuvable ou contient encore des utilisateurs/magasins.',
+  'Tenant not found.': 'Espace de travail introuvable.',
+
+  // Stores and orders
+  'You must belong to a tenant before creating stores.':
+    'Vous devez appartenir à un espace de travail avant de créer des magasins.',
+  'storeId is required.': 'L’identifiant du magasin est obligatoire.',
+  'Store not found.': 'Magasin introuvable.',
+  'Order not found.': 'Commande introuvable.',
+  'Order not found or expired.': 'Commande introuvable ou expirée.',
+  'Order number must be a whole number between 1 and 30.':
+    'Le numéro de commande doit être un entier entre 1 et 30.',
+  'This workspace is suspended. Restore the subscription to take new orders.':
+    'Cet espace de travail est suspendu. Rétablissez l’abonnement pour prendre de nouvelles commandes.',
+  'This workspace is suspended. Restore the subscription to keep making changes.':
+    'Cet espace de travail est suspendu. Rétablissez l’abonnement pour continuer à faire des modifications.',
+  'That order number was just taken. Pick another one.':
+    'Ce numéro de commande vient d’être pris. Choisissez-en un autre.',
+  'First and last name are required to create an employee account.':
+    'Le prénom et le nom sont obligatoires pour créer un compte employé.',
+  'An account already uses that email address. Link the existing account instead.':
+    'Un compte utilise déjà cette adresse e-mail. Associez plutôt le compte existant.',
+  'No registered account uses that email address.':
+    'Aucun compte enregistré n’utilise cette adresse e-mail.',
+  'That account belongs to another business.': 'Ce compte appartient à une autre entreprise.',
+  'That account is already an employee of this store.':
+    'Ce compte est déjà employé de ce magasin.',
+  'Your account has no workspace.': 'Votre compte n’a pas d’espace de travail.',
+  'An unexpected error occurred. Try again or contact support.':
+    'Une erreur inattendue est survenue. Réessayez ou contactez le support.',
+  'Too many requests. Wait a minute and try again.':
+    'Trop de requêtes. Patientez une minute puis réessayez.',
+
+  // Push notifications
+  'Push notifications are not configured on the server.':
+    'Les notifications push ne sont pas configurées sur le serveur.',
+  'The push subscription endpoint or encryption keys are invalid.':
+    'L’adresse d’abonnement push ou les clés de chiffrement sont invalides.',
+  'You will be notified when this order is ready.':
+    'Vous serez averti quand cette commande sera prête.',
+  'This device will not be notified about this order.':
+    'Cet appareil ne sera plus averti pour cette commande.',
+  'Notifications enabled on this device.': 'Notifications activées sur cet appareil.',
+  'Notifications disabled on this device.': 'Notifications désactivées sur cet appareil.',
+
+  // Client-side messages
+  'You are not signed in.': 'Vous n’êtes pas connecté.',
+  'You are not signed in or your session has expired.':
+    'Vous n’êtes pas connecté ou votre session a expiré.',
+  'You do not have permission to perform this action.':
+    'Vous n’avez pas la permission de faire cette action.',
+  'The requested resource was not found.': 'La ressource demandée est introuvable.',
+  'The request was rejected by the API.': 'La requête a été refusée par l’API.',
+  'The request conflicts with the current server state.':
+    'La requête est en conflit avec l’état actuel du serveur.',
+  'The API encountered an unexpected error.': 'L’API a rencontré une erreur inattendue.',
+  'Something went wrong.': 'Une erreur est survenue.',
+  'The API returned a token that could not be read.':
+    'L’API a renvoyé un jeton illisible.',
+  'This browser does not support service workers.':
+    'Ce navigateur ne prend pas en charge les service workers.',
+  'This browser does not support push notifications.':
+    'Ce navigateur ne prend pas en charge les notifications push.',
+  'On iPhone and iPad, add FastBip to the Home Screen first (Share → Add to Home Screen), open it from there, then enable notifications.':
+    'Sur iPhone et iPad, ajoutez d’abord FastBip à l’écran d’accueil (Partager → Sur l’écran d’accueil), ouvrez-le depuis cet écran, puis activez les notifications.',
+  'Notification permission was not granted.':
+    'La permission de notification n’a pas été accordée.',
+}
+
+const serverAr: Table = {
+  // Auth
+  'Email or username is required.': 'البريد الإلكتروني أو اسم المستخدم مطلوب.',
+  'Provide only one identifier.': 'قدّم معرّفًا واحدًا فقط.',
+  'Invalid credentials.': 'بيانات الدخول غير صحيحة.',
+  'This account has been banned.': 'تم حظر هذا الحساب.',
+  'A workspace with that name already exists. Choose another business name.':
+    'توجد بالفعل مساحة عمل بهذا الاسم. اختر اسم نشاط تجاري آخر.',
+  'Refresh token is invalid or expired. Sign in again.':
+    'رمز التجديد غير صالح أو منتهي الصلاحية. سجّل الدخول مرة أخرى.',
+  'Registration successful.': 'تم إنشاء الحساب بنجاح.',
+  'Logged out successfully.': 'تم تسجيل الخروج بنجاح.',
+  'Incorrect password.': 'كلمة المرور غير صحيحة.',
+  'Invalid token.': 'رمز غير صالح.',
+  'A user with this login already exists.': 'يوجد مستخدم بهذا المعرّف بالفعل.',
+  'Passwords must have at least one non alphanumeric character.':
+    'يجب أن تحتوي كلمة المرور على حرف خاص واحد على الأقل.',
+  "Passwords must have at least one digit ('0'-'9').":
+    'يجب أن تحتوي كلمة المرور على رقم واحد على الأقل (0-9).',
+  "Passwords must have at least one uppercase ('A'-'Z').":
+    'يجب أن تحتوي كلمة المرور على حرف كبير واحد على الأقل (A-Z).',
+  "Passwords must have at least one lowercase ('a'-'z').":
+    'يجب أن تحتوي كلمة المرور على حرف صغير واحد على الأقل (a-z).',
+
+  // Admin and account management
+  'User not found.': 'المستخدم غير موجود.',
+  'Profile update failed.': 'تعذر تحديث الملف الشخصي.',
+  'Password changed successfully.': 'تم تغيير كلمة المرور.',
+  'Password change failed.': 'تعذر تغيير كلمة المرور.',
+  'User deactivated successfully.': 'تم تعطيل المستخدم.',
+  'User deactivation failed.': 'تعذر تعطيل المستخدم.',
+  'User deleted successfully.': 'تم حذف المستخدم.',
+  'User not found or deletion failed.': 'المستخدم غير موجود أو تعذر الحذف.',
+  'User or role not found.': 'المستخدم أو الدور غير موجود.',
+  'User role changed successfully.': 'تم تغيير الدور.',
+  'Role change failed.': 'تعذر تغيير الدور.',
+  'Tenant or user not found.': 'مساحة العمل أو المستخدم غير موجود.',
+  'User not in this tenant.': 'هذا المستخدم ليس في مساحة العمل هذه.',
+  'User not found or already assigned to a tenant.':
+    'المستخدم غير موجود أو مرتبط بالفعل بمساحة عمل.',
+  'Tenant not found or still has users/stores.':
+    'مساحة العمل غير موجودة أو لا تزال تحتوي على مستخدمين أو متاجر.',
+  'Tenant not found.': 'مساحة العمل غير موجودة.',
+
+  // Stores and orders
+  'You must belong to a tenant before creating stores.':
+    'يجب أن تنتمي إلى مساحة عمل قبل إنشاء المتاجر.',
+  'storeId is required.': 'معرّف المتجر مطلوب.',
+  'Store not found.': 'المتجر غير موجود.',
+  'Order not found.': 'الطلب غير موجود.',
+  'Order not found or expired.': 'الطلب غير موجود أو منتهي الصلاحية.',
+  'Order number must be a whole number between 1 and 30.':
+    'يجب أن يكون رقم الطلب عددًا صحيحًا بين 1 و30.',
+  'This workspace is suspended. Restore the subscription to take new orders.':
+    'مساحة العمل هذه موقوفة. استرجع الاشتراك لاستلام طلبات جديدة.',
+  'This workspace is suspended. Restore the subscription to keep making changes.':
+    'مساحة العمل هذه موقوفة. استرجع الاشتراك لمتابعة التعديلات.',
+  'That order number was just taken. Pick another one.':
+    'تم أخذ رقم الطلب هذا للتو. اختر رقمًا آخر.',
+  'First and last name are required to create an employee account.':
+    'الاسم الأول واسم العائلة مطلوبان لإنشاء حساب موظف.',
+  'An account already uses that email address. Link the existing account instead.':
+    'يوجد حساب يستخدم هذا البريد بالفعل. اربط الحساب الموجود بدلًا من ذلك.',
+  'No registered account uses that email address.':
+    'لا يوجد حساب مسجل بهذا البريد الإلكتروني.',
+  'That account belongs to another business.': 'هذا الحساب يتبع نشاطًا تجاريًا آخر.',
+  'That account is already an employee of this store.':
+    'هذا الحساب موظف بالفعل في هذا المتجر.',
+  'Your account has no workspace.': 'حسابك ليس لديه مساحة عمل.',
+  'An unexpected error occurred. Try again or contact support.':
+    'حدث خطأ غير متوقع. أعد المحاولة أو تواصل مع الدعم.',
+  'Too many requests. Wait a minute and try again.':
+    'طلبات كثيرة جدًا. انتظر دقيقة ثم أعد المحاولة.',
+
+  // Push notifications
+  'Push notifications are not configured on the server.':
+    'الإشعارات غير مهيأة على الخادم.',
+  'The push subscription endpoint or encryption keys are invalid.':
+    'رابط اشتراك الإشعارات أو مفاتيح التشفير غير صالحة.',
+  'You will be notified when this order is ready.':
+    'سيتم إعلامك عندما يصبح هذا الطلب جاهزًا.',
+  'This device will not be notified about this order.':
+    'لن يتم إعلام هذا الجهاز عن هذا الطلب.',
+  'Notifications enabled on this device.': 'تم تفعيل الإشعارات على هذا الجهاز.',
+  'Notifications disabled on this device.': 'تم إيقاف الإشعارات على هذا الجهاز.',
+
+  // Client-side messages
+  'You are not signed in.': 'أنت غير مسجل الدخول.',
+  'You are not signed in or your session has expired.':
+    'أنت غير مسجل الدخول أو انتهت صلاحية الجلسة.',
+  'You do not have permission to perform this action.':
+    'ليس لديك صلاحية للقيام بهذا الإجراء.',
+  'The requested resource was not found.': 'العنصر المطلوب غير موجود.',
+  'The request was rejected by the API.': 'رفض الخادم الطلب.',
+  'The request conflicts with the current server state.':
+    'يتعارض الطلب مع الحالة الحالية للخادم.',
+  'The API encountered an unexpected error.': 'واجه الخادم خطأ غير متوقع.',
+  'Something went wrong.': 'حدث خطأ ما.',
+  'The API returned a token that could not be read.':
+    'أعاد الخادم رمزًا تعذرت قراءته.',
+  'This browser does not support service workers.':
+    'هذا المتصفح لا يدعم service workers.',
+  'This browser does not support push notifications.':
+    'هذا المتصفح لا يدعم الإشعارات.',
+  'On iPhone and iPad, add FastBip to the Home Screen first (Share → Add to Home Screen), open it from there, then enable notifications.':
+    'على iPhone وiPad، أضف FastBip إلى الشاشة الرئيسية أولًا (مشاركة ← إضافة إلى الشاشة الرئيسية)، وافتحه من هناك ثم فعّل الإشعارات.',
+  'Notification permission was not granted.': 'لم يتم منح صلاحية الإشعارات.',
+}
+
+interface ServerPattern {
+  pattern: RegExp
+  fr: (match: RegExpExecArray, tr: (key: string) => string) => string
+  ar: (match: RegExpExecArray, tr: (key: string) => string) => string
+}
+
+// Server messages that carry a value (a number, plan or status).
+const SERVER_PATTERNS: ServerPattern[] = [
+  {
+    pattern: /^Order number (\d+) is already in use at this store\.$/,
+    fr: (m) => `Le numéro de commande ${m[1]} est déjà utilisé dans ce magasin.`,
+    ar: (m) => `رقم الطلب ${m[1]} مستخدم بالفعل في هذا المتجر.`,
+  },
+  {
+    pattern: /^Order #(\d+) is (\w+) and cannot be marked (\w+)\.$/,
+    fr: (m, tr) =>
+      `La commande n° ${m[1]} est ${tr(m[2]).toLowerCase()} et ne peut pas passer à « ${tr(m[3]).toLowerCase()} ».`,
+    ar: (m, tr) =>
+      `الطلب رقم ${m[1]} حالته ${tr(m[2])} ولا يمكن تغييرها إلى ${tr(m[3])}.`,
+  },
+  {
+    pattern: /^The (\w+) plan allows (\d+) store\(s\)\. Upgrade the plan to add more\.$/,
+    fr: (m) =>
+      `L’offre ${m[1]} permet ${m[2]} magasin(s). Passez à une offre supérieure pour en ajouter.`,
+    ar: (m) =>
+      `خطة ${m[1]} تسمح بعدد ${m[2]} من المتاجر. قم بترقية الخطة لإضافة المزيد.`,
+  },
+  {
+    pattern: /^The (\w+) plan allows (\d+) employee\(s\)\. Remove someone or upgrade the plan\.$/,
+    fr: (m) =>
+      `L’offre ${m[1]} permet ${m[2]} employé(s). Retirez une personne ou passez à une offre supérieure.`,
+    ar: (m) =>
+      `خطة ${m[1]} تسمح بعدد ${m[2]} من الموظفين. احذف شخصًا أو قم بترقية الخطة.`,
+  },
+  {
+    pattern: /^Passwords must be at least (\d+) characters\.$/,
+    fr: (m) => `Le mot de passe doit contenir au moins ${m[1]} caractères.`,
+    ar: (m) => `يجب أن تتكون كلمة المرور من ${m[1]} حرفًا على الأقل.`,
+  },
+  {
+    pattern: /^Passwords must use at least (\d+) different characters\.$/,
+    fr: (m) => `Le mot de passe doit utiliser au moins ${m[1]} caractères différents.`,
+    ar: (m) => `يجب أن تستخدم كلمة المرور ${m[1]} أحرف مختلفة على الأقل.`,
+  },
+  {
+    pattern: /^Email '(.+)' is already taken\.$/,
+    fr: (m) => `L’adresse e-mail « ${m[1]} » est déjà utilisée.`,
+    ar: (m) => `البريد الإلكتروني «${m[1]}» مستخدم بالفعل.`,
+  },
+  {
+    pattern: /^Email '(.+)' is invalid\.$/,
+    fr: (m) => `L’adresse e-mail « ${m[1]} » n’est pas valide.`,
+    ar: (m) => `البريد الإلكتروني «${m[1]}» غير صالح.`,
+  },
+  {
+    pattern: /^(?:Username|User name) '(.+)' is already taken\.$/,
+    fr: (m) => `Le nom d’utilisateur « ${m[1]} » est déjà utilisé.`,
+    ar: (m) => `اسم المستخدم «${m[1]}» مستخدم بالفعل.`,
+  },
+  {
+    pattern: /^Username '(.+)' is invalid.*$/,
+    fr: (m) => `Le nom d’utilisateur « ${m[1]} » n’est pas valide.`,
+    ar: (m) => `اسم المستخدم «${m[1]}» غير صالح.`,
+  },
+  {
+    pattern: /^Request failed with status (\d+)\.$/,
+    fr: (m) => `La requête a échoué (statut ${m[1]}).`,
+    ar: (m) => `فشل الطلب (الحالة ${m[1]}).`,
+  },
+  {
+    pattern: /^Cannot reach the API at (.+)\. Make sure the backend is running\.$/,
+    fr: (m) => `Impossible de joindre l’API à ${m[1]}. Vérifiez que le serveur est démarré.`,
+    ar: (m) => `تعذر الوصول إلى الخادم على ${m[1]}. تأكد من تشغيل الخادم.`,
+  },
+]
+
+/**
+ * Translate text produced by the API or by the client services. Unknown text is
+ * returned unchanged, so new server messages stay readable until translated.
+ */
+export function translateServerMessage(language: Language, raw: string): string {
+  if (language === 'en' || !raw) return raw
+
+  // ASP.NET ArgumentException appends " (Parameter 'dto')" to the message.
+  const text = raw.replace(/\s*\(Parameter '[^']*\'\)\s*$/, '').trim()
+  const ui = TABLES[language]
+  const server = language === 'fr' ? serverFr : serverAr
+
+  const exact = server[text] ?? ui[text]
+  if (exact) return exact
+
+  for (const entry of SERVER_PATTERNS) {
+    const match = entry.pattern.exec(text)
+    if (match) return entry[language](match, (key) => ui[key] ?? key)
+  }
+
+  return raw
+}
+
+/** Convenience for text shown outside React: uses the saved language. */
+export function localizeServerText(raw: string): string {
+  return translateServerMessage(storedLanguage(), raw)
+}
+
 const TABLES: Record<Exclude<Language, 'en'>, Table> = { fr, ar }
 
 export function translate(

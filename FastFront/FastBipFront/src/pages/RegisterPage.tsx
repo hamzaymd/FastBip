@@ -4,6 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { getErrorMessages } from '../services/apiClient'
 import { useAuth } from '../hooks/useAuth'
 import { useI18n } from '../i18n/I18nProvider'
+import { localizeServerText } from '../i18n/messages'
 import { Alert } from '../components/ui/Alert'
 import { TextField } from '../components/ui/TextField'
 import { AuthLayout } from '../components/layout/AuthLayout'
@@ -73,7 +74,7 @@ export function RegisterPage() {
         // Optional: the backend names the workspace after the owner when empty.
         ...(trimmedBusiness ? { businessName: trimmedBusiness } : {}),
       })
-      setSuccess(message || t('Registration successful.'))
+      setSuccess(message ? localizeServerText(message) : t('Registration successful.'))
     } catch (error) {
       setErrors(getErrorMessages(error))
     } finally {

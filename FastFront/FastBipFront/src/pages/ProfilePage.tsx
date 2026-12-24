@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useAuth } from '../hooks/useAuth'
 import { useAsyncResource } from '../hooks/useAsyncResource'
 import { useI18n } from '../i18n/I18nProvider'
+import { localizeServerText } from '../i18n/messages'
 import { userService } from '../services/userService'
 import { Alert } from '../components/ui/Alert'
 import { ChangePasswordForm } from '../components/profile/ChangePasswordForm'
@@ -83,7 +84,9 @@ export function ProfilePage() {
         <div className="card-body gap-4">
           <h2 className="card-title text-base">{t('Change password')}</h2>
           <ChangePasswordForm
-            onSubmit={async (payload) => (await userService.changePassword(payload)).message}
+            onSubmit={async (payload) =>
+              localizeServerText((await userService.changePassword(payload)).message)
+            }
           />
         </div>
       </div>

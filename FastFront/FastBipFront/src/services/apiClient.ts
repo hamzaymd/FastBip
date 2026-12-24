@@ -1,3 +1,5 @@
+import { storedLanguage, translateServerMessage } from '../i18n/messages'
+
 const DEFAULT_API_BASE_URL = 'http://localhost:5149'
 
 /**
@@ -175,9 +177,13 @@ function extractMessages(payload: unknown, status: number): string[] {
 }
 
 export function getErrorMessages(error: unknown): string[] {
-  if (error instanceof ApiError) return error.messages
-  if (error instanceof Error) return [error.message]
-  return ['Something went wrong.']
+  const language = storedLanguage()
+
+  if (error instanceof ApiError) {
+    return error.messages.map((message) => translateServerMessage(language, message))
+  }
+  if (error instanceof Error) return [translateServerMessage(language, error.message)]
+  return [translateServerMessage(language, 'Something went wrong.')]
 }
 
 export function getErrorMessage(error: unknown): string {

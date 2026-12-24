@@ -155,8 +155,11 @@ These are acceptable for a test deployment; none of them affect normal use.
   `jti` immediately, but a container restart clears that list, so a token that was
   signed out can be accepted again for at most its remaining lifetime (15 minutes).
   Refresh tokens are revoked in the database and stay revoked.
-- **No rate limiting** on `/api/Auth/login` or `/api/Auth/register`. If the box is
-  publicly reachable, add a firewall rule or fail2ban for repeated 401s.
+- **Rate limits key on the client IP from `X-Forwarded-For`.** Sign-in, sign-up
+  and token refresh accept 10 requests per minute per IP; public order push
+  subscribe and acknowledge accept 60 per minute per IP. Caddy sets that header.
+  The app trusts it from any address, so keep port 8084 on loopback or behind
+  Caddy, never published directly to the internet.
 - **One app instance only.** The push outbox claims batches so two instances would
   not double-send, but the blacklist above and the migration-at-startup step both
   assume a single container.

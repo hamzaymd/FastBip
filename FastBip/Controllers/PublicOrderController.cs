@@ -4,6 +4,7 @@ using FastBip.Errors;
 using FastBip.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace FastBip.Controllers;
 
@@ -45,6 +46,7 @@ public class PublicOrderController : ControllerBase
 
     [HttpPost("{token}/subscribe")]
     [AllowAnonymous]
+    [EnableRateLimiting("public")]
     public async Task<IActionResult> Subscribe(
         string token,
         [FromBody] PushSubscriptionDTO dto)
@@ -86,6 +88,7 @@ public class PublicOrderController : ControllerBase
 
     [HttpDelete("{token}/subscribe")]
     [AllowAnonymous]
+    [EnableRateLimiting("public")]
     public async Task<IActionResult> Unsubscribe(
         string token,
         [FromBody] PushUnsubscribeDTO dto)
@@ -105,6 +108,7 @@ public class PublicOrderController : ControllerBase
 
     [HttpPost("{token}/ack")]
     [AllowAnonymous]
+    [EnableRateLimiting("public")]
     public async Task<IActionResult> Acknowledge(string token)
     {
         var orderId = await _orderService.GetActiveOrderIdAsync(token);

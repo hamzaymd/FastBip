@@ -14,6 +14,7 @@ import { BusinessPage } from './pages/BusinessPage'
 import { AdminTenantsPage } from './pages/admin/AdminTenantsPage'
 import { AdminUsersPage } from './pages/admin/AdminUsersPage'
 import { useI18n } from './i18n/I18nProvider'
+import { getErrorMessage } from './services/apiClient'
 
 function RootLayout() {
   return <Outlet />
@@ -26,7 +27,7 @@ function RouteError({ error }: { error: unknown }) {
     <div className="mx-auto max-w-xl p-8">
       <Alert
         messages={[
-          error instanceof Error ? error.message : t('An unexpected error occurred.'),
+          error instanceof Error ? getErrorMessage(error) : t('An unexpected error occurred.'),
         ]}
       />
     </div>
