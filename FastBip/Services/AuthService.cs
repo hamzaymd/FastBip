@@ -5,6 +5,7 @@ using FastBip.Models;
 using FastBip.Services.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using System.Collections.Concurrent;
 using System.IdentityModel.Tokens.Jwt;
 using System.Runtime.CompilerServices;
 
@@ -21,6 +22,12 @@ namespace FastBip.Services
         private readonly ITokenBlacklistService _blacklist;
         private readonly IRefreshTokenService _refreshTokens;
         private readonly ApplicationDbContext _context;
+        private readonly IEmailService _email;
+        private readonly IConfiguration _configuration;
+        private readonly ILogger<AuthService> _logger;
+
+        /// <summary>One reset email per account per minute; in-memory, single instance.</summary>
+        private static readonly ConcurrentDictionary<string, DateTime> ResetRequests = new();
 
         public AuthService(
             UserManager<AppUser> userManager,
@@ -28,7 +35,10 @@ namespace FastBip.Services
             IJWTService jwtTokenService,
             ITokenBlacklistService blacklist,
             IRefreshTokenService refreshTokens,
-            ApplicationDbContext context)
+            ApplicationDbContext context,
+            IEmailService email,
+            IConfiguration configuration,
+            ILogger<AuthService> logger)
         {
             _userManager = userManager;
             _signInManager = signInManager;
@@ -36,6 +46,9 @@ namespace FastBip.Services
             _blacklist = blacklist;
             _refreshTokens = refreshTokens;
             _context = context;
+            _email = email;
+            _configuration = configuration;
+            _logger = logger;
         }
 
         public async Task<IdentityResult> RegisterAsync(RegisterDTO registerDTO)
@@ -231,6 +244,102 @@ namespace FastBip.Services
                 RefreshToken = newRefreshToken
             };
         }
+
+        public async Task RequestPasswordResetAsync(ForgotPasswordDTO dto)
+        {
+            if (!_email.IsConfigured)
+            {
+                throw new ServiceUnavailableException(
+                    "Email sending is not configured on the server.");
+            }
+
+            var user = await FindByEmailAsync(dto.Email.Trim());
+
+            // Unknown, deactivated or throttled accounts get the same success
+            // answer, so the endpoint cannot reveal which emails have accounts.
+            if (user is null || user.IsDeactivated || string.IsNullOrWhiteSpace(user.Email))
+                return;
+
+            var now = DateTime.UtcNow;
+
+            if (ResetRequests.TryGetValue(user.Id, out var lastSent)
+                && now - lastSent < TimeSpan.FromSeconds(60))
+            {
+                return;
+            }
+
+            ResetRequests[user.Id] = now;
+
+            // Prune old entries now and then; the map only holds recent requesters.
+            if (ResetRequests.Count > 1000)
+            {
+                foreach (var entry in ResetRequests)
+                {
+                    if (now - entry.Value > TimeSpan.FromMinutes(10))
+                        ResetRequests.TryRemove(entry.Key, out _);
+                }
+            }
+
+            var frontendUrl = _configuration["Frontend:BaseUrl"]?.TrimEnd('/');
+
+            if (string.IsNullOrWhiteSpace(frontendUrl))
+                throw new InvalidOperationException("Frontend:BaseUrl is not configured.");
+
+            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+            var link =
+                $"{frontendUrl}/reset-password?email={Uri.EscapeDataString(user.Email)}&token={Uri.EscapeDataString(token)}";
+
+            try
+            {
+                await _email.SendAsync(
+                    PasswordResetEmail.Build(user.Email, link, dto.Language));
+            }
+            catch (Exception exception)
+            {
+                // Do not reveal whether the account exists. The operator sees the
+                // failure in the log; the user can ask for another link.
+                _logger.LogError(
+                    exception,
+                    "Could not send the password reset email for user {UserId}.",
+                    user.Id);
+            }
+        }
+
+        public async Task<IdentityResult> ResetPasswordAsync(ResetPasswordDTO dto)
+        {
+            var user = await FindByEmailAsync(dto.Email.Trim());
+
+            if (user is null || user.IsDeactivated)
+                return InvalidResetLink();
+
+            var result = await _userManager.ResetPasswordAsync(
+                user, dto.Token, dto.NewPassword);
+
+            if (!result.Succeeded)
+            {
+                // Wrong or expired links get one message for every account. Only
+                // password-policy failures are passed through.
+                var passwordProblem = result.Errors.Any(error =>
+                    error.Code.StartsWith("Password", StringComparison.Ordinal));
+
+                return passwordProblem ? result : InvalidResetLink();
+            }
+
+            // A forgotten password often comes with a locked account and old
+            // sessions: clear the lockout and end every refresh token.
+            await _userManager.ResetAccessFailedCountAsync(user);
+            await _userManager.SetLockoutEndDateAsync(user, null);
+            await _refreshTokens.RevokeAllRefreshTokensAsync(user.Id);
+
+            return result;
+        }
+
+        private static IdentityResult InvalidResetLink() =>
+            IdentityResult.Failed(new IdentityError
+            {
+                Code = "InvalidToken",
+                Description = "This reset link is invalid or has expired. Request a new one."
+            });
 
         public async Task LogoutAsync(string token, string? refreshToken = null)
         {

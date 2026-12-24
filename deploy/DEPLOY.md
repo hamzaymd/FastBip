@@ -50,6 +50,25 @@ openssl rand -base64 48          # JWT_SECRET_KEY
 npx web-push generate-vapid-keys # VAPID keys
 ```
 
+### Password reset email
+
+`/api/Auth/forgot-password` emails a one-hour reset link. Sending uses SMTP; fill
+these keys in the same `.env` file:
+
+| Variable | What it is |
+| --- | --- |
+| `EMAIL_HOST` | SMTP server host from your mail provider. |
+| `EMAIL_PORT` | `587` by default (STARTTLS). |
+| `EMAIL_USERNAME` / `EMAIL_PASSWORD` | SMTP login from your mail provider. |
+| `EMAIL_FROM_ADDRESS` | Sender address your provider allows. |
+| `EMAIL_FROM_NAME` | Sender name; `FastBip` by default. |
+| `EMAIL_SECURITY` | `StartTls` (default), or `None` for a local relay only. |
+
+The built-in SMTP client uses STARTTLS on port 587; it does not support implicit
+TLS on port 465. While `EMAIL_HOST` or `EMAIL_FROM_ADDRESS` is blank, the
+forgot-password endpoint answers 503 and nothing else changes. The reset link is
+built from `Frontend__BaseUrl`, so `APP_HOST` must be the public domain.
+
 ## 4. Start it
 
 ```bash

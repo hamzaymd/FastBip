@@ -105,6 +105,11 @@ export function LoginPage() {
           required
           disabled={busy}
         />
+        <div className="flex justify-end">
+          <Link to="/forgot-password" className="link link-hover text-xs">
+            {t('Forgot password?')}
+          </Link>
+        </div>
         <button type="submit" className="btn btn-primary" disabled={busy}>
           {busy ? <span className="loading loading-spinner loading-sm" /> : t('Sign in')}
         </button>

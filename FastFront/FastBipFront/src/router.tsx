@@ -4,12 +4,14 @@ import { AppShell } from './components/layout/AppShell'
 import { RequireAuth } from './components/auth/RequireAuth'
 import { RequireRole } from './components/auth/RequireRole'
 import { DashboardPage } from './pages/DashboardPage'
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { PublicOrderPage } from './pages/PublicOrderPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { BusinessPage } from './pages/BusinessPage'
 import { AdminTenantsPage } from './pages/admin/AdminTenantsPage'
 import { AdminUsersPage } from './pages/admin/AdminUsersPage'
@@ -65,6 +67,19 @@ const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/register',
   component: RegisterPage,
+})
+
+/** Anonymous password recovery: ask for a link, then choose a new password. */
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/forgot-password',
+  component: ForgotPasswordPage,
+})
+
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/reset-password',
+  component: ResetPasswordPage,
 })
 
 /** Anonymous customer tracking page linked from the order QR/customer URL. */
@@ -150,6 +165,8 @@ const adminTenantsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   loginRoute,
   registerRoute,
+  forgotPasswordRoute,
+  resetPasswordRoute,
   publicOrderRoute,
   authenticatedRoute.addChildren([
     appRoute.addChildren([

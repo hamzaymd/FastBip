@@ -1,5 +1,7 @@
 using FastBip.Data;
 using FastBip.Services;
+using FastBip.Services.Interfaces;
+using FastBip.Tests.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -65,6 +67,9 @@ public sealed class FastBipApiFactory : WebApplicationFactory<FastBip.Program>
             .GetResult();
     }
 
+    /// <summary>Captures password reset emails instead of using SMTP.</summary>
+    public FakeEmailService Email { get; } = new();
+
     public IServiceScope CreateServiceScope() => Services.CreateScope();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -109,6 +114,9 @@ public sealed class FastBipApiFactory : WebApplicationFactory<FastBip.Program>
                 services.Remove(registration);
 
             services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(_connection));
+
+            services.RemoveAll<IEmailService>();
+            services.AddSingleton<IEmailService>(Email);
         });
     }
 

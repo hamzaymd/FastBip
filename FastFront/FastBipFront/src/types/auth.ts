@@ -29,6 +29,19 @@ export interface RegisterResponse {
   message: string
 }
 
+/** POST /api/Auth/forgot-password. Language picks the email text (en, fr, ar). */
+export interface ForgotPasswordRequest {
+  email: string
+  language: string
+}
+
+/** POST /api/Auth/reset-password. */
+export interface ResetPasswordRequest {
+  email: string
+  token: string
+  newPassword: string
+}
+
 /** Generic { message } payload used by logout and user endpoints. */
 export interface MessageResponse {
   message: string

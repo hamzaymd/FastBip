@@ -107,6 +107,7 @@ namespace FastBip
             builder.Services.AddScoped<IDashboardService, DashboardService>();
             builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
             builder.Services.AddScoped<IPushNotificationService, PushNotificationService>();
+            builder.Services.AddScoped<IEmailService, EmailService>();
 
             // Order requests only enqueue; this worker does the actual push delivery.
             builder.Services.AddSingleton<PushNotificationQueue>();
@@ -136,6 +137,10 @@ namespace FastBip
                 })
                 .AddEntityFrameworkStores<ApplicationDbContext>()
                 .AddDefaultTokenProviders();
+
+            // Password reset links (and other Identity tokens) last one hour.
+            builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
+                options.TokenLifespan = TimeSpan.FromHours(1));
 
             // ── JWT config ───────────────────────────────────────────────
             var jwtSecret = builder.Configuration["Jwt:SecretKey"];

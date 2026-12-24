@@ -109,6 +109,18 @@ public class RefreshTokenService : IRefreshTokenService
         await _context.SaveChangesAsync();
     }
 
+    public async Task RevokeAllRefreshTokensAsync(string userId)
+    {
+        var now = DateTime.UtcNow;
+
+        await _context.RefreshTokens
+            .Where(token => token.UserId == userId
+                && token.RevokedAt == null
+                && token.ExpiresAt > now)
+            .ExecuteUpdateAsync(setters =>
+                setters.SetProperty(token => token.RevokedAt, now));
+    }
+
     private static string HashToken(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }

@@ -134,6 +134,26 @@ const fr: Table = {
   'Changing the email updates your account, but your current session keeps the old value until you sign in again.':
     "Changer l'e-mail met à jour votre compte, mais la session actuelle garde l'ancienne valeur jusqu'à la prochaine connexion.",
 
+  // Password reset
+  'Forgot password?': 'Mot de passe oublié ?',
+  'Forgot password': 'Mot de passe oublié',
+  'Enter your email address and we will send you a link to choose a new password.':
+    'Saisissez votre adresse e-mail et nous vous enverrons un lien pour choisir un nouveau mot de passe.',
+  'Send reset link': 'Envoyer le lien',
+  'Check your inbox and follow the link. The link works for 1 hour.':
+    'Vérifiez votre boîte de réception et suivez le lien. Le lien est valable 1 heure.',
+  'Back to sign in': 'Retour à la connexion',
+  'Choose a new password': 'Choisir un nouveau mot de passe',
+  'Enter your new password twice. The link works once and expires after 1 hour.':
+    'Saisissez votre nouveau mot de passe deux fois. Le lien fonctionne une seule fois et expire après 1 heure.',
+  'This reset link is invalid. Request a new one.':
+    'Ce lien de réinitialisation est invalide. Demandez-en un nouveau.',
+  'Request a new link': 'Demander un nouveau lien',
+  'Save new password': 'Enregistrer le nouveau mot de passe',
+  'Your password has been changed. Sign in with your new password.':
+    'Votre mot de passe a été modifié. Connectez-vous avec votre nouveau mot de passe.',
+  'Email is required.': 'L’adresse e-mail est obligatoire.',
+
   // Common actions
   Cancel: 'Annuler',
   Confirm: 'Confirmer',
@@ -638,6 +658,26 @@ const ar: Table = {
   'Changing the email updates your account, but your current session keeps the old value until you sign in again.':
     'تغيير البريد يحدث حسابك، لكن الجلسة الحالية تحتفظ بالقيمة القديمة حتى تسجل الدخول مرة أخرى.',
 
+  // Password reset
+  'Forgot password?': 'نسيت كلمة المرور؟',
+  'Forgot password': 'نسيت كلمة المرور',
+  'Enter your email address and we will send you a link to choose a new password.':
+    'أدخل بريدك الإلكتروني وسنرسل لك رابطًا لاختيار كلمة مرور جديدة.',
+  'Send reset link': 'إرسال رابط إعادة التعيين',
+  'Check your inbox and follow the link. The link works for 1 hour.':
+    'تحقق من بريدك الإلكتروني واتبع الرابط. الرابط صالح لمدة ساعة واحدة.',
+  'Back to sign in': 'العودة إلى تسجيل الدخول',
+  'Choose a new password': 'اختر كلمة مرور جديدة',
+  'Enter your new password twice. The link works once and expires after 1 hour.':
+    'أدخل كلمة المرور الجديدة مرتين. يعمل الرابط مرة واحدة وينتهي بعد ساعة واحدة.',
+  'This reset link is invalid. Request a new one.':
+    'رابط إعادة التعيين غير صالح. اطلب رابطًا جديدًا.',
+  'Request a new link': 'طلب رابط جديد',
+  'Save new password': 'حفظ كلمة المرور الجديدة',
+  'Your password has been changed. Sign in with your new password.':
+    'تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.',
+  'Email is required.': 'البريد الإلكتروني مطلوب.',
+
   // Common actions
   Cancel: 'إلغاء',
   Confirm: 'تأكيد',
@@ -1054,6 +1094,18 @@ const serverFr: Table = {
   'Logged out successfully.': 'Déconnexion réussie.',
   'Incorrect password.': 'Mot de passe incorrect.',
   'Invalid token.': 'Jeton invalide.',
+  'Email is required.': 'L’adresse e-mail est obligatoire.',
+  'Enter a valid email address.': 'Saisissez une adresse e-mail valide.',
+  'Reset link token is required.': 'Le jeton du lien de réinitialisation est obligatoire.',
+  'New password is required.': 'Le nouveau mot de passe est obligatoire.',
+  'If an account exists for that email, a reset link has been sent.':
+    'Si un compte existe pour cette adresse e-mail, un lien de réinitialisation a été envoyé.',
+  'Password has been reset. Sign in with your new password.':
+    'Le mot de passe a été réinitialisé. Connectez-vous avec votre nouveau mot de passe.',
+  'Email sending is not configured on the server.':
+    'L’envoi d’e-mails n’est pas configuré sur le serveur.',
+  'This reset link is invalid or has expired. Request a new one.':
+    'Ce lien de réinitialisation est invalide ou a expiré. Demandez-en un nouveau.',
   'A user with this login already exists.': 'Un utilisateur avec cet identifiant existe déjà.',
   'Passwords must have at least one non alphanumeric character.':
     'Le mot de passe doit contenir au moins un caractère spécial.',
@@ -1164,6 +1216,18 @@ const serverAr: Table = {
   'Logged out successfully.': 'تم تسجيل الخروج بنجاح.',
   'Incorrect password.': 'كلمة المرور غير صحيحة.',
   'Invalid token.': 'رمز غير صالح.',
+  'Email is required.': 'البريد الإلكتروني مطلوب.',
+  'Enter a valid email address.': 'أدخل بريدًا إلكترونيًا صالحًا.',
+  'Reset link token is required.': 'رمز رابط إعادة التعيين مطلوب.',
+  'New password is required.': 'كلمة المرور الجديدة مطلوبة.',
+  'If an account exists for that email, a reset link has been sent.':
+    'إذا كان هناك حساب بهذا البريد الإلكتروني، فقد تم إرسال رابط إعادة التعيين.',
+  'Password has been reset. Sign in with your new password.':
+    'تمت إعادة تعيين كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.',
+  'Email sending is not configured on the server.':
+    'إرسال البريد الإلكتروني غير مهيأ على الخادم.',
+  'This reset link is invalid or has expired. Request a new one.':
+    'رابط إعادة التعيين غير صالح أو منتهي الصلاحية. اطلب رابطًا جديدًا.',
   'A user with this login already exists.': 'يوجد مستخدم بهذا المعرّف بالفعل.',
   'Passwords must have at least one non alphanumeric character.':
     'يجب أن تحتوي كلمة المرور على حرف خاص واحد على الأقل.',

@@ -47,6 +47,36 @@ namespace FastBip.Controllers
             return Ok(tokens);
         }
 
+        // POST: api/Auth/forgot-password — always answers the same, so nobody can
+        // use it to learn which email addresses have accounts.
+        [HttpPost("forgot-password")]
+        [AllowAnonymous]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDTO dto)
+        {
+            await _authService.RequestPasswordResetAsync(dto);
+
+            return Ok(new
+            {
+                message = "If an account exists for that email, a reset link has been sent."
+            });
+        }
+
+        // POST: api/Auth/reset-password — email + emailed token + new password.
+        [HttpPost("reset-password")]
+        [AllowAnonymous]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDTO dto)
+        {
+            var result = await _authService.ResetPasswordAsync(dto);
+
+            if (!result.Succeeded)
+                return BadRequest(new { errors = result.Errors.Select(e => e.Description) });
+
+            return Ok(new
+            {
+                message = "Password has been reset. Sign in with your new password."
+            });
+        }
+
         [HttpPost("register")]
         [AllowAnonymous]
         public async Task<IActionResult> Register([FromBody] RegisterDTO registerDTO)

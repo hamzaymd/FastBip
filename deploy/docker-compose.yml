@@ -22,6 +22,13 @@ services:
       WebPush__PublicKey: ${VAPID_PUBLIC_KEY}
       WebPush__PrivateKey: ${VAPID_PRIVATE_KEY}
       WebPush__Subject: ${VAPID_SUBJECT:-}
+      Email__Host: ${EMAIL_HOST:-}
+      Email__Port: ${EMAIL_PORT:-587}
+      Email__Username: ${EMAIL_USERNAME:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
+      Email__FromAddress: ${EMAIL_FROM_ADDRESS:-}
+      Email__FromName: ${EMAIL_FROM_NAME:-FastBip}
+      Email__Security: ${EMAIL_SECURITY:-StartTls}
     depends_on:
       postgres:
         condition: service_healthy

@@ -23,3 +23,6 @@ public sealed class NotFoundException(string message) : ApiException(404, messag
 
 /// <summary>409 — the request loses a race or a state-machine rule (e.g. order status).</summary>
 public sealed class ConflictException(string message) : ApiException(409, message);
+
+/// <summary>503 — a service the action needs (e.g. email sending) is not set up.</summary>
+public sealed class ServiceUnavailableException(string message) : ApiException(503, message);

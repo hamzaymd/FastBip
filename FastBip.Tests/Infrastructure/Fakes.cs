@@ -70,3 +70,20 @@ public sealed class RecordingPushQueue : IPushNotificationQueue
         return Task.CompletedTask;
     }
 }
+
+/// <summary>
+/// Captures outgoing email instead of talking to an SMTP server. Tests can also
+/// switch it off to check the "email is not configured" answer.
+/// </summary>
+public sealed class FakeEmailService : IEmailService
+{
+    public bool IsConfigured { get; set; } = true;
+
+    public List<EmailMessage> Messages { get; } = [];
+
+    public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
+    {
+        Messages.Add(message);
+        return Task.CompletedTask;
+    }
+}

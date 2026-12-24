@@ -13,4 +13,6 @@ public interface IRefreshTokenService
         AppUser user);
 
     Task RevokeRefreshTokenAsync(string refreshToken);
+
+    Task RevokeAllRefreshTokensAsync(string userId);
 }
