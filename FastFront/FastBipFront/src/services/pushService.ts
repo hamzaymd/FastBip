@@ -1,4 +1,5 @@
 import { apiRequest } from './apiClient'
+import { storedLanguage } from '../i18n/messages'
 
 interface PushKeyResponse {
   publicKey: string
@@ -156,6 +157,8 @@ function currentEndpoint(subscription: PushSubscription) {
       p256dh: json.keys?.p256dh ?? '',
       auth: json.keys?.auth ?? '',
     },
+    // The server writes alert title and body in the language of each device.
+    language: storedLanguage(),
   }
 }
 
@@ -210,6 +213,29 @@ export const pushService = {
       permission: supported ? Notification.permission : 'unsupported',
       subscribed,
       serverEnabled,
+    }
+  },
+
+  /**
+   * Updates the saved alert language of this browser's subscription. Called
+   * when the interface language changes, so a subscribed device switches
+   * without having to enable notifications again.
+   */
+  async syncLanguage(language: string): Promise<void> {
+    if (!('serviceWorker' in navigator)) return
+
+    try {
+      const registration = await navigator.serviceWorker.getRegistration()
+      const subscription = await registration?.pushManager.getSubscription()
+      if (!subscription) return
+
+      await apiRequest('/api/push/language', {
+        method: 'PUT',
+        auth: false,
+        body: { endpoint: subscription.endpoint, language },
+      })
+    } catch {
+      // Best effort: the next subscribe sends the language again.
     }
   },
 

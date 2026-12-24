@@ -123,11 +123,15 @@ public class OrderService : IOrderService
         }
 
         // Persisted to the outbox: the customer URL comes back without waiting on FCM/APNs.
-        await _notifications.EnqueueAsync(store.Id, new PushPayload(
+        await _notifications.EnqueueAsync(store.Id, LocalizedPayload(
             $"New order #{order.OrderNumber}",
             $"{store.Name} — order #{order.OrderNumber} was just created.",
             "/orders",
-            $"order-created-{order.Id}"));
+            $"order-created-{order.Id}",
+            $"Nouvelle commande n° {order.OrderNumber}",
+            $"{store.Name} — la commande n° {order.OrderNumber} vient d’être créée.",
+            $"طلب جديد رقم {order.OrderNumber}",
+            $"{store.Name} — تم إنشاء الطلب رقم {order.OrderNumber} للتو."));
 
         var customerUrl =
             $"{frontendUrl.TrimEnd('/')}/order/{token}";
@@ -268,20 +272,28 @@ public class OrderService : IOrderService
 
         if (target == OrderStatus.Ready)
         {
-            await _notifications.EnqueueAsync(order.StoreId, new PushPayload(
+            await _notifications.EnqueueAsync(order.StoreId, LocalizedPayload(
                 $"Order #{order.OrderNumber} is ready",
                 $"{order.Store.Name} — order #{order.OrderNumber} is ready for pickup.",
                 "/orders",
-                $"order-{order.Id}"));
+                $"order-{order.Id}",
+                $"Commande n° {order.OrderNumber} prête",
+                $"{order.Store.Name} — la commande n° {order.OrderNumber} est prête à retirer.",
+                $"الطلب رقم {order.OrderNumber} جاهز",
+                $"{order.Store.Name} — الطلب رقم {order.OrderNumber} جاهز للاستلام."));
 
             // The customer who scanned the QR code, with no account involved.
             if (!string.IsNullOrWhiteSpace(order.CustomerToken))
             {
-                await _notifications.EnqueueOrderAsync(order.Id, new PushPayload(
+                await _notifications.EnqueueOrderAsync(order.Id, LocalizedPayload(
                     $"Order #{order.OrderNumber} is ready",
                     $"Your order at {order.Store.Name} is ready for pickup.",
                     $"/order/{order.CustomerToken}",
-                    $"order-ready-{order.Id}"),
+                    $"order-ready-{order.Id}",
+                    $"Commande n° {order.OrderNumber} prête",
+                    $"Votre commande chez {order.Store.Name} est prête à retirer.",
+                    $"الطلب رقم {order.OrderNumber} جاهز",
+                    $"طلبك في {order.Store.Name} جاهز للاستلام."),
                     // Keep re-alerting for about seven minutes (10 s apart) until
                     // the customer opens the tracking page or taps the alert. This
                     // is the closest a web push can get to an alarm: the platform
@@ -303,6 +315,22 @@ public class OrderService : IOrderService
                 .SetProperty(item => item.LastError, "Customer opened the order."));
 
     // ── Helpers ─────────────────────────────────────────────────────
+
+    /// <summary>English text plus French and Arabic for each device language.</summary>
+    private static PushPayload LocalizedPayload(
+        string title,
+        string body,
+        string url,
+        string tag,
+        string titleFr,
+        string bodyFr,
+        string titleAr,
+        string bodyAr) =>
+        new(title, body, url, tag, new Dictionary<string, PushText>
+        {
+            [PushLanguages.French] = new(titleFr, bodyFr),
+            [PushLanguages.Arabic] = new(titleAr, bodyAr)
+        });
 
     private static bool IsTransitionAllowed(OrderStatus current, OrderStatus target) =>
         target switch

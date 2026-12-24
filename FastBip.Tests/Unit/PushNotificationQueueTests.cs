@@ -177,6 +177,34 @@ public sealed class PushNotificationQueueTests : IDisposable
         Assert.Empty(_fixture.Push.Calls);
     }
 
+    [Fact]
+    public async Task ProcessDueAsync_KeepsEveryLanguageThroughTheOutbox()
+    {
+        var orderId = Guid.NewGuid();
+        var payload = new PushPayload(
+            "Order #1 is ready",
+            "Your order is ready for pickup.",
+            "/order/token-1",
+            "order-ready-1",
+            new Dictionary<string, PushText>
+            {
+                ["fr"] = new("Commande n° 1 prête", "Votre commande est prête à retirer."),
+                ["ar"] = new("الطلب رقم 1 جاهز", "طلبك جاهز للاستلام.")
+            });
+
+        await _fixture.Queue.EnqueueOrderAsync(orderId, payload);
+        await _fixture.Queue.ProcessDueAsync(CancellationToken.None);
+
+        var delivered = Assert.Single(_fixture.Push.Calls).Payload;
+
+        Assert.Equal("Commande n° 1 prête", delivered.For("fr").Title);
+        Assert.Equal("Votre commande est prête à retirer.", delivered.For("fr").Body);
+        Assert.Equal("الطلب رقم 1 جاهز", delivered.For("ar").Title);
+        Assert.Equal("طلبك جاهز للاستلام.", delivered.For("ar").Body);
+        Assert.Equal("Order #1 is ready", delivered.For("en").Title);
+        Assert.Equal("Order #1 is ready", delivered.For(null).Title);
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────
 
     private async Task<PushOutboxItem> ReadAsync(Guid orderId)

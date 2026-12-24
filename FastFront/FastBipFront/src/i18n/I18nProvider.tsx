@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { translate, type Language } from './messages'
+import { pushService } from '../services/pushService'
 
 const STORAGE_KEY = 'fastbip-language'
 const RTL_LANGUAGES: Language[] = ['ar']
@@ -53,6 +54,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     } catch {
       // The chosen language still applies for this session.
     }
+
+    // Keep push alerts of this device in the chosen language.
+    void pushService.syncLanguage(language)
   }, [language, dir])
 
   const t = useCallback(

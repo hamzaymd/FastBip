@@ -1,3 +1,5 @@
+using FastBip.Services.Interfaces;
+
 namespace FastBip.Models;
 
 /// <summary>
@@ -23,6 +25,13 @@ public class PushSubscription
     public string P256dh { get; set; } = string.Empty;
 
     public string Auth { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Language this device chose when it subscribed (en, fr or ar). Alerts are
+    /// composed in this language, even when other devices on the same account or
+    /// order use another one.
+    /// </summary>
+    public string Language { get; set; } = PushLanguages.English;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

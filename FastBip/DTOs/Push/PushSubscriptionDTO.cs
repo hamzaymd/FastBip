@@ -31,6 +31,24 @@ public class PushSubscriptionDTO
 
     [Required(ErrorMessage = "Subscription keys are required.")]
     public PushKeysDTO Keys { get; set; } = new();
+
+    /// <summary>Language for alerts sent to this device: en, fr or ar.</summary>
+    [StringLength(8)]
+    public string? Language { get; set; }
+}
+
+public class PushLanguageDTO
+{
+    [Required(ErrorMessage = "Endpoint is required.")]
+    [StringLength(
+        4096,
+        MinimumLength = 1,
+        ErrorMessage = "Endpoint has an invalid length.")]
+    public string Endpoint { get; set; } = string.Empty;
+
+    /// <summary>Language for alerts sent to this device: en, fr or ar.</summary>
+    [StringLength(8)]
+    public string? Language { get; set; }
 }
 
 public class PushUnsubscribeDTO

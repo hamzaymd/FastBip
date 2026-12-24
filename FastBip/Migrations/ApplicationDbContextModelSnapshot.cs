@@ -207,6 +207,10 @@ namespace FastBip.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("Translations")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
                     b.Property<string>("Url")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -244,6 +248,13 @@ namespace FastBip.Migrations
 
                     b.Property<int>("FailedCount")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasDefaultValue("en");
 
                     b.Property<string>("LastError")
                         .HasColumnType("text");

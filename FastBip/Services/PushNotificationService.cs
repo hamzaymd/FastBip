@@ -131,6 +131,7 @@ public class PushNotificationService : IPushNotificationService, IDisposable
                 Endpoint = dto.Endpoint,
                 P256dh = dto.Keys.P256dh,
                 Auth = dto.Keys.Auth,
+                Language = PushLanguages.Normalize(dto.Language),
                 CreatedAt = DateTime.UtcNow
             });
         }
@@ -143,6 +144,7 @@ public class PushNotificationService : IPushNotificationService, IDisposable
             existing.OrderId = null;
             existing.P256dh = dto.Keys.P256dh;
             existing.Auth = dto.Keys.Auth;
+            existing.Language = PushLanguages.Normalize(dto.Language);
             existing.LastError = null;
             existing.FailedCount = 0;
         }
@@ -157,6 +159,19 @@ public class PushNotificationService : IPushNotificationService, IDisposable
                 subscription.UserId == userId &&
                 subscription.Endpoint == endpoint)
             .ExecuteDeleteAsync();
+    }
+
+    public async Task UpdateLanguageAsync(string endpoint, string? language)
+    {
+        if (string.IsNullOrWhiteSpace(endpoint))
+            return;
+
+        var code = PushLanguages.Normalize(language);
+
+        await _context.PushSubscriptions
+            .Where(subscription => subscription.Endpoint == endpoint)
+            .ExecuteUpdateAsync(setters =>
+                setters.SetProperty(subscription => subscription.Language, code));
     }
 
     public async Task<int> SendToUserAsync(
@@ -224,6 +239,7 @@ public class PushNotificationService : IPushNotificationService, IDisposable
                 Endpoint = dto.Endpoint,
                 P256dh = dto.Keys.P256dh,
                 Auth = dto.Keys.Auth,
+                Language = PushLanguages.Normalize(dto.Language),
                 CreatedAt = DateTime.UtcNow
             });
         }
@@ -234,6 +250,7 @@ public class PushNotificationService : IPushNotificationService, IDisposable
             existing.UserId = null;
             existing.P256dh = dto.Keys.P256dh;
             existing.Auth = dto.Keys.Auth;
+            existing.Language = PushLanguages.Normalize(dto.Language);
             existing.LastError = null;
             existing.FailedCount = 0;
         }
@@ -294,14 +311,6 @@ public class PushNotificationService : IPushNotificationService, IDisposable
         if (subscriptions.Count == 0)
             return PushDeliveryResult.Nothing;
 
-        var json = JsonSerializer.Serialize(new
-        {
-            title = payload.Title,
-            body = payload.Body,
-            url = payload.Url,
-            tag = payload.Tag
-        });
-
         var sent = 0;
         var failed = 0;
         var removed = 0;
@@ -310,6 +319,20 @@ public class PushNotificationService : IPushNotificationService, IDisposable
 
         foreach (var subscription in subscriptions)
         {
+            // Each device gets the alert in the language saved for it.
+            var language = PushLanguages.Normalize(subscription.Language);
+            var text = payload.For(language);
+
+            var json = JsonSerializer.Serialize(new
+            {
+                title = text.Title,
+                body = text.Body,
+                url = payload.Url,
+                tag = payload.Tag,
+                lang = language,
+                dir = language == PushLanguages.Arabic ? "rtl" : "ltr"
+            });
+
             var result = await _sender!.SendAsync(
                 subscription.Endpoint,
                 subscription.P256dh,

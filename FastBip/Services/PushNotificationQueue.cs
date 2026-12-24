@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FastBip.Data;
 using FastBip.Models;
 using FastBip.Services.Interfaces;
@@ -62,6 +63,9 @@ public class PushNotificationQueue : BackgroundService, IPushNotificationQueue
                 OrderId = orderId,
                 Title = payload.Title,
                 Body = payload.Body,
+                Translations = payload.Translations is { Count: > 0 }
+                    ? JsonSerializer.Serialize(payload.Translations)
+                    : null,
                 Url = payload.Url,
                 Tag = payload.Tag,
                 RemainingAlerts = Math.Max(0, alerts - 1),
@@ -150,7 +154,15 @@ public class PushNotificationQueue : BackgroundService, IPushNotificationQueue
 
         foreach (var item in due)
         {
-            var payload = new PushPayload(item.Title, item.Body, item.Url, item.Tag);
+            var translations = string.IsNullOrWhiteSpace(item.Translations)
+                ? null
+                : JsonSerializer.Deserialize<Dictionary<string, PushText>>(item.Translations);
+            var payload = new PushPayload(
+                item.Title,
+                item.Body,
+                item.Url,
+                item.Tag,
+                translations);
 
             var result = item.OrderId is Guid orderId
                 ? await push.NotifyOrderAsync(orderId, payload)

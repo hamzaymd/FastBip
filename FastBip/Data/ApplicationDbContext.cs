@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using FastBip.Models;
+using FastBip.Services.Interfaces;
 
 namespace FastBip.Data
 {
@@ -77,6 +78,10 @@ namespace FastBip.Data
                 subscription.Property(x => x.Endpoint).IsRequired().HasMaxLength(450);
                 subscription.Property(x => x.P256dh).IsRequired().HasMaxLength(200);
                 subscription.Property(x => x.Auth).IsRequired().HasMaxLength(100);
+                subscription.Property(x => x.Language)
+                    .IsRequired()
+                    .HasMaxLength(8)
+                    .HasDefaultValue(PushLanguages.English);
                 subscription.HasIndex(x => x.Endpoint).IsUnique();
                 subscription.HasIndex(x => x.UserId);
                 subscription.HasIndex(x => x.OrderId);
@@ -99,6 +104,7 @@ namespace FastBip.Data
                 item.HasKey(x => x.Id);
                 item.Property(x => x.Title).IsRequired().HasMaxLength(200);
                 item.Property(x => x.Body).IsRequired().HasMaxLength(500);
+                item.Property(x => x.Translations).HasMaxLength(4000);
                 item.Property(x => x.Url).IsRequired().HasMaxLength(300);
                 item.Property(x => x.Tag).IsRequired().HasMaxLength(100);
                 item.Property(x => x.LastError).HasMaxLength(500);

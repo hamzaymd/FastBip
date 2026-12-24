@@ -4,6 +4,7 @@ using FastBip.DTOs.Push;
 using FastBip.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace FastBip.Controllers;
 
@@ -111,6 +112,18 @@ public class PushController : ControllerBase
         });
     }
 
+    // A push endpoint identifies one browser and is already held by that browser
+    // (customer devices have no account). This only changes the language of
+    // future alerts for that device.
+    [HttpPut("language")]
+    [AllowAnonymous]
+    [EnableRateLimiting("public")]
+    public async Task<IActionResult> UpdateLanguage([FromBody] PushLanguageDTO dto)
+    {
+        await _push.UpdateLanguageAsync(dto.Endpoint, dto.Language);
+        return NoContent();
+    }
+
     [HttpPost("test")]
     public async Task<IActionResult> SendTest()
     {
@@ -135,7 +148,16 @@ public class PushController : ControllerBase
                 "FastBip notifications",
                 "Push notifications work on this device.",
                 "/orders",
-                "fastbip-test"));
+                "fastbip-test",
+                new Dictionary<string, PushText>
+                {
+                    [PushLanguages.French] = new(
+                        "Notifications FastBip",
+                        "Les notifications push fonctionnent sur cet appareil."),
+                    [PushLanguages.Arabic] = new(
+                        "إشعارات FastBip",
+                        "الإشعارات تعمل على هذا الجهاز.")
+                }));
 
         _logger.LogInformation(
             "Test notification accepted by {Sent} device(s).",

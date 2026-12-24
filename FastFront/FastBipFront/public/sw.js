@@ -1,13 +1,42 @@
 
 /* FastBip service worker: app shell caching + Web Push delivery. */
 
-const CACHE_NAME = 'fastbip-shell-v6'
+const CACHE_NAME = 'fastbip-shell-v7'
 
 const PRECACHE = [
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
+  '/icons/notification-badge.png',
 ]
+
+// Notification text per language. The server sends lang/dir with every push;
+// these cover the fallback text, the action buttons and rows without lang.
+const PUSH_TEXT = {
+  en: {
+    title: 'FastBip',
+    body: 'You have a new order update.',
+    track: 'Track order',
+    ack: 'Got it',
+    pad: 'Open order pad',
+  },
+  fr: {
+    title: 'FastBip',
+    body: 'Vous avez une nouvelle mise à jour de commande.',
+    track: 'Suivre la commande',
+    ack: 'Compris',
+    pad: 'Ouvrir les commandes',
+  },
+  ar: {
+    title: 'FastBip',
+    body: 'لديك تحديث جديد للطلب.',
+    track: 'تتبع الطلب',
+    ack: 'حسنًا',
+    pad: 'فتح لوحة الطلبات',
+  },
+}
+
+const pushLanguage = (value) => (value === 'fr' || value === 'ar' ? value : 'en')
 
 const ORDER_PATH = /^\/order\/([^/?#]+)$/
 
@@ -197,27 +226,33 @@ self.addEventListener('push', (event) => {
         }
       }
 
+      const lang = pushLanguage(payload.lang)
+      const dir = lang === 'ar' ? 'rtl' : 'ltr'
+      const text = PUSH_TEXT[lang]
+
       // Customer alerts have order-specific actions.
       const actions = ORDER_PATH.test(url)
         ? [
-            { action: 'open', title: 'Track order' },
-            { action: 'ack', title: 'Got it' },
+            { action: 'open', title: text.track },
+            { action: 'ack', title: text.ack },
           ]
-        : [{ action: 'open', title: 'Open order pad' }]
+        : [{ action: 'open', title: text.pad }]
 
       await self.registration.showNotification(
-        payload.title || 'FastBip',
+        payload.title || text.title,
         {
-          body: payload.body || 'You have a new order update.',
+          body: payload.body || text.body,
+          // Colour logo for Android's large icon and desktop; the monochrome
+          // silhouette is what Android draws in the status bar and header.
           icon: '/icons/icon-192.png',
-          badge: '/icons/icon-192.png',
+          badge: '/icons/notification-badge.png',
           tag,
           renotify: Boolean(tag),
           vibrate: [0, 450, 200, 450, 200, 450, 200, 450],
           requireInteraction: true,
           timestamp: Date.now(),
-          dir: 'ltr',
-          lang: 'en',
+          dir,
+          lang,
           actions,
           data: { url },
         },

@@ -17,6 +17,12 @@ public class PushOutboxItem
 
     public string Body { get; set; } = string.Empty;
 
+    /// <summary>
+    /// JSON of the translated title/body pairs keyed by language code. Null on
+    /// rows queued before translations existed; those send Title and Body as-is.
+    /// </summary>
+    public string? Translations { get; set; }
+
     public string Url { get; set; } = string.Empty;
 
     public string Tag { get; set; } = string.Empty;

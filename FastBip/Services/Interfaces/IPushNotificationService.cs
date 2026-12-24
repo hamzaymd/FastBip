@@ -2,7 +2,52 @@ using FastBip.DTOs.Push;
 
 namespace FastBip.Services.Interfaces;
 
-public record PushPayload(string Title, string Body, string Url, string Tag);
+/// <summary>Interface languages a push device can receive alerts in.</summary>
+public static class PushLanguages
+{
+    public const string English = "en";
+    public const string French = "fr";
+    public const string Arabic = "ar";
+
+    private static readonly string[] Supported = [English, French, Arabic];
+
+    /// <summary>Two-letter code; anything unknown becomes English.</summary>
+    public static string Normalize(string? language)
+    {
+        var code = language?.Trim().ToLowerInvariant();
+        return code is not null && Supported.Contains(code) ? code : English;
+    }
+}
+
+/// <summary>Title and body in one language.</summary>
+public record PushText(string Title, string Body);
+
+/// <param name="Translations">
+/// Text per language code, built once when the order action happens. Each device
+/// receives the entry for its saved language; English <paramref name="Title"/> and
+/// <paramref name="Body"/> are used when the entry or the language is unknown.
+/// </param>
+public record PushPayload(
+    string Title,
+    string Body,
+    string Url,
+    string Tag,
+    Dictionary<string, PushText>? Translations = null)
+{
+    public PushText For(string? language)
+    {
+        var code = PushLanguages.Normalize(language);
+
+        if (code != PushLanguages.English
+            && Translations is not null
+            && Translations.TryGetValue(code, out var text))
+        {
+            return text;
+        }
+
+        return new PushText(Title, Body);
+    }
+}
 
 /// <summary>Outcome of one delivery attempt for a store's devices.</summary>
 public record PushDeliveryResult(int Sent, int Failed, int Removed, bool Retryable)
@@ -21,6 +66,9 @@ public interface IPushNotificationService
     Task SubscribeAsync(string userId, PushSubscriptionDTO dto);
 
     Task UnsubscribeAsync(string userId, string endpoint);
+
+    /// <summary>Updates the alert language of the device with this push endpoint.</summary>
+    Task UpdateLanguageAsync(string endpoint, string? language);
 
     /// <summary>Returns how many devices accepted the notification.</summary>
     Task<int> SendToUserAsync(string userId, PushPayload payload);

@@ -39,6 +39,8 @@ public sealed class FakePushNotificationService : IPushNotificationService
 
     public Task UnsubscribeAsync(string userId, string endpoint) => Task.CompletedTask;
 
+    public Task UpdateLanguageAsync(string endpoint, string? language) => Task.CompletedTask;
+
     public Task SubscribeOrderAsync(Guid orderId, PushSubscriptionDTO dto) => Task.CompletedTask;
 
     public Task UnsubscribeOrderAsync(Guid orderId, string endpoint) => Task.CompletedTask;
