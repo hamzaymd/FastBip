@@ -37,7 +37,7 @@ export function Sidebar({ sections, onNavigate }: SidebarProps) {
   }
 
   return (
-    <div className="flex h-full flex-col bg-base-100">
+    <div className="flex h-full flex-col bg-base-100 pb-[var(--fastbip-statusbar-height,0px)]">
       <div className="flex items-center gap-2.5 px-4 py-5">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-content">
           FB
