@@ -164,6 +164,12 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
         Assert.Equal(HttpStatusCode.Forbidden,
             (await SendAsync(HttpMethod.Post, "/api/push/test", employeeToken)).StatusCode);
 
+        // Staff get no notifications: no push status and no device registration.
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsync(HttpMethod.Get, "/api/push/status", employeeToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsync(HttpMethod.Post, "/api/push/subscribe", employeeToken)).StatusCode);
+
         var updateProfile = new HttpRequestMessage(HttpMethod.Put, "/api/User/updateProfile")
         {
             Content = JsonContent.Create(new UpdateProfileDTO
@@ -190,8 +196,6 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
             (await SendAsync(HttpMethod.Get, $"/api/orders?storeId={owner.StoreId}", employeeToken)).StatusCode);
         Assert.Equal(HttpStatusCode.OK,
             (await SendAsync(HttpMethod.Get, $"/api/orders/available?storeId={owner.StoreId}", employeeToken)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK,
-            (await SendAsync(HttpMethod.Get, "/api/push/status", employeeToken)).StatusCode);
 
         var order = await CreateOrderAsync(employeeToken, owner.StoreId, "1");
         Assert.Equal(HttpStatusCode.OK,
@@ -254,7 +258,7 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
 
         // The old token works before the role change.
         Assert.Equal(HttpStatusCode.OK,
-            (await SendAsync(HttpMethod.Get, "/api/Push/status", targetTokens.Token)).StatusCode);
+            (await SendAsync(HttpMethod.Get, "/api/Stores", targetTokens.Token)).StatusCode);
 
         var change = new HttpRequestMessage(
             HttpMethod.Put, $"/api/User/{target.UserId}/role")
@@ -266,7 +270,7 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
 
         // The token issued with the old role is rejected on its next request.
         Assert.Equal(HttpStatusCode.Unauthorized,
-            (await SendAsync(HttpMethod.Get, "/api/Push/status", targetTokens.Token)).StatusCode);
+            (await SendAsync(HttpMethod.Get, "/api/Stores", targetTokens.Token)).StatusCode);
 
         // Refreshing mints a token with the new role, so the user is not locked out.
         var refresh = await _client.PostAsJsonAsync(
@@ -275,7 +279,7 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
 
         var refreshed = await refresh.Content.ReadFromJsonAsync<AuthTokensDTO>();
         Assert.Equal(HttpStatusCode.OK,
-            (await SendAsync(HttpMethod.Get, "/api/Push/status", refreshed!.Token)).StatusCode);
+            (await SendAsync(HttpMethod.Get, "/api/Stores", refreshed!.Token)).StatusCode);
     }
 
     [Fact]

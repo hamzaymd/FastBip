@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../services/apiClient'
 import { useI18n } from '../../i18n/i18nContext'
 import { startAlarm, stopAlarm, unlockAlarm } from '../../services/alarmSound'
+import { useRole } from '../../hooks/useRole'
 import {
   IN_APP_ALERT_EVENT,
   type InAppAlertInput,
@@ -60,11 +61,15 @@ function BellIcon() {
  */
 export function InAppAlert() {
   const { t } = useI18n()
+  // Staff (employees) send the order updates; they do not get alerts.
+  const { isEmployee } = useRole()
   const [alert, setAlert] = useState<Alert | null>(null)
   const lastShown = useRef({ key: '', at: 0 })
   const nextId = useRef(0)
 
   const show = useCallback((message: Partial<InAppAlertInput>) => {
+    if (isEmployee) return
+
     const title = message.title || 'FastBip'
     const url = message.url || '/'
     const key = `${title}|${url}`
@@ -83,7 +88,7 @@ export function InAppAlert() {
       url,
       token: message.token ?? orderTokenFor(url),
     })
-  }, [t])
+  }, [t, isEmployee])
 
   // Audio may only start after a gesture: the first tap anywhere arms the alarm.
   useEffect(() => {
@@ -181,7 +186,7 @@ export function InAppAlert() {
     }).catch(() => undefined)
   }, [alert])
 
-  if (!alert) return null
+  if (!alert || isEmployee) return null
 
   const target = alert.url
   const isHere = window.location.pathname === target

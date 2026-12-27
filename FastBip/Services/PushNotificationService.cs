@@ -224,16 +224,19 @@ public class PushNotificationService : IPushNotificationService, IDisposable
         if (tenantId is null)
             return PushDeliveryResult.Nothing;
 
-        // Owners of the organization plus employees assigned to this store.
+        // Owners and administrators of the organization only. Staff (Employee)
+        // accounts send the order updates, so their devices get no alerts.
         var subscriptions = await _context.PushSubscriptions
             .Where(subscription =>
+                subscription.UserId != null &&
                 _context.Users.Any(user =>
                     user.Id == subscription.UserId &&
-                    user.TenantId == tenantId)
-                ||
-                _context.RestaurantEmployees.Any(employee =>
-                    employee.UserId == subscription.UserId &&
-                    employee.RestaurantId == storeId))
+                    user.TenantId == tenantId &&
+                    _context.UserRoles.Any(userRole =>
+                        userRole.UserId == user.Id &&
+                        _context.Roles.Any(role =>
+                            role.Id == userRole.RoleId &&
+                            (role.Name == "Admin" || role.Name == "Client")))))
             .ToListAsync();
 
         return await SendAsync(subscriptions, payload);

@@ -52,14 +52,19 @@ export function AppShell() {
       <div className="flex min-h-screen flex-col lg:ps-64">
         <Topbar title={title} onOpenMenu={() => setMenuOpenFor(pathname)} />
 
-        <main className="fastbip-statusbar-space flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main
+          className={`${
+            isEmployee ? '' : 'fastbip-statusbar-space '
+          }flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8`}
+        >
           <div className="mx-auto w-full max-w-6xl">
             <Outlet />
           </div>
         </main>
       </div>
 
-      <NotificationStatusBar />
+      {/* Staff (employees) send the order updates, so they get no notifications. */}
+      {!isEmployee && <NotificationStatusBar />}
 
       {menuOpen && (
         <div className="lg:hidden">

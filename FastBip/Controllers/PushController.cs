@@ -40,7 +40,10 @@ public class PushController : ControllerBase
             Enabled = _push.IsConfigured
         });
 
+    // Staff (Employee) accounts get no notifications, so they cannot register a
+    // device or read push status. They also do not see the notification bar.
     [HttpGet("status")]
+    [Authorize(Roles = "Admin,Client")]
     public async Task<IActionResult> GetStatus()
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -52,6 +55,7 @@ public class PushController : ControllerBase
     }
 
     [HttpPost("subscribe")]
+    [Authorize(Roles = "Admin,Client")]
     public async Task<IActionResult> Subscribe(
         [FromBody] PushSubscriptionDTO dto)
     {
