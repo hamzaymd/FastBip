@@ -1,0 +1,7 @@
+# HTTPS reverse proxy for the FastBip app container.
+# Caddy obtains and renews the certificate for APP_HOST automatically and
+# forwards every request to the API + built SPA on port 8080.
+{$APP_HOST} {
+	encode zstd gzip
+	reverse_proxy app:8080
+}

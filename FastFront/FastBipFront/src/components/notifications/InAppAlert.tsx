@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../services/apiClient'
-import { useI18n } from '../../i18n/I18nProvider'
+import { useI18n } from '../../i18n/i18nContext'
 import { startAlarm, stopAlarm, unlockAlarm } from '../../services/alarmSound'
 import {
   IN_APP_ALERT_EVENT,

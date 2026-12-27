@@ -1,0 +1,8 @@
+# Existing nginx reverse proxy mode (VPS where nginx + Certbot own ports 80/443).
+# Start only app + postgres; do not start Caddy:
+#   docker compose -f docker-compose.yml -f docker-compose.nginx.yml up -d --build postgres app
+# Point the nginx server block for APP_HOST at http://127.0.0.1:8084.
+services:
+  app:
+    ports:
+      - "127.0.0.1:8084:8080"

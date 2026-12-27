@@ -35,15 +35,9 @@ export function useAsyncResource<T>(
 
   useEffect(() => {
     let active = true
-    // A poll keeps the current content on screen: only the first load, when
-    // there is still nothing to show, reports `loading`.
-    setState((previous) => ({
-      data: previous.data,
-      error: null,
-      loading: previous.data === null,
-      refreshing: previous.data !== null,
-    }))
 
+    // A reload keeps the current content on screen: `loading` stays true only
+    // for the very first load, and the old data remains until the new one lands.
     loader()
       .then((data) => {
         if (active) setState({ data, error: null, loading: false, refreshing: false })

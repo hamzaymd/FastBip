@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getErrorMessages } from '../../services/apiClient'
 import { userService } from '../../services/userService'
 import { useAsyncResource } from '../../hooks/useAsyncResource'
-import { useI18n } from '../../i18n/I18nProvider'
+import { useI18n } from '../../i18n/i18nContext'
 import { APP_ROLES } from '../../types/auth'
 import type { UserResponse } from '../../types/user'
 import { Alert } from '../../components/ui/Alert'
@@ -50,13 +50,14 @@ export function AdminUsersPage() {
   useEffect(() => {
     if (users.length === 0) return
     let active = true
-    setRolesError(null)
 
     Promise.all(
       users.map(async (item) => [item.id, (await userService.getRole(item.id)).role] as const),
     )
       .then((entries) => {
-        if (active) setRoles(Object.fromEntries(entries))
+        if (!active) return
+        setRolesError(null)
+        setRoles(Object.fromEntries(entries))
       })
       .catch((error: unknown) => {
         if (active) setRolesError(getErrorMessages(error).join(' '))

@@ -189,6 +189,8 @@ namespace FastBip
                         ValidateIssuerSigningKey = true,
                         IssuerSigningKey = new SymmetricSecurityKey(
                             Encoding.UTF8.GetBytes(jwtSecret)),
+                        // Only accept the algorithm this server signs with.
+                        ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
                         ClockSkew = TimeSpan.Zero
                     };
 

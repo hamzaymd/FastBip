@@ -1,5 +1,6 @@
 ﻿using FastBip.Data;
 using FastBip.DTOs.Tenant;
+using FastBip.Errors;
 using FastBip.Models;
 using FastBip.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -57,7 +58,16 @@ namespace FastBip.Services
             };
 
             _context.Tenants.Add(tenant);
-            await _context.SaveChangesAsync();
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                throw new BadRequestException(
+                    "A workspace with that name already exists.");
+            }
 
             return ToDto(new TenantRow(
                 tenant.Id,
@@ -139,7 +149,17 @@ namespace FastBip.Services
             if (tenant is null) return null;
 
             tenant.Name = dto.Name.Trim();
-            await _context.SaveChangesAsync();
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                throw new BadRequestException(
+                    "A workspace with that name already exists.");
+            }
+
             return await GetTenantByIdAsync(id);
         }
 

@@ -109,6 +109,30 @@ public class RefreshTokenService : IRefreshTokenService
         await _context.SaveChangesAsync();
     }
 
+    public async Task<bool> TryConsumeRefreshTokenAsync(
+        string refreshToken,
+        string userId)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken) || string.IsNullOrWhiteSpace(userId))
+            return false;
+
+        var hash = HashToken(refreshToken);
+        var now = DateTime.UtcNow;
+
+        // One UPDATE decides the race: only the request that flips RevokedAt from
+        // NULL wins, the others see zero affected rows.
+        var updated = await _context.RefreshTokens
+            .Where(token =>
+                token.TokenHash == hash
+                && token.UserId == userId
+                && token.RevokedAt == null
+                && token.ExpiresAt > now)
+            .ExecuteUpdateAsync(setters =>
+                setters.SetProperty(token => token.RevokedAt, now));
+
+        return updated == 1;
+    }
+
     public async Task RevokeAllRefreshTokensAsync(string userId)
     {
         var now = DateTime.UtcNow;

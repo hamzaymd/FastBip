@@ -1,7 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
-import { useI18n } from '../../i18n/I18nProvider'
+import { useI18n } from '../../i18n/i18nContext'
 import { useRole } from '../../hooks/useRole'
 import { Icon } from './icons'
 import { isActivePath, type NavSection } from './navigation'

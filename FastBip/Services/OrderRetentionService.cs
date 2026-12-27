@@ -51,7 +51,8 @@ public class OrderRetentionService : BackgroundService
         }
     }
 
-    private async Task DeleteExpiredOrdersAsync(CancellationToken stoppingToken)
+    // Internal so a test can run one cleanup pass without waiting on the timer.
+    internal async Task DeleteExpiredOrdersAsync(CancellationToken stoppingToken)
     {
         var retentionHours = _configuration.GetValue(
             "Orders:RetentionHours",
@@ -82,6 +83,20 @@ public class OrderRetentionService : BackgroundService
                     "Deleted {Count} order(s) created before {Cutoff:u}.",
                     removed,
                     cutoff);
+            }
+
+            // Expired refresh tokens can never be used again: drop them with the
+            // same cleanup pass so the table does not grow without bound.
+            var now = DateTime.UtcNow;
+            var removedTokens = await context.RefreshTokens
+                .Where(token => token.ExpiresAt < now)
+                .ExecuteDeleteAsync(stoppingToken);
+
+            if (removedTokens > 0)
+            {
+                _logger.LogInformation(
+                    "Deleted {Count} expired refresh token(s).",
+                    removedTokens);
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

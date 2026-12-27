@@ -5,7 +5,7 @@ import { orderService } from '../services/orderService'
 import { storeService } from '../services/storeService'
 import { useAsyncResource } from '../hooks/useAsyncResource'
 import { useRole } from '../hooks/useRole'
-import { useI18n } from '../i18n/I18nProvider'
+import { useI18n } from '../i18n/i18nContext'
 import type { OrderListItem, OrderResponse, OrderStatus } from '../types/order'
 import type { StoreResponse } from '../types/store'
 import { Alert } from '../components/ui/Alert'
@@ -82,17 +82,18 @@ export function OrdersPage() {
   const storesResource = useAsyncResource(storeService.list)
   const stores = storesResource.data ?? EMPTY_STORES
 
-  const [storeId, setStoreId] = useState('')
+  const [chosenStoreId, setChosenStoreId] = useState('')
   const [numbersRefresh, setNumbersRefresh] = useState(0)
   const [latestOrder, setLatestOrder] = useState<OrderResponse | null>(null)
   const [qrOrderId, setQrOrderId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState<{ orderId: string; target: OrderStatus } | null>(null)
 
-  // Stores arrive asynchronously; preselect the first accessible one.
-  useEffect(() => {
-    if (!storeId && stores.length > 0) setStoreId(stores[0].id)
-  }, [stores, storeId])
+  // Stores arrive asynchronously: fall back to the first accessible one until
+  // the user picks another (or the picked store is no longer accessible).
+  const storeId = stores.some((store) => store.id === chosenStoreId)
+    ? chosenStoreId
+    : (stores[0]?.id ?? '')
 
   const loadOrders = useCallback(
     () => (storeId ? orderService.list(storeId) : Promise.resolve(EMPTY_ORDERS)),
@@ -181,7 +182,7 @@ export function OrdersPage() {
           <CreateOrderForm
             stores={stores}
             storeId={storeId}
-            onStoreChange={setStoreId}
+            onStoreChange={setChosenStoreId}
             onCreated={(order) => {
               setLatestOrder(order)
               reloadOrders()

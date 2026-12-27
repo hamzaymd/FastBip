@@ -65,6 +65,59 @@ public sealed class LoginApiTests : IClassFixture<FastBipApiFactory>
         }
     }
 
+    [Fact]
+    public async Task DeactivatedAccount_WrongPassword_DoesNotRevealTheBan()
+    {
+        var account = await RegisterAsync();
+
+        using (var scope = _factory.CreateServiceScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var user = await db.Users.SingleAsync(row => row.UserName == account.Username);
+            user.IsDeactivated = true;
+            await db.SaveChangesAsync();
+        }
+
+        // Wrong password: the same generic answer as an unknown account.
+        var wrong = await LoginAsync(new { email = account.Email, password = "WrongPassword!2026" });
+        Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
+        Assert.Contains("Invalid credentials.", await wrong.Content.ReadAsStringAsync());
+        Assert.DoesNotContain("banned", await wrong.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        // Right password: now the ban is explained, and no token is issued.
+        var right = await LoginAsync(new { email = account.Email, password = Password });
+        Assert.Equal(HttpStatusCode.Unauthorized, right.StatusCode);
+        Assert.Contains("banned", await right.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task RefreshToken_IsSingleUse()
+    {
+        var account = await RegisterAsync();
+
+        var login = await LoginAsync(new { email = account.Email, password = Password });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var tokens = await login.Content.ReadFromJsonAsync<AuthTokensDTO>();
+        Assert.NotNull(tokens);
+
+        var first = await _client.PostAsJsonAsync(
+            "/api/Auth/refresh", new { refreshToken = tokens!.RefreshToken });
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        var rotated = await first.Content.ReadFromJsonAsync<AuthTokensDTO>();
+        Assert.False(string.IsNullOrWhiteSpace(rotated?.RefreshToken));
+        Assert.NotEqual(tokens.RefreshToken, rotated!.RefreshToken);
+
+        // Replaying the old token after a rotation is refused.
+        var replay = await _client.PostAsJsonAsync(
+            "/api/Auth/refresh", new { refreshToken = tokens.RefreshToken });
+        Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
+
+        // The rotated token is the only one that still works.
+        var next = await _client.PostAsJsonAsync(
+            "/api/Auth/refresh", new { refreshToken = rotated.RefreshToken });
+        Assert.Equal(HttpStatusCode.OK, next.StatusCode);
+    }
+
     private Task<HttpResponseMessage> LoginAsync(object payload) =>
         _client.PostAsJsonAsync("/api/Auth/login", payload);
 

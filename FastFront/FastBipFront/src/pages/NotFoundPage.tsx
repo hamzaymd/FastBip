@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useI18n } from '../i18n/I18nProvider'
+import { useI18n } from '../i18n/i18nContext'
 
 export function NotFoundPage() {
   const { t } = useI18n()

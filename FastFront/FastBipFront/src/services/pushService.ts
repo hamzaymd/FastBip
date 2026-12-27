@@ -262,7 +262,7 @@ export const pushService = {
       }
     }
 
-    let serverEnabled = false
+    let serverEnabled: boolean
     try {
       const key = await apiRequest<PushKeyResponse>('/api/push/key', { auth: false })
       serverEnabled = key.enabled

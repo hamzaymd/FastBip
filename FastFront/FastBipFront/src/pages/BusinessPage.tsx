@@ -5,7 +5,7 @@ import { storeService } from '../services/storeService'
 import { tenantService } from '../services/tenantService'
 import { useAsyncResource } from '../hooks/useAsyncResource'
 import { useAuth } from '../hooks/useAuth'
-import { useI18n } from '../i18n/I18nProvider'
+import { useI18n } from '../i18n/i18nContext'
 import type { StoreResponse } from '../types/store'
 import { Alert } from '../components/ui/Alert'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
@@ -298,7 +298,11 @@ export function BusinessPage() {
         />
       </Modal>
 
-      <StoreEmployeesModal store={employeesStore} onClose={() => setEmployeesStore(null)} />
+      <StoreEmployeesModal
+        key={employeesStore?.id ?? 'none'}
+        store={employeesStore}
+        onClose={() => setEmployeesStore(null)}
+      />
 
       <ConfirmDialog
         open={pendingDelete !== null}

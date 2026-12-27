@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { getErrorMessages } from '../../services/apiClient'
-import { useI18n } from '../../i18n/I18nProvider'
+import { useI18n } from '../../i18n/i18nContext'
 import type { UpdateProfileRequest } from '../../types/user'
 import { Alert } from '../ui/Alert'
 import { TextField } from '../ui/TextField'

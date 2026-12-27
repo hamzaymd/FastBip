@@ -1,8 +1,12 @@
-import { createRootRoute, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router'
-import { Alert } from './components/ui/Alert'
+import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router'
 import { AppShell } from './components/layout/AppShell'
 import { RequireAuth } from './components/auth/RequireAuth'
-import { RequireRole } from './components/auth/RequireRole'
+import {
+  AdminOnlyLayout,
+  BusinessOnlyLayout,
+  RootLayout,
+  RouteError,
+} from './components/auth/RouteLayouts'
 import { DashboardPage } from './pages/DashboardPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { LoginPage } from './pages/LoginPage'
@@ -15,42 +19,6 @@ import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { BusinessPage } from './pages/BusinessPage'
 import { AdminTenantsPage } from './pages/admin/AdminTenantsPage'
 import { AdminUsersPage } from './pages/admin/AdminUsersPage'
-import { useI18n } from './i18n/I18nProvider'
-import { getErrorMessage } from './services/apiClient'
-
-function RootLayout() {
-  return <Outlet />
-}
-
-function RouteError({ error }: { error: unknown }) {
-  const { t } = useI18n()
-
-  return (
-    <div className="mx-auto max-w-xl p-8">
-      <Alert
-        messages={[
-          error instanceof Error ? getErrorMessage(error) : t('An unexpected error occurred.'),
-        ]}
-      />
-    </div>
-  )
-}
-
-function AdminOnlyLayout() {
-  const { t } = useI18n()
-  return <RequireRole roles="Admin" title={t('This page is restricted to administrators.')} />
-}
-
-function BusinessOnlyLayout() {
-  const { t } = useI18n()
-  return (
-    <RequireRole
-      roles={['Client', 'Admin']}
-      title={t('Stores and business settings are managed by the owner (or an administrator).')}
-    />
-  )
-}
-
 const rootRoute = createRootRoute({
   component: RootLayout,
   notFoundComponent: NotFoundPage,

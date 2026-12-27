@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { OrderListItem } from '../../types/order'
-import { useI18n } from '../../i18n/I18nProvider'
+import { useI18n } from '../../i18n/i18nContext'
 import { Modal } from '../ui/Modal'
 import { OrderQrCode } from './OrderQrCode'
 import { OrderStatusBadge } from './OrderStatusBadge'

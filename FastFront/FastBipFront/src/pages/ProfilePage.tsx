@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { useAuth } from '../hooks/useAuth'
 import { useAsyncResource } from '../hooks/useAsyncResource'
-import { useI18n } from '../i18n/I18nProvider'
+import { useI18n } from '../i18n/i18nContext'
 import { localizeServerText } from '../i18n/messages'
 import { userService } from '../services/userService'
 import { Alert } from '../components/ui/Alert'

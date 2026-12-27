@@ -17,7 +17,7 @@ namespace FastBip.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -156,7 +156,9 @@ namespace FastBip.Migrations
 
                     b.HasIndex("CustomerTokenHash");
 
-                    b.HasIndex("StoreId");
+                    b.HasIndex("StoreId", "OrderNumber")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN (0, 1, 3)");
 
                     b.ToTable("Orders");
                 });

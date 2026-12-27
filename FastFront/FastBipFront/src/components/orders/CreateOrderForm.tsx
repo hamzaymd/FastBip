@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { getErrorMessages } from '../../services/apiClient'
 import { orderService } from '../../services/orderService'
 import { useAsyncResource } from '../../hooks/useAsyncResource'
-import { useI18n } from '../../i18n/I18nProvider'
+import { useI18n } from '../../i18n/i18nContext'
 import type { OrderResponse } from '../../types/order'
 import type { StoreResponse } from '../../types/store'
 import { Alert } from '../ui/Alert'
@@ -39,17 +39,17 @@ export function CreateOrderForm({
   const numbersResource = useAsyncResource(loadNumbers, `${storeId}:${refreshKey}`)
   const numbers = numbersResource.data ?? EMPTY_NUMBERS
 
-  const [orderNumber, setOrderNumber] = useState('')
+  const [chosenNumber, setChosenNumber] = useState('')
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<string[] | null>(null)
 
-  // Keep the selection valid as numbers are taken by other orders.
-  useEffect(() => {
-    setOrderNumber((current) => {
-      if (numbers.some((number) => String(number) === current)) return current
-      return numbers.length > 0 ? String(numbers[0]) : ''
-    })
-  }, [numbers])
+  // Keep the selection valid as numbers are taken by other orders: when the
+  // chosen number is gone, fall back to the first free one.
+  const orderNumber = numbers.some((number) => String(number) === chosenNumber)
+    ? chosenNumber
+    : numbers.length > 0
+      ? String(numbers[0])
+      : ''
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -126,7 +126,7 @@ export function CreateOrderForm({
         <OrderNumberPad
           available={numbers}
           value={orderNumber}
-          onChange={setOrderNumber}
+          onChange={setChosenNumber}
           disabled={busy}
           loading={numbersResource.loading}
         />

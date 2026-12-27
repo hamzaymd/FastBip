@@ -1,4 +1,4 @@
-import { useI18n } from '../../i18n/I18nProvider'
+import { useI18n } from '../../i18n/i18nContext'
 
 const NUMBER_MIN = 1
 const NUMBER_MAX = 30

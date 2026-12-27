@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { getErrorMessages } from '../../services/apiClient'
 import { storeService } from '../../services/storeService'
 import { useAsyncResource } from '../../hooks/useAsyncResource'
-import { useI18n } from '../../i18n/I18nProvider'
+import { useI18n } from '../../i18n/i18nContext'
 import type { StoreEmployee, StoreResponse } from '../../types/store'
 import { Alert } from '../ui/Alert'
 import { Modal } from '../ui/Modal'
@@ -50,19 +50,6 @@ export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps
   const [copied, setCopied] = useState(false)
   const [removingId, setRemovingId] = useState<string | null>(null)
   const [removeError, setRemoveError] = useState<string | null>(null)
-
-  // Reset transient state when a different store is opened.
-  useEffect(() => {
-    setMode('create')
-    setFirstName('')
-    setLastName('')
-    setEmail('')
-    setPassword('')
-    setAddErrors(null)
-    setCreated(null)
-    setCopied(false)
-    setRemoveError(null)
-  }, [storeId])
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

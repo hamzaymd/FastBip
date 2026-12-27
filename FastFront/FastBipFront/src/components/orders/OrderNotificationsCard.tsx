@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { getErrorMessage } from '../../services/apiClient'
-import { useI18n } from '../../i18n/I18nProvider'
+import { useI18n } from '../../i18n/i18nContext'
 import { pushService } from '../../services/pushService'
 import { Alert } from '../ui/Alert'
 import { IosInstallSheet } from '../notifications/IosInstallSheet'
@@ -20,29 +20,34 @@ const IOS_HINT =
  */
 export function OrderNotificationsCard({ token, active }: Props) {
   const { t } = useI18n()
-  const [supported, setSupported] = useState(true)
-  const [blocked, setBlocked] = useState(false)
-  // iPhone in a Safari tab: Apple only allows push from the Home Screen app.
-  const [needsInstall, setNeedsInstall] = useState(false)
-  const [iosTooOld, setIosTooOld] = useState(false)
+
+  // Browser capabilities do not change during the page's life: read them once
+  // when the component first renders instead of syncing them from an effect.
+  const [environment] = useState(() => {
+    // iPhone in a Safari tab: Apple only allows push from the Home Screen app.
+    const inSafariTab = pushService.needsHomeScreenInstall()
+    const version = pushService.iosSystemVersion()
+
+    return {
+      supported: pushService.isSupported(),
+      blocked: 'Notification' in window && Notification.permission === 'denied',
+      needsInstall: inSafariTab && (version == null || version >= 16.4),
+      iosTooOld: inSafariTab && version != null && version < 16.4,
+    }
+  })
+  const { supported, blocked, needsInstall, iosTooOld } = environment
   const [sheetOpen, setSheetOpen] = useState(false)
-  const [on, setOn] = useState(false)
+  const [on, setOn] = useState(() => pushService.hasOrderPush(token))
+  const [lastToken, setLastToken] = useState(token)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  useEffect(() => {
-    setSupported(pushService.isSupported())
-    setBlocked(
-      'Notification' in window && Notification.permission === 'denied',
-    )
-    const inSafariTab = pushService.needsHomeScreenInstall()
-    const version = pushService.iosSystemVersion()
-
-    setNeedsInstall(inSafariTab && (version == null || version >= 16.4))
-    setIosTooOld(inSafariTab && version != null && version < 16.4)
+  // The tracking page can switch to another order without a full reload.
+  if (lastToken !== token) {
+    setLastToken(token)
     setOn(pushService.hasOrderPush(token))
-  }, [token])
+  }
 
   if (!active) return null
 

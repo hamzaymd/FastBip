@@ -122,6 +122,15 @@ namespace FastBip.Data
                 order.Property(x => x.CustomerToken).HasMaxLength(64);
                 order.Property(x => x.CustomerTokenHash).HasMaxLength(64);
                 order.HasIndex(x => x.CustomerTokenHash);
+
+                // One live order per number at a store. Two staff can tap the
+                // same number at once; the database decides the winner so both
+                // rows can never be stored. Completed and cancelled numbers are
+                // free again, so the index only covers the active states
+                // (Pending = 0, Ready = 1, Preparing = 3).
+                order.HasIndex(x => new { x.StoreId, x.OrderNumber })
+                    .IsUnique()
+                    .HasFilter("\"Status\" IN (0, 1, 3)");
             });
 
             // ── Store ──────────────────────────────────────────────────

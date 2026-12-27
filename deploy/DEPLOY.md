@@ -1,7 +1,9 @@
 # Deploying FastBip (app mode, PostgreSQL) to a VPS
 
 Three containers: the API + built SPA (`app`), PostgreSQL (`postgres`) and
-Caddy, which terminates HTTPS for the subdomain and proxies to the app.
+Caddy, which terminates HTTPS for the subdomain and proxies to the app. Caddy
+reads `deploy/Caddyfile` and obtains the certificate for `APP_HOST`
+automatically.
 
 The repository's root `Dockerfile` is shared with the portfolio demo. Here it is
 built with `VITE_DEMO_MODE=false` and every `Demo__*` / SQLite value is
@@ -73,10 +75,24 @@ A successful reset ends every existing session at once: refresh tokens are
 revoked and old access tokens are rejected on their next request. Access tokens
 normally last 15 minutes (`Jwt:ExpirationInMinutes`).
 
+### Preflight check (required before start)
+
+```bash
+chmod 600 .env
+./preflight.sh
+```
+
+`preflight.sh` checks permissions, all required variables, placeholders, key
+formats, SMTP settings and connection-string consistency without printing
+secret values. It must print `Preflight result: READY`. Use
+`./preflight.sh --allow-no-email` only when password reset is intentionally off.
+See `FASTBIP_DEPLOYMENT_GUIDE.md` for the full secure deployment checklist.
+
 ## 4. Start it
 
 ```bash
 docker compose up -d --build
+docker compose logs -f caddy   # must show 'certificate obtained successfully'
 docker compose logs -f app
 ```
 
@@ -87,7 +103,7 @@ a minute after PostgreSQL reports healthy.
 
 ```bash
 curl -i https://<APP_HOST>/health          # 200 Healthy once the DB answers
-docker compose ps                          # all three services Up
+docker compose ps                          # app (healthy), caddy, postgres Up
 ```
 
 Then open `https://<APP_HOST>`, register a workspace, and create an order to see
@@ -106,11 +122,18 @@ you mean to start from an empty database.
 
 ## Using an existing reverse proxy or managed PostgreSQL
 
-- **Ports 80/443 already taken** (for example by the portfolio's nginx): drop the
-  `caddy` service and its `ports:` from `docker-compose.yml`, change `app` from
-  `expose: 8080` to `ports: ["127.0.0.1:8080:8080"]`, and add an nginx `server`
-  block for the subdomain with `proxy_pass http://127.0.0.1:8080;` plus the usual
-  `proxy_set_header Host $host;` — TLS then stays with whatever already owns 443.
+- **Ports 80/443 already taken** (for example by the portfolio's nginx): use the
+  `docker-compose.nginx.yml` override and start only `postgres` and `app`; do not
+  start `caddy`. The override publishes the app on `127.0.0.1:8084`. Add an nginx
+  `server` block for the subdomain with `proxy_pass http://127.0.0.1:8084;`,
+  `proxy_set_header Host $host;`, `proxy_set_header X-Real-IP $remote_addr;`,
+  `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` and
+  `proxy_set_header X-Forwarded-Proto $scheme;` — TLS then stays with whatever
+  already owns 443.
+
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.nginx.yml up -d --build postgres app
+  ```
 - **Managed PostgreSQL**: delete the `postgres` service and its volume, remove
   the `depends_on` block from `app`, and set `CONNECTION_STRING` to that server
   (usually with `SSL Mode=Require`).
@@ -171,8 +194,9 @@ ssh -L 15432:127.0.0.1:15432 user@vps   # after adding the local override there,
 
 These are acceptable for a test deployment; none of them affect normal use.
 
-- **Data Protection keys live inside the container.** Password-reset and
-  email-confirmation tokens issued before a redeploy stop working afterwards.
+- **Data Protection keys live in the `dataprotection-keys` Docker volume.**
+  Password-reset links survive a normal redeploy. Deleting the volume (for
+  example `docker compose down -v`) invalidates reset links issued before it.
   Access tokens (JWT) and refresh tokens (hashed in the database) are unaffected.
 - **The access-token blacklist is in memory.** Logging out blacklists the token's
   `jti` immediately, but a container restart clears that list, so a token that was
@@ -189,38 +213,60 @@ These are acceptable for a test deployment; none of them affect normal use.
 
 ## Backups
 
-`deploy/backup.sh` dumps the database from the running stack and keeps the last
-`KEEP_DAYS` archives (14 by default). It writes to `deploy/backups/`, which is
-gitignored, and it deletes a half-written dump when `pg_dump` fails.
+`deploy/backup.sh` dumps PostgreSQL from the running stack (`--clean --if-exists`),
+checks the size and gzip integrity, keeps the last `KEEP_DAYS` archives (14 by
+default) in `deploy/backups/` (gitignored), and copies each archive off the server
+with `rclone` to `BACKUP_REMOTE`. The off-server copy is verified after upload.
+A failed dump, upload or verification exits non-zero (the local archive is kept
+except for a bad dump); `ALLOW_LOCAL_ONLY=1` skips the remote for local tests.
+
+Set up an off-server destination with rclone (any S3-compatible / SFTP provider;
+wrap it in an rclone `crypt` remote so archives are encrypted before upload):
+
+```bash
+# on the VPS
+curl https://rclone.org/install.sh | sudo bash
+rclone config                                    # create provider remote, e.g. 'pixel'
+# create an encrypted remote 'backup-crypt' pointing at pixel:<bucket>/fastbip
+```
+
+Add to `deploy/.env`:
+
+```dotenv
+BACKUP_REMOTE=backup-crypt:fastbip-backups
+KEEP_DAYS=14
+```
+
+Install the nightly cron job (default 03:00 server time):
 
 ```bash
 cd /opt/fastbip/deploy
-./backup.sh                              # backups/fastbip-<date>.sql.gz
-BACKUP_DIR=/mnt/backups ./backup.sh      # somewhere outside the project
-KEEP_DAYS=30 ./backup.sh                 # keep a month
+sudo ./install-backup-cron.sh                    # writes /etc/cron.d/fastbip-backup
+# options: --user fastbip  --schedule "0 3 * * *"  --dry-run  --log /path/backup.log
+cat /etc/cron.d/fastbip-backup
+tail -n 20 backups/backup.log                    # after the first run
 ```
 
-Run it nightly from cron:
+Manual run and verification:
 
 ```bash
-crontab -e
-# 03:00 every day, keep the log
-0 3 * * * cd /opt/fastbip/deploy && ./backup.sh >> /var/log/fastbip-backup.log 2>&1
+cd /opt/fastbip/deploy
+./backup.sh                                      # local + off-server copy
+rclone ls backup-crypt:fastbip-backups/ | tail -5
+gunzip -c backups/fastbip-<date>.sql.gz | grep -c 'CREATE TABLE'   # sanity check
 ```
 
-Check that a dump is usable, not just that the file exists:
+Restore into an isolated database first (the dump also drops existing tables):
 
 ```bash
-# should list the tables (AspNetUsers, Orders, Stores, ...)
-gunzip -c backups/fastbip-2026-12-14_0300.sql.gz | grep 'CREATE TABLE'
+docker compose exec -T postgres psql -U fastbip -d postgres \
+  -c 'CREATE DATABASE "FastBipRestoreTest";'
+gunzip -c backups/fastbip-<date>.sql.gz \
+  | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U fastbip -d FastBipRestoreTest
+# compare row counts, then:
+docker compose exec -T postgres psql -U fastbip -d postgres -c 'DROP DATABASE "FastBipRestoreTest";'
 ```
 
-Restore into an empty database (the dump also drops existing tables):
-
-```bash
-gunzip -c backups/fastbip-2026-12-14_0300.sql.gz \
-  | docker compose exec -T postgres psql -U fastbip -d FastBip
-```
-
-A backup on the same disk is not a backup. Copy the folder off the server, for
-example with `rclone` or `scp`, and test a restore once before you trust it.
+A backup on the same disk is not a backup. Monitor the backup log for failures
+and confirm off-server copies regularly. Full restore and verification steps are
+in `FASTBIP_DEPLOYMENT_GUIDE.md` section 8.

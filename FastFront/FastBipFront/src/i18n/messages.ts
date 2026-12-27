@@ -1427,7 +1427,7 @@ export function translateServerMessage(language: Language, raw: string): string 
   if (language === 'en' || !raw) return raw
 
   // ASP.NET ArgumentException appends " (Parameter 'dto')" to the message.
-  const text = raw.replace(/\s*\(Parameter '[^']*\'\)\s*$/, '').trim()
+  const text = raw.replace(/\s*\(Parameter '[^']*'\)\s*$/, '').trim()
   const ui = TABLES[language]
   const server = language === 'fr' ? serverFr : serverAr
 

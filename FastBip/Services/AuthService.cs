@@ -111,6 +111,19 @@ namespace FastBip.Services
                     return attach;
                 }
             }
+            catch (DbUpdateException)
+            {
+                // Two signups picked the same workspace name at the same moment:
+                // the unique index decides, and the loser gets the same 400 as the
+                // sequential check above instead of a 500.
+                var entry = _context.Entry(tenant);
+                if (entry.State == EntityState.Added) entry.State = EntityState.Detached;
+
+                await _userManager.DeleteAsync(user);
+
+                throw new BadRequestException(
+                    "A workspace with that name already exists. Choose another business name.");
+            }
             catch
             {
                 // A role that was never seeded, or any other failure, must not
@@ -163,14 +176,16 @@ namespace FastBip.Services
             if (user is null)
                 throw new InvalidCredentialsException("Invalid credentials.");
 
-            if (user.IsDeactivated)
-                throw new InvalidCredentialsException("This account has been banned.");
-
             var result = await _signInManager.CheckPasswordSignInAsync(
                 user, loginDTO.Password, lockoutOnFailure: true);
 
+            // Check the password first so an anonymous caller cannot learn that an
+            // address belongs to a banned account without knowing its password.
             if (!result.Succeeded)
                 throw new InvalidCredentialsException("Invalid credentials.");
+
+            if (user.IsDeactivated)
+                throw new InvalidCredentialsException("This account has been banned.");
 
             // No write here: signing in is a read, and a save per login put a
             // row lock on the hot path for a flag nothing reads.
@@ -231,11 +246,13 @@ namespace FastBip.Services
             if (!await _refreshTokens.ValidateRefreshTokenAsync(refreshToken, user))
                 return null;
 
+            // Rotation: the presented token is single-use. Consume it atomically
+            // before issuing anything, so a concurrent replay of the same token
+            // loses and cannot mint a second session.
+            if (!await _refreshTokens.TryConsumeRefreshTokenAsync(refreshToken, user.Id))
+                return null;
+
             var accessToken = await _jwtTokenService.GenerateTokenAsync(user);
-
-            // Rotation: the presented token is single-use.
-            await _refreshTokens.RevokeRefreshTokenAsync(refreshToken);
-
             var newRefreshToken = await _refreshTokens.GenerateRefreshTokenAsync(user);
 
             return new AuthTokensDTO

@@ -205,6 +205,42 @@ public sealed class PushNotificationQueueTests : IDisposable
         Assert.Equal("Order #1 is ready", delivered.For(null).Title);
     }
 
+    [Fact]
+    public async Task ProcessDueAsync_RecoversARowLeftClaimedByAnInterruptedWorker()
+    {
+        var orderId = Guid.NewGuid();
+
+        await using (var context = _fixture.CreateContext())
+        {
+            // A worker claimed the batch and died before finishing: the row sits
+            // with NextAttemptAt two minutes in the future (the claim window).
+            context.PushOutbox.Add(new PushOutboxItem
+            {
+                OrderId = orderId,
+                Title = ReadyAlert.Title,
+                Body = ReadyAlert.Body,
+                Url = ReadyAlert.Url,
+                Tag = ReadyAlert.Tag,
+                NextAttemptAt = DateTime.UtcNow.AddMinutes(2)
+            });
+            await context.SaveChangesAsync();
+        }
+
+        // Nobody else is alive to release the claim, so the pass leaves it alone.
+        Assert.False(await _fixture.Queue.ProcessDueAsync(CancellationToken.None));
+        Assert.Empty(_fixture.Push.Calls);
+
+        // After the claim window the same row is picked up and delivered.
+        var item = await ReadAsync(orderId);
+        await MakeDueAsync(item.Id);
+
+        await _fixture.Queue.ProcessDueAsync(CancellationToken.None);
+
+        var delivered = await ReadAsync(orderId);
+        Assert.NotNull(delivered.CompletedAt);
+        Assert.Single(_fixture.Push.Calls);
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────
 
     private async Task<PushOutboxItem> ReadAsync(Guid orderId)

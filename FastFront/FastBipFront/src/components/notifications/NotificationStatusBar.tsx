@@ -4,7 +4,7 @@ import { pushService } from '../../services/pushService'
 import type { PushState, PushStatus } from '../../services/pushService'
 import { playChime, startAlarm } from '../../services/alarmSound'
 import { IosInstallSheet } from './IosInstallSheet'
-import { useI18n } from '../../i18n/I18nProvider'
+import { useI18n } from '../../i18n/i18nContext'
 
 interface Props {
   /** Customer tracking page: the order token authorizes this one device. */
@@ -73,7 +73,9 @@ export function NotificationStatusBar({ orderToken }: Props) {
     .join('\n')
 
   useEffect(() => {
-    void refresh()
+    // Load once on mount, after the first paint.
+    const timer = window.setTimeout(() => void refresh(), 0)
+    return () => window.clearTimeout(timer)
   }, [refresh])
 
   useEffect(() => {

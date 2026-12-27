@@ -45,7 +45,16 @@ namespace FastBip.Services
             };
 
             _context.Stores.Add(store);
-            await _context.SaveChangesAsync();
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                throw new BadRequestException(
+                    "A store with that name already exists in your workspace.");
+            }
 
             return new StoreResponseDTO
             {
@@ -96,6 +105,12 @@ namespace FastBip.Services
                 var user = await _userManager.FindByIdAsync(userId);
                 if (user is null || !user.TenantId.HasValue) return null;
                 query = query.Where(s => s.TenantId == user.TenantId.Value);
+
+                if (await IsEmployeeOnlyAsync(user))
+                {
+                    query = query.Where(s =>
+                        s.Employees.Any(e => e.UserId == userId));
+                }
             }
 
             return await query
@@ -468,9 +483,26 @@ namespace FastBip.Services
                 var requester = await _userManager.FindByIdAsync(requesterId);
                 if (requester is null || !requester.TenantId.HasValue) return null;
                 query = query.Where(s => s.TenantId == requester.TenantId.Value);
+
+                // Staff only reach the stores they are assigned to, exactly like
+                // the order board and the dashboard.
+                if (await IsEmployeeOnlyAsync(requester))
+                {
+                    query = query.Where(s =>
+                        s.Employees.Any(e => e.UserId == requesterId));
+                }
             }
 
             return await query.FirstOrDefaultAsync();
+        }
+
+        private async Task<bool> IsEmployeeOnlyAsync(AppUser user)
+        {
+            var roles = await _userManager.GetRolesAsync(user);
+
+            return roles.Contains("Employee")
+                && !roles.Contains("Client")
+                && !roles.Contains("Admin");
         }
     }
 }

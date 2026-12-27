@@ -194,10 +194,22 @@ namespace FastBip.Services
                 if (!removeResult.Succeeded) return false;
             }
 
-            if (currentRoles.Contains(newRole)) return true;
+            if (!currentRoles.Contains(newRole))
+            {
+                var addResult = await _userManager.AddToRoleAsync(user, newRole);
+                if (!addResult.Succeeded) return false;
+            }
 
-            var addResult = await _userManager.AddToRoleAsync(user, newRole);
-            return addResult.Succeeded;
+            // The role claim lives in the access token. Bump the per-user version so
+            // a demoted (or promoted) user cannot keep the old role for 15 minutes;
+            // the browser refreshes its token on the next 401 and gets the new claim.
+            await _context.Users
+                .Where(candidate => candidate.Id == userId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(
+                    candidate => candidate.AccessTokenVersion,
+                    candidate => candidate.AccessTokenVersion + 1));
+
+            return true;
         }
 
         public async Task<string?> GetUserRole(string userId)

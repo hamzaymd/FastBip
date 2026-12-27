@@ -1,4 +1,4 @@
-# Local testing only — no domain, no TLS.
+# Local testing only — no domain, no TLS, no Caddy.
 # App: http://localhost:8084
 # PostgreSQL: localhost:15432
 
@@ -7,6 +7,8 @@ services:
     environment:
       Frontend__BaseUrl: http://localhost:8084
       Cors__AllowedOrigins__0: http://localhost:8084
+    ports:
+      - "127.0.0.1:8084:8080"
 
   postgres:
     ports:

@@ -167,6 +167,40 @@ public sealed class OrderServiceTests : IDisposable
         await Assert.ThrowsAsync<BadRequestException>(() => CreateOrderAsync(store, "12"));
     }
 
+    [Fact]
+    public async Task ActiveOrderNumber_IsEnforcedByTheDatabaseUnderConcurrency()
+    {
+        var store = await TestData.SeedStoreAsync(_fixture.Context);
+        var first = await CreateOrderAsync(store, "12");
+
+        // Two staff taps at the same instant: both pass the pre-check, so the
+        // filtered unique index must reject the second live row.
+        await using (var context = _fixture.Database.CreateContext())
+        {
+            context.Orders.Add(new Order
+            {
+                Id = Guid.NewGuid(),
+                StoreId = store.Id,
+                OrderNumber = "12",
+                Status = OrderStatus.Pending,
+                CustomerToken = "duplicate-token",
+                CustomerTokenHash = TestData.TokenHash("duplicate-token"),
+                CreatedAt = DateTime.UtcNow,
+                ExpiresAt = DateTime.UtcNow.AddHours(24)
+            });
+
+            await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
+        }
+
+        // Once the first order is completed the number is free again: the index
+        // only covers live orders (Pending, Ready, Preparing).
+        await _fixture.Service.ChangeStatusAsync(first.Id, OrderStatus.Ready, ActorId, isAdmin: true);
+        await _fixture.Service.ChangeStatusAsync(first.Id, OrderStatus.Completed, ActorId, isAdmin: true);
+
+        var reused = await CreateOrderAsync(store, "12");
+        Assert.NotEqual(first.Id, reused.Id);
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────
 
     private Task<OrderResponseDTO> CreateOrderAsync(Store store, string number) =>

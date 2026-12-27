@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useRouterState } from '@tanstack/react-router'
 import { useRole } from '../../hooks/useRole'
-import { useI18n } from '../../i18n/I18nProvider'
+import { useI18n } from '../../i18n/i18nContext'
 import { NotificationStatusBar } from '../notifications/NotificationStatusBar'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
@@ -16,20 +16,21 @@ export function AppShell() {
   const { isAdmin, isEmployee } = useRole()
   const { t } = useI18n()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const [menuOpen, setMenuOpen] = useState(false)
+  // Remember which path opened the drawer: navigating to another path closes
+  // it automatically, without an effect writing state on every route change.
+  const [menuOpenFor, setMenuOpenFor] = useState<string | null>(null)
+  const menuOpen = menuOpenFor === pathname
+  const closeMenu = () => setMenuOpenFor(null)
 
   const sections = useMemo(() => navigationFor({ isAdmin, isEmployee }), [isAdmin, isEmployee])
   const title = pageTitle(sections, pathname)
-
-  // A navigation should always leave the drawer behind.
-  useEffect(() => setMenuOpen(false), [pathname])
 
   // While the drawer is open, Escape closes it and the page behind stays put.
   useEffect(() => {
     if (!menuOpen) return
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false)
+      if (event.key === 'Escape') closeMenu()
     }
 
     const previousOverflow = document.body.style.overflow
@@ -40,7 +41,7 @@ export function AppShell() {
       document.body.style.overflow = previousOverflow
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [menuOpen])
+  }, [menuOpen, pathname])
 
   return (
     <div className="min-h-screen bg-base-200">
@@ -49,7 +50,7 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-h-screen flex-col lg:ps-64">
-        <Topbar title={title} onOpenMenu={() => setMenuOpen(true)} />
+        <Topbar title={title} onOpenMenu={() => setMenuOpenFor(pathname)} />
 
         <main className="fastbip-statusbar-space flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <div className="mx-auto w-full max-w-6xl">
@@ -66,7 +67,7 @@ export function AppShell() {
             type="button"
             aria-label={t('Close navigation')}
             className="fixed inset-0 z-40 bg-black/40"
-            onClick={() => setMenuOpen(false)}
+            onClick={closeMenu}
           />
           <div
             role="dialog"
@@ -74,7 +75,7 @@ export function AppShell() {
             aria-label={t('Navigation')}
             className="fastbip-panel fixed inset-y-0 start-0 z-50 w-72 max-w-[85vw] border-e border-base-300 shadow-2xl"
           >
-            <Sidebar sections={sections} onNavigate={() => setMenuOpen(false)} />
+            <Sidebar sections={sections} onNavigate={closeMenu} />
           </div>
         </div>
       )}

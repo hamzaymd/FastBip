@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getErrorMessage } from '../../services/apiClient'
-import { useI18n } from '../../i18n/I18nProvider'
+import { useI18n } from '../../i18n/i18nContext'
 import { LANGUAGES, localizeServerText } from '../../i18n/messages'
 import { pushService } from '../../services/pushService'
 import type { PushState, PushStatus } from '../../services/pushService'

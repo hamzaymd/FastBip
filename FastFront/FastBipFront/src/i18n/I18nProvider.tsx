@@ -1,20 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { translate, type Language } from './messages'
+import { I18nContext, type I18nValue } from './i18nContext'
 import { pushService } from '../services/pushService'
 
 const STORAGE_KEY = 'fastbip-language'
 const RTL_LANGUAGES: Language[] = ['ar']
-
-export interface I18nValue {
-  language: Language
-  dir: 'ltr' | 'rtl'
-  setLanguage: (language: Language) => void
-  /** Translate English source text; unknown text is returned unchanged. */
-  t: (key: string, vars?: Record<string, string | number>) => string
-}
-
-const I18nContext = createContext<I18nValue | null>(null)
 
 function isLanguage(value: string | null): value is Language {
   return value === 'en' || value === 'fr' || value === 'ar'
@@ -70,10 +61,4 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   )
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
-}
-
-export function useI18n(): I18nValue {
-  const value = useContext(I18nContext)
-  if (!value) throw new Error('useI18n must be used inside I18nProvider')
-  return value
 }

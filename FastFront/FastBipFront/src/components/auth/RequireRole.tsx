@@ -1,6 +1,6 @@
 import { Link, Outlet } from '@tanstack/react-router'
 import { useAuth } from '../../hooks/useAuth'
-import { useI18n } from '../../i18n/I18nProvider'
+import { useI18n } from '../../i18n/i18nContext'
 
 interface RequireRoleProps {
   /** The visitor needs at least one of these roles. */
