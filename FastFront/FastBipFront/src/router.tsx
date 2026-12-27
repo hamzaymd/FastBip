@@ -4,21 +4,22 @@ import { RequireAuth } from './components/auth/RequireAuth'
 import {
   AdminOnlyLayout,
   BusinessOnlyLayout,
+  DashboardRoute,
+  ProfileRoute,
   RootLayout,
   RouteError,
 } from './components/auth/RouteLayouts'
-import { DashboardPage } from './pages/DashboardPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { OrdersPage } from './pages/OrdersPage'
-import { ProfilePage } from './pages/ProfilePage'
 import { PublicOrderPage } from './pages/PublicOrderPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { BusinessPage } from './pages/BusinessPage'
 import { AdminTenantsPage } from './pages/admin/AdminTenantsPage'
 import { AdminUsersPage } from './pages/admin/AdminUsersPage'
+
 const rootRoute = createRootRoute({
   component: RootLayout,
   notFoundComponent: NotFoundPage,
@@ -74,7 +75,7 @@ const appRoute = createRoute({
 const dashboardRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/',
-  component: DashboardPage,
+  component: DashboardRoute,
 })
 
 const ordersRoute = createRoute({
@@ -86,7 +87,7 @@ const ordersRoute = createRoute({
 const profileRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/profile',
-  component: ProfilePage,
+  component: ProfileRoute,
 })
 
 /** Pathless layout for owner-only business management. */

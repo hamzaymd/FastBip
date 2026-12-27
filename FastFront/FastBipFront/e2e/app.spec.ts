@@ -20,12 +20,12 @@ async function registerAccount(request: APIRequestContext, email: string, userna
   expect(response.status()).toBe(200)
 }
 
-async function loginViaUi(page: Page, email: string, password = PASSWORD) {
+async function loginViaUi(page: Page, email: string, password = PASSWORD, expectedPath = '/') {
   await page.goto('/login')
   await page.locator('#login-identifier').fill(email)
   await page.locator('#login-password').fill(password)
   await page.locator('button[type="submit"]').click()
-  await page.waitForURL((url) => url.pathname === '/')
+  await page.waitForURL((url) => url.pathname === expectedPath)
 }
 
 test('owner signs in, takes an order, and the customer tracking page updates to Ready', async ({
@@ -132,10 +132,12 @@ test('owner onboards an employee; employee takes an order; customer tracking upd
   const customerContext = await browser.newContext()
   try {
     const staffPage = await staffContext.newPage()
-    await loginViaUi(staffPage, staffEmail, employee.temporaryPassword!)
-    await staffPage.goto('/orders')
+    await loginViaUi(staffPage, staffEmail, employee.temporaryPassword!, '/orders')
     // The Employee role sees the simplified "Order pad" wording.
     await expect(staffPage.getByRole('heading', { name: 'Order pad' })).toBeVisible()
+    // Staff have no dashboard: the home path sends them to the order pad.
+    await staffPage.goto('/')
+    await staffPage.waitForURL((url) => url.pathname === '/orders')
     const createButton = staffPage.getByRole('button', { name: 'Create order' })
     await expect(createButton).toBeEnabled()
     await createButton.click()

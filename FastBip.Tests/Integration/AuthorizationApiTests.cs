@@ -5,6 +5,7 @@ using FastBip.Data;
 using FastBip.DTOs.Auth;
 using FastBip.DTOs.Order;
 using FastBip.DTOs.Store;
+using FastBip.DTOs.Tenant;
 using FastBip.DTOs.Users;
 using FastBip.Models;
 using Microsoft.AspNetCore.Identity;
@@ -111,18 +112,107 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
 
         var employeeToken = await LoginAsync(email, EmployeePassword);
 
-        // Assigned store is reachable, the other store of the same tenant is not.
+        // Staff only list their stores; store detail and employee lists are for owners.
         Assert.Equal(HttpStatusCode.OK,
+            (await SendAsync(HttpMethod.Get, "/api/Stores", employeeToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
             (await SendAsync(HttpMethod.Get, $"/api/Stores/{assigned.Id}", employeeToken)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK,
+        Assert.Equal(HttpStatusCode.Forbidden,
             (await SendAsync(HttpMethod.Get, $"/api/Stores/{assigned.Id}/employees", employeeToken)).StatusCode);
 
-        Assert.Equal(HttpStatusCode.NotFound,
-            (await SendAsync(HttpMethod.Get, $"/api/Stores/{unassigned.Id}", employeeToken)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound,
-            (await SendAsync(HttpMethod.Get, $"/api/Stores/{unassigned.Id}/employees", employeeToken)).StatusCode);
+        // The order pad still hides the unassigned store's orders.
         Assert.Equal(HttpStatusCode.NotFound,
             (await SendAsync(HttpMethod.Get, $"/api/orders?storeId={unassigned.Id}", employeeToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Employee_CanOnlyUseOrderPadEndpoints()
+    {
+        var owner = await CreateOwnerWithStoreAsync();
+        var email = NewEmail("staff");
+
+        var add = new HttpRequestMessage(
+            HttpMethod.Post, $"/api/Stores/{owner.StoreId}/employees")
+        {
+            Content = JsonContent.Create(new AddStoreEmployeeDTO
+            {
+                Email = email,
+                CreateAccount = true,
+                FirstName = "Sam",
+                LastName = "Shift",
+                Password = EmployeePassword
+            })
+        };
+        add.Headers.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(add)).StatusCode);
+
+        var employeeToken = await LoginAsync(email, EmployeePassword);
+
+        // Every page outside the order pad is closed to staff tokens.
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsync(HttpMethod.Get, "/api/dashboard/summary", employeeToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsync(HttpMethod.Get, $"/api/Stores/{owner.StoreId}", employeeToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsync(HttpMethod.Get, $"/api/Stores/{owner.StoreId}/employees", employeeToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsync(HttpMethod.Get, "/api/Tenants/mine", employeeToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsync(HttpMethod.Get, "/api/User/getUsers", employeeToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsync(HttpMethod.Get, $"/api/User/{owner.UserId}", employeeToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsync(HttpMethod.Post, "/api/push/test", employeeToken)).StatusCode);
+
+        var updateProfile = new HttpRequestMessage(HttpMethod.Put, "/api/User/updateProfile")
+        {
+            Content = JsonContent.Create(new UpdateProfileDTO
+            {
+                FirstName = "Sam",
+                LastName = "Shift"
+            })
+        };
+        updateProfile.Headers.Authorization = new AuthenticationHeaderValue("Bearer", employeeToken);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(updateProfile)).StatusCode);
+
+        var createTenant = new HttpRequestMessage(HttpMethod.Post, "/api/Tenants/self")
+        {
+            Content = JsonContent.Create(new AddTenantDTO { Name = "Sneaky" })
+        };
+        createTenant.Headers.Authorization = new AuthenticationHeaderValue("Bearer", employeeToken);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(createTenant)).StatusCode);
+
+        // Everything the Orders page needs still works.
+        var stores = await GetAsync<List<StoreResponseDTO>>("/api/Stores", employeeToken);
+        Assert.Contains(stores, store => store.Id == owner.StoreId);
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsync(HttpMethod.Get, $"/api/orders?storeId={owner.StoreId}", employeeToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsync(HttpMethod.Get, $"/api/orders/available?storeId={owner.StoreId}", employeeToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsync(HttpMethod.Get, "/api/push/status", employeeToken)).StatusCode);
+
+        var order = await CreateOrderAsync(employeeToken, owner.StoreId, "1");
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsync(HttpMethod.Patch, $"/api/orders/{order.Id}/preparing", employeeToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsync(HttpMethod.Patch, $"/api/orders/{order.Id}/ready", employeeToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsync(HttpMethod.Patch, $"/api/orders/{order.Id}/complete", employeeToken)).StatusCode);
+
+        // The password window on the Orders page uses this endpoint.
+        var changePassword = new HttpRequestMessage(HttpMethod.Put, "/api/User/changePassword")
+        {
+            Content = JsonContent.Create(new ChangePasswordDTO
+            {
+                CurrentPassword = EmployeePassword,
+                NewPassword = "EmployeeNew!2026",
+                ConfirmNewPassword = "EmployeeNew!2026"
+            })
+        };
+        changePassword.Headers.Authorization = new AuthenticationHeaderValue("Bearer", employeeToken);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(changePassword)).StatusCode);
     }
 
     [Fact]

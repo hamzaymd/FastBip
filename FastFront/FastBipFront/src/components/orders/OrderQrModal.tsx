@@ -47,7 +47,7 @@ export function OrderQrModal({ order, onClose }: OrderQrModalProps) {
 
           {order.customerUrl ? (
             <>
-              <OrderQrCode value={order.customerUrl} />
+              <OrderQrCode value={order.customerUrl} size={240} />
 
               <div className="flex gap-2">
                 <input

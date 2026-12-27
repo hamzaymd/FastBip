@@ -33,7 +33,7 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="card w-full max-w-lg bg-base-100 shadow-xl">
+      <div className="card max-h-[90vh] w-full max-w-lg overflow-y-auto bg-base-100 shadow-xl">
         <div className="card-body gap-4">
           <div className="flex items-start justify-between gap-4">
             <h2 className="card-title text-lg">{title}</h2>

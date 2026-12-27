@@ -7,7 +7,7 @@ namespace FastBip.Controllers;
 
 [ApiController]
 [Route("api/dashboard")]
-[Authorize]
+[Authorize(Roles = "Admin,Client")]
 public class DashboardController : ControllerBase
 {
     private readonly IDashboardService _dashboardService;

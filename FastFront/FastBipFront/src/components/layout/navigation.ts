@@ -32,17 +32,17 @@ interface RoleFlags {
  * not see business or platform sections at all.
  */
 export function navigationFor({ isAdmin, isEmployee }: RoleFlags): NavSection[] {
-  const workspace: NavItem[] = isEmployee
-    ? [
-        { to: '/', label: 'Dashboard', icon: 'home' },
-        { to: '/orders', label: 'Orders', icon: 'orders' },
-      ]
-    : [
-        { to: '/', label: 'Dashboard', icon: 'home' },
-        { to: '/orders', label: 'Orders', icon: 'orders' },
-        // The workspace and its stores share one page.
-        { to: '/stores', label: 'Business', icon: 'business' },
-      ]
+  // Staff (employees) work on the order pad only; they have no other pages.
+  if (isEmployee) {
+    return [{ title: 'Workspace', items: [{ to: '/orders', label: 'Orders', icon: 'orders' }] }]
+  }
+
+  const workspace: NavItem[] = [
+    { to: '/', label: 'Dashboard', icon: 'home' },
+    { to: '/orders', label: 'Orders', icon: 'orders' },
+    // The workspace and its stores share one page.
+    { to: '/stores', label: 'Business', icon: 'business' },
+  ]
 
   const sections: NavSection[] = [
     { title: 'Workspace', items: workspace },

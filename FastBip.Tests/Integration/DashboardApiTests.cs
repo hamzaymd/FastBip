@@ -14,9 +14,9 @@ using Xunit;
 namespace FastBip.Tests.Integration;
 
 /// <summary>
-/// The dashboard is the first screen a user sees, so its numbers must match the
-/// order board exactly and must never widen a user's scope: staff only see the
-/// stores they are assigned to.
+/// The dashboard is the first screen an owner sees, so its numbers must match the
+/// order board exactly and must never widen a user's scope. Staff (employees)
+/// have no dashboard page, so the API rejects their tokens.
 /// </summary>
 public sealed class DashboardApiTests : IClassFixture<FastBipApiFactory>
 {
@@ -81,19 +81,14 @@ public sealed class DashboardApiTests : IClassFixture<FastBipApiFactory>
     }
 
     [Fact]
-    public async Task Employee_OnlySeesTheStoreTheyAreAssignedTo()
+    public async Task Employee_IsBlockedFromDashboard()
     {
         var owner = await CreateOwnerAsync();
-        var assigned = await CreateStoreAsync(owner.Token, "Counter");
-        await GrantProPlanAsync(assigned.TenantId);
-        var other = await CreateStoreAsync(owner.Token, "Back office");
-
-        await CreateOrderAsync(owner.Token, assigned.Id, "1");
-        await CreateOrderAsync(owner.Token, other.Id, "1");
+        var store = await CreateStoreAsync(owner.Token, "Counter");
 
         var email = $"staff{Guid.NewGuid().ToString("N")[..8]}@example.test";
 
-        var add = new HttpRequestMessage(HttpMethod.Post, $"/api/Stores/{assigned.Id}/employees")
+        var add = new HttpRequestMessage(HttpMethod.Post, $"/api/Stores/{store.Id}/employees")
         {
             Content = JsonContent.Create(new AddStoreEmployeeDTO
             {
@@ -108,13 +103,12 @@ public sealed class DashboardApiTests : IClassFixture<FastBipApiFactory>
         Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(add)).StatusCode);
 
         var employeeToken = await LoginAsync(email, EmployeePassword);
-        var summary = await GetSummaryAsync(employeeToken);
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/dashboard/summary");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", employeeToken);
 
-        Assert.Equal("My stores", summary.Scope);
-        Assert.Single(summary.Stores);
-        Assert.Equal(assigned.Id, summary.Stores[0].StoreId);
-        Assert.Equal(1, summary.OrdersInWindow);
-        Assert.All(summary.ActiveOrders, order => Assert.Equal(assigned.Id, order.StoreId));
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]

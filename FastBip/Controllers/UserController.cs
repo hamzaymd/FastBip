@@ -39,8 +39,9 @@ public class UserController : ControllerBase
         return Ok(user);
     }
 
-    // PUT: api/User/updateProfile
+    // PUT: api/User/updateProfile — staff (employees) have no profile page.
     [HttpPut("updateProfile")]
+    [Authorize(Roles = "Admin,Client")]
     public async Task<ActionResult<UserResponseDTO>> UpdateMyProfile(
         [FromBody] UpdateProfileDTO dto)
     {
@@ -63,7 +64,8 @@ public class UserController : ControllerBase
         return user is null ? NotFound() : Ok(user);
     }
 
-    // PUT: api/User/changePassword
+    // PUT: api/User/changePassword — every signed-in role, including staff,
+    // because employees change their temporary password from the Orders page.
     [HttpPut("changePassword")]
     public async Task<IActionResult> ChangePasswordAsync([FromBody] ChangePasswordDTO dto)
     {

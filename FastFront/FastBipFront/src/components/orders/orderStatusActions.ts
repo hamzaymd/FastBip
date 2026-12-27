@@ -11,17 +11,17 @@ export function actionsForStatus(status: OrderStatus): StatusAction[] {
   switch (status) {
     case 'Pending':
       return [
-        { target: 'Preparing', label: 'Preparing', className: 'btn-info btn-outline' },
-        { target: 'Ready', label: 'Mark ready', className: 'btn-success btn-outline' },
-        { target: 'Cancelled', label: 'Cancel', className: 'btn-error btn-outline' },
+        { target: 'Preparing', label: 'Preparing', className: 'btn-info' },
+        { target: 'Ready', label: 'Mark ready', className: 'btn-success' },
+        { target: 'Cancelled', label: 'Cancel', className: 'btn-error' },
       ]
     case 'Preparing':
       return [
-        { target: 'Ready', label: 'Mark ready', className: 'btn-success btn-outline' },
-        { target: 'Cancelled', label: 'Cancel', className: 'btn-error btn-outline' },
+        { target: 'Ready', label: 'Mark ready', className: 'btn-success' },
+        { target: 'Cancelled', label: 'Cancel', className: 'btn-error' },
       ]
     case 'Ready':
-      return [{ target: 'Completed', label: 'Completed', className: 'btn-neutral btn-outline' }]
+      return [{ target: 'Completed', label: 'Completed', className: 'btn-neutral' }]
     default:
       return []
   }

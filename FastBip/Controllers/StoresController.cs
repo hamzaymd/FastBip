@@ -25,6 +25,7 @@ public class StoresController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [Authorize(Roles = "Admin,Client")]
     public async Task<IActionResult> GetById(Guid id)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -64,6 +65,7 @@ public class StoresController : ControllerBase
     // ─── Employees ───────────────────────────────────────────────
 
     [HttpGet("{id:guid}/employees")]
+    [Authorize(Roles = "Admin,Client")]
     public async Task<IActionResult> GetEmployees(Guid id)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);

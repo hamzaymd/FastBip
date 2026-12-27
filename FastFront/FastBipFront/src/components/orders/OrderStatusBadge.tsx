@@ -11,5 +11,9 @@ const STATUS_CLASS: Record<string, string> = {
 export function OrderStatusBadge({ status }: { status: string }) {
   const { t } = useI18n()
 
-  return <span className={`badge ${STATUS_CLASS[status] ?? 'badge-ghost'}`}>{t(status)}</span>
+  return (
+    <span className={`badge badge-md font-semibold ${STATUS_CLASS[status] ?? 'badge-ghost'}`}>
+      {t(status)}
+    </span>
+  )
 }

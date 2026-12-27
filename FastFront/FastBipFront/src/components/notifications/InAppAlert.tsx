@@ -8,6 +8,8 @@ import {
 } from '../../services/inAppAlerts'
 
 interface Alert {
+  /** Unique per alert so the banner remounts and its animations restart. */
+  id: number
   title: string
   body: string
   url: string
@@ -37,7 +39,7 @@ function BellIcon() {
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="h-5 w-5"
+      className="h-6 w-6"
       aria-hidden="true"
     >
       <path d="M18 8a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7" />
@@ -47,11 +49,11 @@ function BellIcon() {
 }
 
 /**
- * A push that arrives while the page is in the foreground is usually hidden
- * behind the tab or the home-screen app. The service worker forwards every push
- * to its open windows, and pages raise the same banner for events they only
- * discover when they are opened. The banner slides in, shakes, glows, flashes
- * the tab title, vibrates and rings a looping alarm until it is dismissed.
+ * A push that arrives while the page is open is usually hidden behind the tab
+ * or the home-screen app. The service worker forwards every push to its open
+ * windows, and pages raise the same banner for events they only discover when
+ * they are opened. The banner drops in, wobbles, glows, flashes the tab title,
+ * vibrates and rings a looping alarm until it is dismissed.
  *
  * The alarm needs one earlier tap in the page (browsers refuse audio before a
  * gesture), so the first interaction unlocks it.
@@ -60,10 +62,9 @@ export function InAppAlert() {
   const { t } = useI18n()
   const [alert, setAlert] = useState<Alert | null>(null)
   const lastShown = useRef({ key: '', at: 0 })
+  const nextId = useRef(0)
 
   const show = useCallback((message: Partial<InAppAlertInput>) => {
-    if (document.visibilityState !== 'visible') return
-
     const title = message.title || 'FastBip'
     const url = message.url || '/'
     const key = `${title}|${url}`
@@ -74,7 +75,9 @@ export function InAppAlert() {
     }
 
     lastShown.current = { key, at: now }
+    nextId.current += 1
     setAlert({
+      id: nextId.current,
       title,
       body: message.body || t('You have a new order update.'),
       url,
@@ -96,7 +99,12 @@ export function InAppAlert() {
   }, [])
 
   useEffect(() => {
-    if (!('serviceWorker' in navigator)) return
+    const onPageAlert = (event: Event) => {
+      const detail = (event as CustomEvent<Partial<InAppAlertInput>>).detail
+      if (detail) show(detail)
+    }
+
+    window.addEventListener(IN_APP_ALERT_EVENT, onPageAlert)
 
     const onMessage = (event: MessageEvent) => {
       const data = event.data as { type?: string; payload?: Partial<InAppAlertInput> } | null
@@ -105,17 +113,15 @@ export function InAppAlert() {
       show(data.payload ?? {})
     }
 
-    const onPageAlert = (event: Event) => {
-      const detail = (event as CustomEvent<Partial<InAppAlertInput>>).detail
-      if (detail) show(detail)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', onMessage)
     }
 
-    navigator.serviceWorker.addEventListener('message', onMessage)
-    window.addEventListener(IN_APP_ALERT_EVENT, onPageAlert)
-
     return () => {
-      navigator.serviceWorker.removeEventListener('message', onMessage)
       window.removeEventListener(IN_APP_ALERT_EVENT, onPageAlert)
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', onMessage)
+      }
     }
   }, [show])
 
@@ -188,39 +194,64 @@ export function InAppAlert() {
   return (
     <>
       {/* Pulsing red frame around the viewport: impossible to miss. */}
-      <div className="fastbip-alert-screen pointer-events-none fixed inset-0 z-[99]" aria-hidden="true" />
+      <div
+        key={`veil-${alert.id}`}
+        className="fastbip-alert-screen pointer-events-none fixed inset-0 z-[99]"
+        aria-hidden="true"
+      />
 
       <div className="pointer-events-none fixed inset-x-0 top-0 z-[100] flex justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        {/* key on the wrapper remounts the card for each alert, so the entrance
+            and looping animations always start again on a repeat alert. */}
         <div
+          key={alert.id}
           role="alert"
           aria-live="assertive"
-          className="fastbip-alert pointer-events-auto w-full max-w-md overflow-hidden rounded-box border-2 border-error bg-base-100 text-base-content shadow-2xl"
+          className="fastbip-alert-enter pointer-events-auto w-full max-w-md"
         >
-          <div className="fastbip-alert-stripes h-1.5 w-full" />
+          <div className="fastbip-alert-wobble overflow-hidden rounded-2xl border border-error/40 bg-base-100 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.55)]">
+            <div className="p-4 sm:p-5">
+              <div className="flex items-start gap-3.5">
+                <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-error text-error-content shadow-lg">
+                  <span className="fastbip-alert-halo absolute inset-0 rounded-2xl border-2 border-error" />
+                  <span className="fastbip-alert-bell relative inline-flex">
+                    <BellIcon />
+                  </span>
+                </span>
 
-          <div className="p-4">
-            <div className="flex items-start gap-3">
-              <span className="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-error/15 text-error">
-                <span className="fastbip-alert-ring absolute inset-0 rounded-full border-2 border-error" />
-                <BellIcon />
-              </span>
-
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{alert.title}</p>
-                <p className="mt-0.5 text-sm text-base-content/70">{alert.body}</p>
-                <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-error">
-                  {t('Sound repeats until you confirm')}
-                </p>
+                <div className="min-w-0 flex-1">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-error/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-error">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-error" />
+                    {t('New notification')}
+                  </span>
+                  <p className="mt-2 text-base font-bold leading-snug">{alert.title}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-base-content/75">
+                    {alert.body}
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <div className="mt-3 flex gap-2">
-              <button type="button" className="btn btn-error btn-sm flex-1" onClick={open}>
-                {isHere ? t('Got it') : t('Open alert')}
-              </button>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={dismiss}>
-                {t('Dismiss')}
-              </button>
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  className="btn btn-error min-h-12 flex-1 text-base font-semibold shadow-md sm:min-h-0 sm:text-sm"
+                  onClick={open}
+                >
+                  {isHere ? t('Got it') : t('Open alert')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost min-h-12 sm:min-h-0 sm:px-5"
+                  onClick={dismiss}
+                >
+                  {t('Dismiss')}
+                </button>
+              </div>
+
+              <div className="mt-3 flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-error/80">
+                <span className="fastbip-alert-progress h-1 w-10 rounded-full bg-error/40" />
+                {t('Sound repeats until you confirm')}
+              </div>
             </div>
           </div>
         </div>

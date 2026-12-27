@@ -31,6 +31,7 @@ public class TenantsController : ControllerBase
 
     // ─── Current user's tenant ───────────────────────────────────
     [HttpGet("mine")]
+    [Authorize(Roles = "Admin,Client")]
     public async Task<IActionResult> GetMine()
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -66,8 +67,9 @@ public class TenantsController : ControllerBase
         return ok ? NoContent() : BadRequest(new { message = "User not in this tenant." });
     }
 
-    // ─── Self-service: any user creates their own tenant ─────────
+    // ─── Self-service: owners create their own tenant (staff cannot) ─────
     [HttpPost("self")]
+    [Authorize(Roles = "Admin,Client")]
     public async Task<IActionResult> CreateSelf([FromBody] AddTenantDTO dto)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);

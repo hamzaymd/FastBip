@@ -124,7 +124,9 @@ public class PushController : ControllerBase
         return NoContent();
     }
 
+    // Only the Profile page sends test notifications; staff only use the status bar.
     [HttpPost("test")]
+    [Authorize(Roles = "Admin,Client")]
     public async Task<IActionResult> SendTest()
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);

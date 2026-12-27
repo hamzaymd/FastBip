@@ -105,18 +105,18 @@ export function CreateOrderForm({
       </div>
 
       <div className="rounded-box border border-base-300 bg-base-200 p-3 sm:p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-baseline gap-3">
             <span className="text-xs font-medium uppercase tracking-wide text-base-content/60">
               {t('Order number')}
             </span>
-            <span className="font-mono text-3xl font-semibold tabular-nums text-primary">
+            <span className="font-mono text-4xl font-semibold tabular-nums text-primary sm:text-3xl">
               {orderNumber || '—'}
             </span>
           </div>
           <button
             type="submit"
-            className="btn btn-primary"
+            className="btn btn-primary min-h-12 w-full text-base sm:w-auto sm:min-h-0 sm:text-sm"
             disabled={busy || !storeId || numbers.length === 0}
           >
             {busy ? <span className="loading loading-spinner loading-sm" /> : t('Create order')}

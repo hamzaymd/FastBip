@@ -33,7 +33,7 @@ export function OrderNumberPad({
 
   if (loading) {
     return (
-      <div className="grid grid-cols-6 gap-2 sm:grid-cols-10" aria-hidden="true">
+      <div className="grid grid-cols-5 gap-2 sm:grid-cols-10" aria-hidden="true">
         {CELLS.map((number) => (
           <div key={number} className="skeleton h-12 rounded-field" />
         ))}
@@ -47,7 +47,7 @@ export function OrderNumberPad({
   return (
     <div className="flex flex-col gap-3">
       <div
-        className="grid grid-cols-6 gap-2 sm:grid-cols-10"
+        className="grid grid-cols-5 gap-2 sm:grid-cols-10"
         role="group"
         aria-label={t('Order numbers 1 to 30')}
       >
@@ -59,7 +59,7 @@ export function OrderNumberPad({
             <button
               key={number}
               type="button"
-              className={`btn h-12 font-mono text-base tabular-nums ${
+              className={`btn h-12 font-mono text-lg tabular-nums sm:text-base ${
                 isSelected ? 'btn-primary' : 'btn-outline'
               } ${isAvailable ? '' : 'border-base-300 text-base-content/30 line-through'}`}
               onClick={() => onChange(String(number))}

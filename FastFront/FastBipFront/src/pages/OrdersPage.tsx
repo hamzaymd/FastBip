@@ -3,6 +3,8 @@ import { Link } from '@tanstack/react-router'
 import { getErrorMessages } from '../services/apiClient'
 import { orderService } from '../services/orderService'
 import { storeService } from '../services/storeService'
+import { userService } from '../services/userService'
+import { localizeServerText } from '../i18n/messages'
 import { useAsyncResource } from '../hooks/useAsyncResource'
 import { useRole } from '../hooks/useRole'
 import { useI18n } from '../i18n/i18nContext'
@@ -17,6 +19,8 @@ import { OrderStatusBadge } from '../components/orders/OrderStatusBadge'
 import { actionsForStatus } from '../components/orders/orderStatusActions'
 import { PageHeader } from '../components/ui/PageHeader'
 import { TableSkeleton } from '../components/ui/Skeletons'
+import { Modal } from '../components/ui/Modal'
+import { ChangePasswordForm } from '../components/profile/ChangePasswordForm'
 
 const EMPTY_STORES: StoreResponse[] = []
 const EMPTY_ORDERS: OrderListItem[] = []
@@ -24,20 +28,29 @@ const EMPTY_ORDERS: OrderListItem[] = []
 interface OrderActionsProps {
   order: OrderListItem
   busy: { orderId: string; target: OrderStatus } | null
-  size: 'xs' | 'sm'
+  size: 'xs' | 'sm' | 'md'
   className?: string
+  qrClassName?: string
   onAction: (orderId: string, target: OrderStatus) => void
   onShowQr: (orderId: string) => void
 }
 
-function OrderActions({ order, busy, size, className, onAction, onShowQr }: OrderActionsProps) {
+function OrderActions({
+  order,
+  busy,
+  size,
+  className,
+  qrClassName,
+  onAction,
+  onShowQr,
+}: OrderActionsProps) {
   const { t } = useI18n()
 
   return (
     <div className={className ?? 'flex flex-wrap gap-2'}>
       <button
         type="button"
-        className={`btn btn-ghost btn-${size}`}
+        className={`btn btn-${size} btn-secondary gap-2 font-semibold shadow-sm ${qrClassName ?? ''}`}
         onClick={() => onShowQr(order.id)}
       >
         {t('QR')}
@@ -46,7 +59,7 @@ function OrderActions({ order, busy, size, className, onAction, onShowQr }: Orde
         <button
           key={action.target}
           type="button"
-          className={`btn btn-${size} ${action.className}`}
+          className={`btn btn-${size} ${action.className} font-semibold shadow-sm`}
           onClick={() => onAction(order.id, action.target)}
           disabled={busy !== null}
         >
@@ -88,6 +101,7 @@ export function OrdersPage() {
   const [qrOrderId, setQrOrderId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState<{ orderId: string; target: OrderStatus } | null>(null)
+  const [passwordOpen, setPasswordOpen] = useState(false)
 
   // Stores arrive asynchronously: fall back to the first accessible one until
   // the user picks another (or the picked store is no longer accessible).
@@ -143,13 +157,24 @@ export function OrdersPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <PageHeader
         title={t(isEmployee ? 'Order pad' : 'Orders')}
         description={
           isEmployee
             ? t('Tap a free number between 1 and 30 to take an order, then move it through the queue.')
             : t('Create an order, show its QR to the customer and move it through the queue.')
+        }
+        actions={
+          isEmployee ? (
+            <button
+              type="button"
+              className="btn btn-outline min-h-12 sm:min-h-0"
+              onClick={() => setPasswordOpen(true)}
+            >
+              {t('Change password')}
+            </button>
+          ) : undefined
         }
       />
 
@@ -238,20 +263,28 @@ export function OrdersPage() {
             {/* Narrow screens: one card per order so the status buttons stay in view. */}
             <div className="flex flex-col gap-3 md:hidden">
               {orders.map((order) => (
-                <div key={order.id} className="rounded-box border border-base-300 p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-medium">#{order.orderNumber}</span>
+                <div
+                  key={order.id}
+                  className="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="font-mono text-2xl font-bold tabular-nums">
+                        #{order.orderNumber}
+                      </span>
+                      <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-base-content/60">
+                        <span className="truncate">{order.takenByName ?? '—'}</span>
+                        <span>{new Date(order.createdAt).toLocaleTimeString()}</span>
+                      </div>
+                    </div>
                     <OrderStatusBadge status={order.status} />
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-base-content/60">
-                    <span className="truncate">{order.takenByName ?? '—'}</span>
-                    <span>{new Date(order.createdAt).toLocaleTimeString()}</span>
                   </div>
                   <OrderActions
                     order={order}
                     busy={busy}
-                    size="sm"
-                    className="mt-3 grid grid-cols-2"
+                    size="md"
+                    className="mt-4 grid grid-cols-2 gap-2"
+                    qrClassName="col-span-2"
                     onAction={handleAction}
                     onShowQr={setQrOrderId}
                   />
@@ -305,6 +338,20 @@ export function OrdersPage() {
       </div>
 
       <OrderQrModal order={qrOrder} onClose={() => setQrOrderId(null)} />
+
+      {isEmployee && (
+        <Modal
+          open={passwordOpen}
+          title={t('Change password')}
+          onClose={() => setPasswordOpen(false)}
+        >
+          <ChangePasswordForm
+            onSubmit={async (payload) =>
+              localizeServerText((await userService.changePassword(payload)).message)
+            }
+          />
+        </Modal>
+      )}
     </div>
   )
 }

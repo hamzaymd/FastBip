@@ -44,7 +44,7 @@ export function OrderResultCard({ order, busyAction, onAction }: OrderResultCard
         </div>
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          <OrderQrCode value={order.customerUrl} />
+          <OrderQrCode value={order.customerUrl} size={224} />
 
           <div className="flex flex-1 flex-col gap-3">
             <div className="flex flex-col gap-1">
@@ -78,17 +78,17 @@ export function OrderResultCard({ order, busyAction, onAction }: OrderResultCard
         </div>
 
         {actions.length > 0 && (
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:justify-end">
             {actions.map((action) => (
               <button
                 key={action.target}
                 type="button"
-                className={`btn btn-sm ${action.className}`}
+                className={`btn min-h-12 font-semibold shadow-sm sm:min-h-0 sm:btn-sm ${action.className}`}
                 onClick={() => onAction(action.target)}
                 disabled={busyAction !== null}
               >
                 {busyAction === action.target ? (
-                  <span className="loading loading-spinner loading-xs" />
+                  <span className="loading loading-spinner loading-sm sm:loading-xs" />
                 ) : (
                   t(action.label)
                 )}

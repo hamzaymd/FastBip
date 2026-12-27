@@ -14,13 +14,13 @@ interface OrderQrCodeProps {
  */
 export function OrderQrCode({
   value,
-  size = 176,
+  size = 208,
   caption = 'Customer scans this to follow the order',
 }: OrderQrCodeProps) {
   return (
     <div className="flex flex-col items-center gap-2">
       <div
-        className="rounded-box bg-white p-3 shadow-sm"
+        className="max-w-full rounded-box bg-white p-3 shadow-md ring-1 ring-base-300"
         role="img"
         aria-label="QR code that opens the customer order tracking page"
       >

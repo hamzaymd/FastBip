@@ -1,5 +1,5 @@
 /**
- * Looping two-tone alarm built with the Web Audio API: no audio file to
+ * Looping three-note bell chime built with the Web Audio API: no audio file to
  * download, and it keeps sounding for as long as the banner is on screen.
  *
  * Browsers only start audio after a user gesture, so `unlockAlarm` is wired to
@@ -10,24 +10,23 @@
 
 type AudioContextCtor = typeof AudioContext
 
-/** One rising/falling siren burst, in seconds from the start of the burst. */
-const TONES = [
-  { frequency: 988, at: 0 },
-  { frequency: 740, at: 0.34 },
-  { frequency: 988, at: 0.68 },
-  { frequency: 740, at: 1.02 },
+/** One rising bell phrase, in seconds from the start of the phrase. */
+const PHRASE = [
+  { frequency: 659.25, at: 0 }, // E5
+  { frequency: 880, at: 0.16 }, // A5
+  { frequency: 1318.51, at: 0.32 }, // E6
 ]
 
-const TONE_SECONDS = 0.3
-const LOOP_MS = 1450
+const NOTE_SECONDS = 0.5
+const LOOP_MS = 1700
 
 /** Short rising pair of notes: "notifications are armed". */
 const CHIME = [
-  { frequency: 880, at: 0 },
-  { frequency: 1318.5, at: 0.16 },
+  { frequency: 783.99, at: 0 }, // G5
+  { frequency: 1046.5, at: 0.14 }, // C6
 ]
 
-const CHIME_SECONDS = 0.22
+const CHIME_SECONDS = 0.24
 
 let context: AudioContext | null = null
 let timer: number | null = null
@@ -61,32 +60,50 @@ export function unlockAlarm(): void {
   }
 }
 
-function burst(ctx: AudioContext): void {
-  const start = ctx.currentTime + 0.02
-
-  for (const tone of TONES) {
+/**
+ * Plays one soft bell-like note: a sine carrier plus a quieter octave for the
+ * metallic ring, with a quick attack and a long fade so it never clicks.
+ */
+function note(
+  ctx: AudioContext,
+  frequency: number,
+  at: number,
+  duration: number,
+  volume: number,
+): void {
+  for (const [ratio, level, type] of [
+    [1, volume, 'sine'],
+    [2.01, volume * 0.28, 'triangle'],
+  ] as const) {
     const oscillator = ctx.createOscillator()
     const gain = ctx.createGain()
-    const at = start + tone.at
+    const start = at + 0.015
 
-    oscillator.type = 'square'
-    oscillator.frequency.value = tone.frequency
+    oscillator.type = type
+    oscillator.frequency.value = frequency * ratio
 
-    // Short attack and tail so the square wave reads as a siren, not a click.
-    gain.gain.setValueAtTime(0.0001, at)
-    gain.gain.exponentialRampToValueAtTime(0.32, at + 0.02)
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + TONE_SECONDS)
+    gain.gain.setValueAtTime(0.0001, start)
+    gain.gain.exponentialRampToValueAtTime(level, start + 0.025)
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
 
     oscillator.connect(gain)
     gain.connect(ctx.destination)
-    oscillator.start(at)
-    oscillator.stop(at + TONE_SECONDS + 0.05)
+    oscillator.start(start)
+    oscillator.stop(start + duration + 0.05)
+  }
+}
+
+function phrase(ctx: AudioContext): void {
+  const start = ctx.currentTime
+
+  for (const tone of PHRASE) {
+    note(ctx, tone.frequency, start + tone.at, NOTE_SECONDS, 0.3)
   }
 }
 
 /**
  * One-off confirmation chime, played when this device is fully armed. It is
- * deliberately different from the siren so a working setup is recognisable.
+ * deliberately different from the alert phrase so a working setup is recognisable.
  */
 export function playChime(): void {
   const ctx = audioContext()
@@ -94,28 +111,14 @@ export function playChime(): void {
 
   unlockAlarm()
 
-  const start = ctx.currentTime + 0.02
+  const start = ctx.currentTime
 
   for (const tone of CHIME) {
-    const oscillator = ctx.createOscillator()
-    const gain = ctx.createGain()
-    const at = start + tone.at
-
-    oscillator.type = 'triangle'
-    oscillator.frequency.value = tone.frequency
-
-    gain.gain.setValueAtTime(0.0001, at)
-    gain.gain.exponentialRampToValueAtTime(0.25, at + 0.02)
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + CHIME_SECONDS)
-
-    oscillator.connect(gain)
-    gain.connect(ctx.destination)
-    oscillator.start(at)
-    oscillator.stop(at + CHIME_SECONDS + 0.05)
+    note(ctx, tone.frequency, start + tone.at, CHIME_SECONDS, 0.22)
   }
 }
 
-/** Starts the siren and returns the function that stops it. */
+/** Starts the alert chime and returns the function that stops it. */
 export function startAlarm(): () => void {
   const ctx = audioContext()
   if (!ctx) return stopAlarm
@@ -125,11 +128,11 @@ export function startAlarm(): () => void {
   if (timer !== null) window.clearInterval(timer)
 
   ringing = true
-  burst(ctx)
+  phrase(ctx)
 
   if (timer === null) {
     timer = window.setInterval(() => {
-      if (ringing) burst(ctx)
+      if (ringing) phrase(ctx)
     }, LOOP_MS)
   }
 
