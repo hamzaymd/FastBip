@@ -14,6 +14,7 @@ import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { PublicOrderPage } from './pages/PublicOrderPage'
+import { StoreOrderPage } from './pages/StoreOrderPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { BusinessPage } from './pages/BusinessPage'
@@ -56,6 +57,13 @@ const publicOrderRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/order/$token',
   component: PublicOrderPage,
+})
+
+/** Permanent QR page: the customer types the order number and sees the status. */
+const storeOrderRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/order/store/$storeId',
+  component: StoreOrderPage,
 })
 
 /** Pathless layout that blocks anonymous visitors. */
@@ -137,6 +145,7 @@ const routeTree = rootRoute.addChildren([
   forgotPasswordRoute,
   resetPasswordRoute,
   publicOrderRoute,
+  storeOrderRoute,
   authenticatedRoute.addChildren([
     appRoute.addChildren([
       dashboardRoute,

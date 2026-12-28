@@ -4,6 +4,7 @@ import type {
   OrderListItem,
   OrderResponse,
   PublicOrderResponse,
+  PublicStoreOrder,
 } from '../types/order'
 
 /** Maps FastBip.Controllers.OrderController and PublicOrderController. */
@@ -59,6 +60,22 @@ export const orderService = {
   getPublic(token: string): Promise<PublicOrderResponse> {
     return apiRequest<PublicOrderResponse>(
       `/api/public/orders/${encodeURIComponent(token)}`,
+      { auth: false },
+    )
+  },
+
+  /** GET /public/stores/{storeId}/orders — live numbers behind the permanent QR. */
+  getPublicStoreOrders(storeId: string): Promise<PublicStoreOrder[]> {
+    return apiRequest<PublicStoreOrder[]>(
+      `/api/public/stores/${encodeURIComponent(storeId)}/orders`,
+      { auth: false },
+    )
+  },
+
+  /** GET /public/stores/{storeId}/orders/{number} — 404 when the number is not live. */
+  getPublicStoreOrder(storeId: string, orderNumber: string): Promise<PublicOrderResponse> {
+    return apiRequest<PublicOrderResponse>(
+      `/api/public/stores/${encodeURIComponent(storeId)}/orders/${encodeURIComponent(orderNumber)}`,
       { auth: false },
     )
   },

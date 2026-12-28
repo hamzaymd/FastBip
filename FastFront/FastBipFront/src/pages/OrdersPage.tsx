@@ -16,6 +16,7 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { OrderQrModal } from '../components/orders/OrderQrModal'
 import { OrderResultCard } from '../components/orders/OrderResultCard'
 import { OrderStatusBadge } from '../components/orders/OrderStatusBadge'
+import { StoreQrCard } from '../components/orders/StoreQrCard'
 import { actionsForStatus } from '../components/orders/orderStatusActions'
 import { PageHeader } from '../components/ui/PageHeader'
 import { TableSkeleton } from '../components/ui/Skeletons'
@@ -336,6 +337,10 @@ export function OrdersPage() {
           </>
         )}
       </div>
+
+      {selectedStore && !isEmployee && (
+        <StoreQrCard storeId={selectedStore.id} storeName={selectedStore.name} />
+      )}
 
       <OrderQrModal order={qrOrder} onClose={() => setQrOrderId(null)} />
 

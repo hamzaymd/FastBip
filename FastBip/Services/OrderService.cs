@@ -66,7 +66,7 @@ public class OrderService : IOrderService
         }
 
         // Generate a cryptographically secure token.
-        var token = GenerateSecureToken();
+        var token = OrderLookup.GenerateSecureToken();
 
         // Store only its hash in the database.
         var tokenHash = HashToken(token);
@@ -167,7 +167,52 @@ public class OrderService : IOrderService
         if (order == null || order.ExpiresAt <= DateTime.UtcNow)
             return null;
 
+        return ToPublicResponse(order);
+    }
+
+    public async Task<PublicOrderResponseDTO?> GetLatestOrderAsync(
+        Guid storeId,
+        string orderNumber)
+    {
+        var normalized = OrderLookup.NormalizeOrderNumber(orderNumber);
+
+        if (normalized is null)
+            return null;
+
+        var now = DateTime.UtcNow;
+
+        // Only live orders: a completed or cancelled number can be reused later,
+        // and an old row of that number must not answer for the new order.
+        var order = await _context.Orders
+            .AsNoTracking()
+            .Include(o => o.Store)
+            .Where(o => o.StoreId == storeId
+                && o.OrderNumber == normalized
+                && o.ExpiresAt > now
+                && (o.Status == OrderStatus.Pending
+                    || o.Status == OrderStatus.Preparing
+                    || o.Status == OrderStatus.Ready))
+            .OrderByDescending(o => o.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (order is null)
+            return null;
+
+        // The public page acknowledges with this derived key. It never exposes
+        // the full order token, so the staff view stays private.
         return new PublicOrderResponseDTO
+        {
+            StoreName = order.Store?.Name ?? string.Empty,
+            OrderNumber = normalized,
+            Status = order.Status.ToString(),
+            CreatedAt = order.CreatedAt,
+            ExpiresAt = order.ExpiresAt,
+            OrderKey = OrderLookup.PublicKey(order.Id, order.CustomerToken)
+        };
+    }
+
+    private static PublicOrderResponseDTO ToPublicResponse(Models.Order order) =>
+        new()
         {
             StoreName = order.Store?.Name ?? string.Empty,
             OrderNumber = order.OrderNumber,
@@ -175,6 +220,67 @@ public class OrderService : IOrderService
             CreatedAt = order.CreatedAt,
             ExpiresAt = order.ExpiresAt
         };
+
+    public async Task<List<PublicStoreOrderDTO>> GetPublicStoreOrdersAsync(Guid storeId)
+    {
+        var now = DateTime.UtcNow;
+
+        var orders = await _context.Orders
+            .AsNoTracking()
+            .Where(o => o.StoreId == storeId
+                && o.ExpiresAt > now
+                && (o.Status == OrderStatus.Pending
+                    || o.Status == OrderStatus.Preparing
+                    || o.Status == OrderStatus.Ready))
+            .OrderBy(o => o.CreatedAt)
+            .Select(o => new { o.OrderNumber, o.Status })
+            .ToListAsync();
+
+        return orders
+            .Select(o => new PublicStoreOrderDTO
+            {
+                OrderNumber = o.OrderNumber,
+                Status = o.Status.ToString()
+            })
+            .ToList();
+    }
+
+    public async Task<bool> AcknowledgeOrderNumberAsync(
+        Guid storeId,
+        string orderNumber,
+        string? orderKey)
+    {
+        var normalized = OrderLookup.NormalizeOrderNumber(orderNumber);
+
+        if (normalized is null || string.IsNullOrWhiteSpace(orderKey))
+            return false;
+
+        var now = DateTime.UtcNow;
+
+        var order = await _context.Orders
+            .AsNoTracking()
+            .Where(o => o.StoreId == storeId
+                && o.OrderNumber == normalized
+                && o.ExpiresAt > now
+                && o.Status == OrderStatus.Ready)
+            .OrderByDescending(o => o.CreatedAt)
+            .Select(o => new { o.Id, o.CustomerToken })
+            .FirstOrDefaultAsync();
+
+        if (order is null || string.IsNullOrWhiteSpace(order.CustomerToken))
+            return false;
+
+        // Without this check anyone who guessed a number could stop the
+        // customer's alerts. The key comes only from the public lookup answer.
+        if (!string.Equals(
+                OrderLookup.PublicKey(order.Id, order.CustomerToken),
+                orderKey.Trim(),
+                StringComparison.Ordinal))
+            return false;
+
+        await AcknowledgeOrderPushAsync(order.Id);
+
+        return true;
     }
 
     public async Task<Guid?> GetActiveOrderIdAsync(string token)
@@ -451,16 +557,6 @@ public class OrderService : IOrderService
         string.IsNullOrWhiteSpace(frontendUrl) || string.IsNullOrWhiteSpace(token)
             ? string.Empty
             : $"{frontendUrl}/order/{token}";
-
-    private static string GenerateSecureToken()
-    {
-        var bytes = RandomNumberGenerator.GetBytes(32);
-
-        return Convert.ToBase64String(bytes)
-            .Replace("+", "-")
-            .Replace("/", "_")
-            .TrimEnd('=');
-    }
 
     private static string HashToken(string token)
     {

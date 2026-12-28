@@ -34,6 +34,7 @@ public class PublicOrderController : ControllerBase
 
     [HttpGet("{token}")]
     [AllowAnonymous]
+    [EnableRateLimiting("public")]
     public async Task<IActionResult> GetOrder(string token)
     {
         var order = await _orderService.GetOrderByTokenAsync(token);

@@ -16,6 +16,23 @@ namespace FastBip.Services.Interfaces
         /// <summary>Order id behind a QR token, or null when unknown or expired.</summary>
         Task<Guid?> GetActiveOrderIdAsync(string token);
 
+        /// <summary>
+        /// Live order of this number at the store, found from the permanent store
+        /// QR code. Null when the number is not live (unknown, collected, cancelled).
+        /// </summary>
+        Task<PublicOrderResponseDTO?> GetLatestOrderAsync(
+            Guid storeId,
+            string orderNumber);
+
+        /// <summary>Numbers with a live order at the store, for the permanent QR board.</summary>
+        Task<List<PublicStoreOrderDTO>> GetPublicStoreOrdersAsync(Guid storeId);
+
+        /// <summary>
+        /// Customer typed this number on the public page. Returns false when no live
+        /// order has that number or the key does not match it.
+        /// </summary>
+        Task<bool> AcknowledgeOrderNumberAsync(Guid storeId, string orderNumber, string? orderKey);
+
         /// <summary>Customer opened the tracking page: stop repeating its pending alerts.</summary>
         Task AcknowledgeOrderPushAsync(Guid orderId);
 

@@ -1,0 +1,120 @@
+using System.Net;
+using System.Net.Http.Json;
+using FastBip.Data;
+using FastBip.DTOs.Order;
+using FastBip.Services.Interfaces;
+using FastBip.Tests.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace FastBip.Tests.Integration;
+
+/// <summary>
+/// End-to-end tests for the public endpoints behind the permanent store QR code.
+/// The store id and order number are the only inputs: no token, no account.
+/// </summary>
+public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
+{
+    private readonly FastBipApiFactory _factory;
+    private readonly HttpClient _client;
+
+    public PublicStoreApiTests(FastBipApiFactory factory)
+    {
+        _factory = factory;
+        _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task TypedNumber_ShowsTheLiveOrder()
+    {
+        var (storeId, created) = await CreateOrderAsync("17");
+
+        var response = await _client.GetAsync($"/api/public/stores/{storeId}/orders/17");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var body = await response.Content.ReadFromJsonAsync<PublicOrderResponseDTO>();
+        Assert.NotNull(body);
+        Assert.Equal(created.OrderNumber, body!.OrderNumber);
+        Assert.Equal("Pending", body.Status);
+    }
+
+    [Fact]
+    public async Task TypedNumber_Unknown_Returns404()
+    {
+        var (storeId, _) = await CreateOrderAsync("18");
+
+        var response = await _client.GetAsync($"/api/public/stores/{storeId}/orders/19");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task StoreBoard_ListsLiveNumbers()
+    {
+        var (storeId, _) = await CreateOrderAsync("20");
+
+        var response = await _client.GetAsync($"/api/public/stores/{storeId}/orders");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var body = await response.Content.ReadFromJsonAsync<List<PublicStoreOrderDTO>>();
+        Assert.NotNull(body);
+        Assert.Contains(body!, item => item.OrderNumber == "20");
+    }
+
+    [Fact]
+    public async Task AcknowledgeByNumber_UnknownNumber_IsStillNoContent()
+    {
+        var response = await _client.PostAsync(
+            $"/api/public/stores/{Guid.NewGuid()}/orders/22/ack?key=anything",
+            null);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task TypedNumber_ReadyOrder_AcknowledgesOnlyWithItsKey()
+    {
+        var (storeId, created) = await CreateOrderAsync("23");
+
+        using (var scope = _factory.CreateServiceScope())
+        {
+            var service = scope.ServiceProvider.GetRequiredService<IOrderService>();
+            await service.ChangeStatusAsync(created.Id, FastBip.Models.OrderStatus.Ready, "integration-test-admin", true);
+        }
+
+        var response = await _client.GetAsync($"/api/public/stores/{storeId}/orders/23");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var body = await response.Content.ReadFromJsonAsync<PublicOrderResponseDTO>();
+        Assert.NotNull(body?.OrderKey);
+
+        // Guessable number alone is not enough to stop the customer's alerts.
+        var wrong = await _client.PostAsync(
+            $"/api/public/stores/{storeId}/orders/23/ack?key=wrong",
+            null);
+        Assert.Equal(HttpStatusCode.NoContent, wrong.StatusCode);
+
+        var right = await _client.PostAsync(
+            $"/api/public/stores/{storeId}/orders/23/ack?key={Uri.EscapeDataString(body!.OrderKey!)}",
+            null);
+        Assert.Equal(HttpStatusCode.NoContent, right.StatusCode);
+    }
+
+    private async Task<(Guid StoreId, OrderResponseDTO Order)> CreateOrderAsync(string number)
+    {
+        using var scope = _factory.CreateServiceScope();
+
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var store = await TestData.SeedStoreAsync(db);
+
+        var service = scope.ServiceProvider.GetRequiredService<IOrderService>();
+        var created = await service.CreateOrderAsync(
+            new CreateOrderDTO { StoreId = store.Id, OrderNumber = number },
+            userId: "integration-test-admin",
+            isAdmin: true);
+
+        return (store.Id, created);
+    }
+}

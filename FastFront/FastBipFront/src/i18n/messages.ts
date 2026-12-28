@@ -326,6 +326,20 @@ const fr: Table = {
     'Cette page se met à jour automatiquement tant que votre commande est en cours.',
   'This tracking link works while the order is on the board.':
     'Ce lien de suivi fonctionne tant que la commande est au tableau.',
+
+  // Permanent store QR page
+  'Enter your order number': 'Saisissez votre numéro de commande',
+  'Type the number on your receipt or order ticket, then tap “See my order”.':
+    'Saisissez le numéro sur votre reçu ou votre ticket de commande, puis touchez « Voir ma commande ».',
+  'See my order': 'Voir ma commande',
+  'Enter an order number between 1 and 30.': 'Saisissez un numéro de commande entre 1 et 30.',
+  'Order #{number} is not live right now. Ask the counter staff if you are unsure.':
+    'La commande n° {number} n’est pas en cours. Demandez au personnel du comptoir en cas de doute.',
+  'Orders in progress': 'Commandes en cours',
+  'No orders are in progress right now.': 'Aucune commande n’est en cours pour le moment.',
+  'Your order number': 'Votre numéro de commande',
+  'Scan the QR code at the counter to see your order.':
+    'Scannez le code QR au comptoir pour voir votre commande.',
   'Order #{number} is ready': 'La commande n° {number} est prête',
   '{store} — your order is ready for pickup.': '{store} — votre commande est prête à retirer.',
   'Your order is ready for pickup.': 'Votre commande est prête à retirer.',
@@ -846,6 +860,20 @@ const ar: Table = {
     'تتحدث هذه الصفحة تلقائيا ما دام طلبك قيد التنفيذ.',
   'This tracking link works while the order is on the board.':
     'يعمل رابط التتبع هذا ما دام الطلب على اللوحة.',
+
+  // Permanent store QR page
+  'Enter your order number': 'أدخل رقم طلبك',
+  'Type the number on your receipt or order ticket, then tap “See my order”.':
+    'اكتب الرقم الموجود على إيصالك أو تذكرة طلبك، ثم اضغط «عرض طلبي».',
+  'See my order': 'عرض طلبي',
+  'Enter an order number between 1 and 30.': 'أدخل رقم طلب بين 1 و30.',
+  'Order #{number} is not live right now. Ask the counter staff if you are unsure.':
+    'الطلب رقم {number} غير نشط حاليًا. اسأل موظفي المنصة إن لم تكن متأكدًا.',
+  'Orders in progress': 'طلبات قيد التنفيذ',
+  'No orders are in progress right now.': 'لا توجد طلبات قيد التنفيذ حاليًا.',
+  'Your order number': 'رقم طلبك',
+  'Scan the QR code at the counter to see your order.':
+    'امسح رمز QR عند المنصة لترى طلبك.',
   'Order #{number} is ready': 'الطلب رقم {number} جاهز',
   '{store} — your order is ready for pickup.': '{store} — طلبك جاهز للاستلام.',
   'Your order is ready for pickup.': 'طلبك جاهز للاستلام.',

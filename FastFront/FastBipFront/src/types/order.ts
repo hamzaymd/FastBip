@@ -44,4 +44,12 @@ export interface PublicOrderResponse {
   status: OrderStatus
   createdAt: string
   expiresAt: string
+  /** Set only on the permanent-QR lookup: used to stop the ready alerts. */
+  orderKey: string | null
+}
+
+/** Mirrors FastBip.DTOs.Order.PublicStoreOrderDTO. */
+export interface PublicStoreOrder {
+  orderNumber: string
+  status: OrderStatus
 }

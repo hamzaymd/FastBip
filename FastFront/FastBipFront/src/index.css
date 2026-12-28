@@ -236,6 +236,43 @@
   animation: fastbip-alert-screen 1.6s ease-in-out infinite;
 }
 
+/* The permanent store QR card is made to be printed and put on the counter.
+   While printing, everything on the page except the QR card is hidden. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .app-print-area,
+  .app-print-area * {
+    visibility: visible;
+  }
+
+  .app-print-area {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    margin: 0;
+    padding: 1.5rem;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #ffffff;
+    color: #111827;
+  }
+
+  .app-print-area .print\:hidden {
+    display: none !important;
+  }
+
+  .app-print-area .print\:block {
+    display: block !important;
+  }
+}
+
 /* Primary actions breathe a soft ring so the next tap is obvious. */
 @keyframes fastbip-btn-pulse {
   0% {
