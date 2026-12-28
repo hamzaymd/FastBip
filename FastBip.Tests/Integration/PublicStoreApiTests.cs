@@ -102,6 +102,49 @@ public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
         Assert.Equal(HttpStatusCode.NoContent, right.StatusCode);
     }
 
+    [Fact]
+    public async Task StoreQr_IsPerStore_OtherStoreCannotSeeTheOrder()
+    {
+        Guid storeA;
+        Guid storeB;
+        using (var scope = _factory.CreateServiceScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var first = await TestData.SeedStoreAsync(db);
+            storeA = first.Id;
+
+            // A second store in the same tenant: one business, two QR codes.
+            var second = new FastBip.Models.Store
+            {
+                Id = Guid.NewGuid(),
+                Name = $"Store-{Guid.NewGuid():N}",
+                TenantId = first.TenantId
+            };
+            db.Stores.Add(second);
+            await db.SaveChangesAsync();
+            storeB = second.Id;
+
+            var service = scope.ServiceProvider.GetRequiredService<IOrderService>();
+            var order = await service.CreateOrderAsync(
+                new CreateOrderDTO { StoreId = storeA, OrderNumber = "12" },
+                userId: "integration-test-admin",
+                isAdmin: true);
+            Assert.Equal("12", order.OrderNumber);
+        }
+
+        // The same order number on the other store's QR page does not exist.
+        var own = await _client.GetAsync($"/api/public/stores/{storeA}/orders/12");
+        Assert.Equal(HttpStatusCode.OK, own.StatusCode);
+
+        var other = await _client.GetAsync($"/api/public/stores/{storeB}/orders/12");
+        Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
+
+        var board = await _client.GetAsync($"/api/public/stores/{storeB}/orders");
+        Assert.Equal(HttpStatusCode.OK, board.StatusCode);
+        var list = await board.Content.ReadFromJsonAsync<List<PublicStoreOrderDTO>>();
+        Assert.DoesNotContain(list!, item => item.OrderNumber == "12");
+    }
+
     private async Task<(Guid StoreId, OrderResponseDTO Order)> CreateOrderAsync(string number)
     {
         using var scope = _factory.CreateServiceScope();
