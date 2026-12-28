@@ -4,6 +4,7 @@ using FastBip.Data;
 using FastBip.DTOs.Order;
 using FastBip.DTOs.Push;
 using FastBip.Models;
+using FastBip.Services;
 using FastBip.Services.Interfaces;
 using FastBip.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -66,11 +67,11 @@ public sealed class PublicOrderApiTests : IClassFixture<FastBipApiFactory>
     {
         var order = await CreateOrderAsync("13");
 
-        // Staff mark it ready: one outbox row for the customer with 45 deliveries.
+        // Staff mark it ready: one first alert and a reminder every 40 s.
         await MarkReadyAsync(order.Id);
 
         var queued = await ReadCustomerAlertAsync(order.Id);
-        Assert.Equal(44, queued.RemainingAlerts);
+        Assert.Equal(0, queued.RemainingAlerts);
         Assert.Null(queued.CompletedAt);
 
         // The customer's page calls this as soon as it is open.
@@ -81,10 +82,11 @@ public sealed class PublicOrderApiTests : IClassFixture<FastBipApiFactory>
         var acked = await ReadCustomerAlertAsync(order.Id);
         Assert.NotNull(acked.CompletedAt);
         Assert.NotNull(acked.AcknowledgedAt);
-        Assert.Equal(44, acked.RemainingAlerts); // stopped, not delivered
 
-        // The delayed reminder queued at the same time is stopped too.
+        // The reminder series queued at the same time is stopped too.
         var reminder = await ReadCustomerReminderAsync(order.Id);
+        Assert.Equal(OrderService.CustomerReminderAlerts - 1, reminder.RemainingAlerts);
+        Assert.Equal(40, reminder.RepeatIntervalSeconds);
         Assert.NotNull(reminder.CompletedAt);
         Assert.NotNull(reminder.AcknowledgedAt);
     }

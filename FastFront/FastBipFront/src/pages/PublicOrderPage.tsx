@@ -6,6 +6,7 @@ import { showInAppAlert } from '../services/inAppAlerts'
 import { useAsyncResource } from '../hooks/useAsyncResource'
 import { useI18n } from '../i18n/i18nContext'
 import { Alert } from '../components/ui/Alert'
+import { LanguageSwitcher } from '../components/layout/LanguageSwitcher'
 import { OrderStatusBadge } from '../components/orders/OrderStatusBadge'
 import { OrderNotificationsCard } from '../components/orders/OrderNotificationsCard'
 import { NotificationStatusBar } from '../components/notifications/NotificationStatusBar'
@@ -121,18 +122,22 @@ export function PublicOrderPage() {
     <div className="fastbip-statusbar-space grid min-h-screen place-items-center bg-base-200 p-4">
       <div className="card w-full max-w-md bg-base-100 shadow-sm">
         <div className="card-body gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-base-content/60">
-              {t('FastBip order tracking')}
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-              {order
-                ? t('Order #{number}', { number: order.orderNumber })
-                : t('Your order')}
-            </h1>
-            {order?.storeName && (
-              <p className="mt-1 text-sm text-base-content/70">{order.storeName}</p>
-            )}
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wide text-base-content/60">
+                {t('FastBip order tracking')}
+              </p>
+              <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+                {order
+                  ? t('Order #{number}', { number: order.orderNumber })
+                  : t('Your order')}
+              </h1>
+              {order?.storeName && (
+                <p className="mt-1 text-sm text-base-content/70">{order.storeName}</p>
+              )}
+            </div>
+            {/* The customer chooses the language here; alerts follow the choice. */}
+            <LanguageSwitcher variant="minimal" className="shrink-0" />
           </div>
 
           {loading && !order && <TextSkeleton lines={4} />}

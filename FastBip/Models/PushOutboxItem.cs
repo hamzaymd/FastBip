@@ -36,6 +36,9 @@ public class PushOutboxItem
     /// </summary>
     public int RemainingAlerts { get; set; }
 
+    /// <summary>Seconds between two repeats of this alert (10 for the alarm burst).</summary>
+    public int RepeatIntervalSeconds { get; set; } = 10;
+
     /// <summary>Set when the customer opened the order page; pending repeats stop.</summary>
     public DateTime? AcknowledgedAt { get; set; }
 

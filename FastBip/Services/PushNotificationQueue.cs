@@ -47,15 +47,17 @@ public class PushNotificationQueue : BackgroundService, IPushNotificationQueue
         Guid orderId,
         PushPayload payload,
         int alerts = 1,
-        TimeSpan? delay = null) =>
-        QueueAsync(null, orderId, payload, alerts, delay);
+        TimeSpan? delay = null,
+        TimeSpan? repeatEvery = null) =>
+        QueueAsync(null, orderId, payload, alerts, delay, repeatEvery);
 
     private async Task QueueAsync(
         Guid? storeId,
         Guid? orderId,
         PushPayload payload,
         int alerts = 1,
-        TimeSpan? delay = null)
+        TimeSpan? delay = null,
+        TimeSpan? repeatEvery = null)
     {
         try
         {
@@ -75,6 +77,9 @@ public class PushNotificationQueue : BackgroundService, IPushNotificationQueue
                 Url = payload.Url,
                 Tag = payload.Tag,
                 RemainingAlerts = Math.Max(0, alerts - 1),
+                RepeatIntervalSeconds = Math.Max(
+                    1,
+                    (int)Math.Round((repeatEvery ?? AlertInterval).TotalSeconds)),
                 CreatedAt = now,
                 NextAttemptAt = now.Add(delay ?? TimeSpan.Zero)
             });
@@ -183,7 +188,7 @@ public class PushNotificationQueue : BackgroundService, IPushNotificationQueue
                 item.RemainingAlerts--;
                 item.Attempts = 0;
                 item.LastError = null;
-                item.NextAttemptAt = DateTime.UtcNow.Add(AlertInterval);
+                item.NextAttemptAt = DateTime.UtcNow.Add(RepeatInterval(item));
             }
             else if (result.Sent > 0 || result.Failed == 0)
             {
@@ -225,6 +230,11 @@ public class PushNotificationQueue : BackgroundService, IPushNotificationQueue
                 && item.CompletedAt < DateTime.UtcNow.AddDays(-1))
             .ExecuteDeleteAsync(stoppingToken);
     }
+
+    private static TimeSpan RepeatInterval(PushOutboxItem item) =>
+        item.RepeatIntervalSeconds > 0
+            ? TimeSpan.FromSeconds(item.RepeatIntervalSeconds)
+            : AlertInterval;
 
     private static TimeSpan Backoff(int attempts) =>
         TimeSpan.FromSeconds(attempts switch

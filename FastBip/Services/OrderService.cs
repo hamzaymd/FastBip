@@ -15,8 +15,11 @@ public class OrderService : IOrderService
     private const int MinOrderNumber = 1;
     private const int MaxOrderNumber = 30;
 
-    /// <summary>Gap after the "ready" alert burst before the calm reminder.</summary>
-    public static readonly TimeSpan CustomerReminderDelay = TimeSpan.FromMinutes(10);
+    /// <summary>Gap between two customer reminders after the first "ready" alert.</summary>
+    public static readonly TimeSpan CustomerReminderInterval = TimeSpan.FromSeconds(40);
+
+    /// <summary>Number of reminders: 45 × 40 s ≈ 30 minutes of coverage.</summary>
+    public const int CustomerReminderAlerts = 45;
 
     private readonly ApplicationDbContext _context;
     private readonly IConfiguration _configuration;
@@ -405,6 +408,7 @@ public class OrderService : IOrderService
             // The customer who scanned the QR code, with no account involved.
             if (!string.IsNullOrWhiteSpace(order.CustomerToken))
             {
+                // First alert, right away: the order is ready.
                 await _notifications.EnqueueOrderAsync(order.Id, LocalizedPayload(
                     $"Order #{order.OrderNumber} is ready",
                     $"Your order at {order.Store.Name} is ready for pickup.",
@@ -413,16 +417,12 @@ public class OrderService : IOrderService
                     $"Commande n° {order.OrderNumber} prête",
                     $"Votre commande chez {order.Store.Name} est prête à retirer.",
                     $"الطلب رقم {order.OrderNumber} جاهز",
-                    $"طلبك في {order.Store.Name} جاهز للاستلام."),
-                    // Keep re-alerting for about seven minutes (10 s apart) until
-                    // the customer opens the tracking page or taps the alert. This
-                    // is the closest a web push can get to an alarm: the platform
-                    // never lets a notification ring by itself.
-                    alerts: 45);
+                    $"طلبك في {order.Store.Name} جاهز للاستلام."));
 
-                // One calm reminder later, in case the phone was in a pocket,
-                // on silent or in Do Not Disturb during the first alerts. The
-                // customer opening the order stops it, like every other alert.
+                // Reminders every 40 s, for about 30 minutes, in case the
+                // customer missed the first alert (pocket, silent, Do Not
+                // Disturb). Opening the order, collecting it or cancelling it
+                // stops the reminders.
                 await _notifications.EnqueueOrderAsync(order.Id, LocalizedPayload(
                     $"Reminder: order #{order.OrderNumber} is ready",
                     $"Your order at {order.Store.Name} is still waiting for pickup.",
@@ -432,8 +432,9 @@ public class OrderService : IOrderService
                     $"Votre commande chez {order.Store.Name} vous attend toujours.",
                     $"تذكير: الطلب رقم {order.OrderNumber} جاهز",
                     $"طلبك في {order.Store.Name} ما زال بانتظار الاستلام."),
-                    alerts: 1,
-                    delay: CustomerReminderDelay);
+                    alerts: CustomerReminderAlerts,
+                    delay: CustomerReminderInterval,
+                    repeatEvery: CustomerReminderInterval);
             }
         }
 

@@ -15,10 +15,12 @@ public interface IPushNotificationQueue
     /// Queues a notification for the customer devices of one order. <paramref name="alerts"/>
     /// is how many times it is delivered while the customer has not opened the order.
     /// <paramref name="delay"/> postpones the first delivery (used for a reminder).
+    /// <paramref name="repeatEvery"/> is the gap between repeats (default 10 s).
     /// </summary>
     Task EnqueueOrderAsync(
         Guid orderId,
         PushPayload payload,
         int alerts = 1,
-        TimeSpan? delay = null);
+        TimeSpan? delay = null,
+        TimeSpan? repeatEvery = null);
 }

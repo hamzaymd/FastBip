@@ -49,7 +49,7 @@ public sealed class PushNotificationQueueTests : IDisposable
     }
 
     [Fact]
-    public async Task EnqueueOrderAsync_WithDelay_WaitsBeforeTheReminderIsDue()
+    public async Task EnqueueOrderAsync_ReminderWaitsForItsDelayThenRepeatsEvery40Seconds()
     {
         var orderId = Guid.NewGuid();
         var reminder = ReadyAlert with
@@ -61,12 +61,14 @@ public sealed class PushNotificationQueueTests : IDisposable
         await _fixture.Queue.EnqueueOrderAsync(
             orderId,
             reminder,
-            alerts: 1,
-            delay: TimeSpan.FromMinutes(10));
+            alerts: 3,
+            delay: TimeSpan.FromSeconds(40),
+            repeatEvery: TimeSpan.FromSeconds(40));
 
         var item = await ReadAsync(orderId);
-        Assert.Equal(0, item.RemainingAlerts);
-        AssertNear(item.NextAttemptAt, TimeSpan.FromMinutes(10));
+        Assert.Equal(2, item.RemainingAlerts);
+        Assert.Equal(40, item.RepeatIntervalSeconds);
+        AssertNear(item.NextAttemptAt, TimeSpan.FromSeconds(40));
 
         // Nothing is sent before the delay has passed.
         await _fixture.Queue.ProcessDueAsync(CancellationToken.None);
@@ -78,7 +80,21 @@ public sealed class PushNotificationQueueTests : IDisposable
         var delivered = Assert.Single(_fixture.Push.Calls);
         Assert.Equal("Reminder: order #7 is ready", delivered.Payload.Title);
         Assert.Equal("order-reminder-7", delivered.Payload.Tag);
-        Assert.NotNull((await ReadAsync(orderId)).CompletedAt);
+
+        // The next reminder is 40 s away, not 10 s.
+        var afterFirst = await ReadAsync(orderId);
+        Assert.Equal(1, afterFirst.RemainingAlerts);
+        AssertNear(afterFirst.NextAttemptAt, TimeSpan.FromSeconds(40));
+
+        await MakeDueAsync(item.Id);
+        await _fixture.Queue.ProcessDueAsync(CancellationToken.None);
+        await MakeDueAsync(item.Id);
+        await _fixture.Queue.ProcessDueAsync(CancellationToken.None);
+
+        var finished = await ReadAsync(orderId);
+        Assert.Equal(0, finished.RemainingAlerts);
+        Assert.NotNull(finished.CompletedAt);
+        Assert.Equal(3, _fixture.Push.Calls.Count);
     }
 
     [Fact]

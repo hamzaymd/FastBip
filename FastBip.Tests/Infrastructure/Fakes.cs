@@ -59,7 +59,8 @@ public sealed class RecordingPushQueue : IPushNotificationQueue
         Guid? OrderId,
         PushPayload Payload,
         int Alerts,
-        TimeSpan? Delay = null);
+        TimeSpan? Delay = null,
+        TimeSpan? RepeatEvery = null);
 
     public List<Call> Calls { get; } = [];
 
@@ -73,9 +74,10 @@ public sealed class RecordingPushQueue : IPushNotificationQueue
         Guid orderId,
         PushPayload payload,
         int alerts = 1,
-        TimeSpan? delay = null)
+        TimeSpan? delay = null,
+        TimeSpan? repeatEvery = null)
     {
-        Calls.Add(new Call(null, orderId, payload, alerts, delay));
+        Calls.Add(new Call(null, orderId, payload, alerts, delay, repeatEvery));
         return Task.CompletedTask;
     }
 }

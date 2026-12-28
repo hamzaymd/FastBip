@@ -199,6 +199,9 @@ namespace FastBip.Migrations
                     b.Property<int>("RemainingAlerts")
                         .HasColumnType("integer");
 
+                    b.Property<int>("RepeatIntervalSeconds")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("StoreId")
                         .HasColumnType("uuid");
 

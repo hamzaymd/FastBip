@@ -44,17 +44,17 @@ public sealed class OrderServiceTests : IDisposable
         Assert.Equal(1, staffAlert.Alerts);
         Assert.Equal($"/orders", staffAlert.Payload.Url);
 
-        // Customer: 45 deliveries, because a phone may be in a pocket or on silent.
-        var customerAlert = Assert.Single(
-            _fixture.Queue.Calls, call => call.OrderId == created.Id && call.Alerts == 45);
-        Assert.Null(customerAlert.Delay);
-        Assert.Equal($"/order/{Token(created)}", customerAlert.Payload.Url);
-        Assert.Equal($"order-ready-{created.Id}", customerAlert.Payload.Tag);
+        // Customer: one alert right away, then a reminder every 40 s.
+        var firstAlert = Assert.Single(_fixture.Queue.Calls,
+            call => call.OrderId == created.Id && call.Alerts == 1);
+        Assert.Null(firstAlert.Delay);
+        Assert.Equal($"/order/{Token(created)}", firstAlert.Payload.Url);
+        Assert.Equal($"order-ready-{created.Id}", firstAlert.Payload.Tag);
 
-        // Then one delayed reminder, in case the whole burst was missed.
-        var reminder = Assert.Single(
-            _fixture.Queue.Calls, call => call.OrderId == created.Id && call.Alerts == 1);
-        Assert.Equal(OrderService.CustomerReminderDelay, reminder.Delay);
+        var reminder = Assert.Single(_fixture.Queue.Calls,
+            call => call.OrderId == created.Id && call.Alerts == OrderService.CustomerReminderAlerts);
+        Assert.Equal(TimeSpan.FromSeconds(40), reminder.Delay);
+        Assert.Equal(TimeSpan.FromSeconds(40), reminder.RepeatEvery);
         Assert.Equal($"/order/{Token(created)}", reminder.Payload.Url);
         Assert.Equal($"order-reminder-{created.Id}", reminder.Payload.Tag);
         Assert.StartsWith("Reminder:", reminder.Payload.Title);
