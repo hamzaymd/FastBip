@@ -79,6 +79,40 @@ function iosVersion(): number | null {
   return match ? Number(`${match[1]}.${match[2]}`) : null
 }
 
+/** Browser running on iPhone/iPad, as far as the user agent tells. */
+export type IosBrowser =
+  | 'safari'
+  | 'chrome'
+  | 'firefox'
+  | 'edge'
+  | 'opera'
+  | 'in-app'
+  | 'other'
+
+function iosBrowserName(): IosBrowser {
+  const ua = navigator.userAgent
+
+  // Social and other apps open links in their own browser: no Home Screen there.
+  if (/FBAN|FBAV|Instagram|Messenger|WhatsApp|Line\/|Snapchat|TikTok|Twitter|GSA\//.test(ua))
+    return 'in-app'
+  if (/CriOS/.test(ua)) return 'chrome'
+  if (/FxiOS/.test(ua)) return 'firefox'
+  if (/EdgiOS/.test(ua)) return 'edge'
+  if (/OPiOS/.test(ua)) return 'opera'
+  if (/Safari\//.test(ua)) return 'safari'
+  return 'other'
+}
+
+const IOS_BROWSER_LABEL: Record<IosBrowser, string> = {
+  safari: 'Safari',
+  chrome: 'Chrome',
+  firefox: 'Firefox',
+  edge: 'Edge',
+  opera: 'Opera',
+  'in-app': 'this app',
+  other: 'this browser',
+}
+
 function isStandalone(): boolean {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
@@ -242,6 +276,19 @@ export const pushService = {
   /** iPhone/iPad opened as a browser tab: push needs the Home Screen app. */
   needsHomeScreenInstall(): boolean {
     return isIos() && !isStandalone()
+  },
+
+  /** Which browser this iPhone/iPad tab is using, to give the right steps. */
+  iosBrowser(): { key: IosBrowser; label: string } {
+    const key = iosBrowserName()
+    return { key, label: IOS_BROWSER_LABEL[key] }
+  },
+
+  /** iPhone/iPad tab on iOS 16.4+: offer the Home Screen guide from the menu. */
+  shouldOfferInstall(): boolean {
+    if (!isIos() || isStandalone()) return false
+    const version = iosVersion()
+    return version == null || version >= 16.4
   },
 
   /** iOS system version as a number (16.4), or null when it is unknown. */

@@ -14,6 +14,11 @@ public interface IPushNotificationQueue
     /// <summary>
     /// Queues a notification for the customer devices of one order. <paramref name="alerts"/>
     /// is how many times it is delivered while the customer has not opened the order.
+    /// <paramref name="delay"/> postpones the first delivery (used for a reminder).
     /// </summary>
-    Task EnqueueOrderAsync(Guid orderId, PushPayload payload, int alerts = 1);
+    Task EnqueueOrderAsync(
+        Guid orderId,
+        PushPayload payload,
+        int alerts = 1,
+        TimeSpan? delay = null);
 }

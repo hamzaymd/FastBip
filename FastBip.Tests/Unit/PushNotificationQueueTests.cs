@@ -49,6 +49,39 @@ public sealed class PushNotificationQueueTests : IDisposable
     }
 
     [Fact]
+    public async Task EnqueueOrderAsync_WithDelay_WaitsBeforeTheReminderIsDue()
+    {
+        var orderId = Guid.NewGuid();
+        var reminder = ReadyAlert with
+        {
+            Title = "Reminder: order #7 is ready",
+            Tag = "order-reminder-7"
+        };
+
+        await _fixture.Queue.EnqueueOrderAsync(
+            orderId,
+            reminder,
+            alerts: 1,
+            delay: TimeSpan.FromMinutes(10));
+
+        var item = await ReadAsync(orderId);
+        Assert.Equal(0, item.RemainingAlerts);
+        AssertNear(item.NextAttemptAt, TimeSpan.FromMinutes(10));
+
+        // Nothing is sent before the delay has passed.
+        await _fixture.Queue.ProcessDueAsync(CancellationToken.None);
+        Assert.Empty(_fixture.Push.Calls);
+
+        await MakeDueAsync(item.Id);
+        await _fixture.Queue.ProcessDueAsync(CancellationToken.None);
+
+        var delivered = Assert.Single(_fixture.Push.Calls);
+        Assert.Equal("Reminder: order #7 is ready", delivered.Payload.Title);
+        Assert.Equal("order-reminder-7", delivered.Payload.Tag);
+        Assert.NotNull((await ReadAsync(orderId)).CompletedAt);
+    }
+
+    [Fact]
     public async Task EnqueueAsync_StoreAlertIsNotRepeated()
     {
         var storeId = Guid.NewGuid();

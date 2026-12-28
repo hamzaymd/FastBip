@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useI18n } from '../../i18n/i18nContext'
+import { pushService } from '../../services/pushService'
 
 interface Props {
   open: boolean
@@ -49,13 +51,35 @@ function Step({
 
 /**
  * iOS only allows Web Push from an app that was added to the Home Screen, and
- * Apple gives no API to install it for the user. Instead of a permission prompt
- * that Safari would ignore, the button opens these two steps.
+ * Apple gives no API to install it for the user. This sheet shows the exact
+ * taps for the browser the customer is using: in Safari it walks through the
+ * Share menu, and in Chrome / social apps it first gets the link into Safari.
  */
 export function IosInstallSheet({ open, onClose }: Props) {
   const { t } = useI18n()
 
+  // Browser and mode do not change while the sheet is used: read them once.
+  const [environment] = useState(() => ({
+    browser: pushService.iosBrowser(),
+    needsInstall: pushService.needsHomeScreenInstall(),
+  }))
+  const [copied, setCopied] = useState(false)
+
   if (!open) return null
+
+  // Chrome, Firefox, Edge, or a link opened inside another app: only Safari
+  // can create a Home Screen app that receives notifications.
+  const wrongBrowser = environment.needsInstall && environment.browser.key !== 'safari'
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // Clipboard access can be denied; the link stays in the address bar.
+    }
+  }
 
   return (
     <div
@@ -90,6 +114,23 @@ export function IosInstallSheet({ open, onClose }: Props) {
           </button>
         </div>
 
+        {wrongBrowser && (
+          <div className="mt-4 rounded-field border border-warning/40 bg-warning/10 p-3 text-xs text-base-content/80">
+            <p className="font-medium">
+              {t(
+                'You are using {browser} on iPhone. Add FastBip from Safari so it can receive notifications.',
+                { browser: environment.browser.label },
+              )}
+            </p>
+            <p className="mt-1">
+              {t('Open the link in Safari (paste it into the address bar), then follow the steps below.')}
+            </p>
+            <button type="button" className="btn btn-primary btn-sm mt-2" onClick={copyLink}>
+              {copied ? t('Link copied') : t('Copy link')}
+            </button>
+          </div>
+        )}
+
         <ol className="mt-5 space-y-4">
           <Step number={1} title={t('Tap the Share button')}>
             <span className="inline-flex items-center gap-1.5 rounded-field border border-base-300 bg-base-200/60 px-2 py-1 font-medium text-base-content/80">
@@ -97,7 +138,7 @@ export function IosInstallSheet({ open, onClose }: Props) {
             </span>
             <p className="mt-1.5">
               {t(
-                'It sits in the Safari toolbar, at the bottom of the screen (or next to the address bar on iPad).',
+                'It is the square with an arrow pointing up, at the bottom of the screen on iPhone. If you do not see it, tap ••• next to the address bar.',
               )}
             </p>
           </Step>

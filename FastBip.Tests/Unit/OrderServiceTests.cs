@@ -1,6 +1,7 @@
 using FastBip.DTOs.Order;
 using FastBip.Errors;
 using FastBip.Models;
+using FastBip.Services;
 using FastBip.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -44,10 +45,42 @@ public sealed class OrderServiceTests : IDisposable
         Assert.Equal($"/orders", staffAlert.Payload.Url);
 
         // Customer: 45 deliveries, because a phone may be in a pocket or on silent.
-        var customerAlert = Assert.Single(_fixture.Queue.Calls, call => call.OrderId == created.Id);
-        Assert.Equal(45, customerAlert.Alerts);
+        var customerAlert = Assert.Single(
+            _fixture.Queue.Calls, call => call.OrderId == created.Id && call.Alerts == 45);
+        Assert.Null(customerAlert.Delay);
         Assert.Equal($"/order/{Token(created)}", customerAlert.Payload.Url);
         Assert.Equal($"order-ready-{created.Id}", customerAlert.Payload.Tag);
+
+        // Then one delayed reminder, in case the whole burst was missed.
+        var reminder = Assert.Single(
+            _fixture.Queue.Calls, call => call.OrderId == created.Id && call.Alerts == 1);
+        Assert.Equal(OrderService.CustomerReminderDelay, reminder.Delay);
+        Assert.Equal($"/order/{Token(created)}", reminder.Payload.Url);
+        Assert.Equal($"order-reminder-{created.Id}", reminder.Payload.Tag);
+        Assert.StartsWith("Reminder:", reminder.Payload.Title);
+    }
+
+    [Fact]
+    public async Task CompletingAnOrder_StopsItsPendingCustomerAlerts()
+    {
+        var store = await TestData.SeedStoreAsync(_fixture.Context);
+        var created = await CreateOrderAsync(store, "13");
+        await _fixture.Service.ChangeStatusAsync(created.Id, OrderStatus.Ready, ActorId, isAdmin: true);
+
+        _fixture.Context.PushOutbox.Add(Pending(created.Id));
+        _fixture.Context.PushOutbox.Add(Pending(Guid.NewGuid()));
+        await _fixture.Context.SaveChangesAsync();
+
+        await _fixture.Service.ChangeStatusAsync(created.Id, OrderStatus.Completed, ActorId, isAdmin: true);
+
+        await using var context = _fixture.Database.CreateContext();
+        var rows = await context.PushOutbox.AsNoTracking().Where(item => item.OrderId != null).ToListAsync();
+        var mine = rows.Where(item => item.OrderId == created.Id).ToList();
+
+        Assert.NotEmpty(mine);
+        Assert.All(mine, item => Assert.NotNull(item.CompletedAt));
+        Assert.All(mine, item => Assert.Null(item.AcknowledgedAt));
+        Assert.Contains(rows, item => item.OrderId != created.Id && item.CompletedAt == null);
     }
 
     [Fact]

@@ -574,6 +574,14 @@ const fr: Table = {
   'Already added the app?': 'Application déjà ajoutée ?',
   'Open it from the Home Screen icon rather than this Safari tab — notifications stay unavailable in the browser tab.':
     'Ouvrez-la depuis l’icône de l’écran d’accueil plutôt que depuis cet onglet Safari : les notifications restent indisponibles dans l’onglet.',
+  'You are using {browser} on iPhone. Add FastBip from Safari so it can receive notifications.':
+    'Vous utilisez {browser} sur iPhone. Ajoutez FastBip depuis Safari pour qu’il puisse recevoir des notifications.',
+  'Copy link': 'Copier le lien',
+  'Link copied': 'Lien copié',
+  'Open the link in Safari (paste it into the address bar), then follow the steps below.':
+    'Ouvrez le lien dans Safari (collez-le dans la barre d’adresse), puis suivez les étapes ci-dessous.',
+  'It is the square with an arrow pointing up, at the bottom of the screen on iPhone. If you do not see it, tap ••• next to the address bar.':
+    'C’est le carré avec une flèche vers le haut, en bas de l’écran sur iPhone. Si vous ne le voyez pas, touchez ••• à côté de la barre d’adresse.',
 
   // In-app alert
   'You have a new order update.': 'Vous avez une nouvelle mise à jour de commande.',
@@ -1124,6 +1132,14 @@ const ar: Table = {
   'Already added the app?': 'أضفت التطبيق بالفعل؟',
   'Open it from the Home Screen icon rather than this Safari tab — notifications stay unavailable in the browser tab.':
     'افتحه من أيقونة الشاشة الرئيسية وليس من تبويب Safari، فالإشعارات تبقى غير متاحة في التبويب.',
+  'You are using {browser} on iPhone. Add FastBip from Safari so it can receive notifications.':
+    'أنت تستخدم {browser} على iPhone. أضف FastBip من Safari حتى يتمكن من استلام الإشعارات.',
+  'Copy link': 'نسخ الرابط',
+  'Link copied': 'تم نسخ الرابط',
+  'Open the link in Safari (paste it into the address bar), then follow the steps below.':
+    'افتح الرابط في Safari (الصقه في شريط العنوان)، ثم اتبع الخطوات أدناه.',
+  'It is the square with an arrow pointing up, at the bottom of the screen on iPhone. If you do not see it, tap ••• next to the address bar.':
+    'هو المربع الذي بداخله سهم للأعلى، أسفل الشاشة على iPhone. إذا لم تجده، اضغط ••• بجانب شريط العنوان.',
 
   // In-app alert
   'You have a new order update.': 'لديك تحديث جديد للطلب.',

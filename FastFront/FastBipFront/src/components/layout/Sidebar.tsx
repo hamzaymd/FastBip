@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
 import { useI18n } from '../../i18n/i18nContext'
 import { useRole } from '../../hooks/useRole'
+import { pushService } from '../../services/pushService'
+import { IosInstallSheet } from '../notifications/IosInstallSheet'
 import { Icon } from './icons'
 import { isActivePath, type NavSection } from './navigation'
 
@@ -22,6 +24,9 @@ export function Sidebar({ sections, onNavigate }: SidebarProps) {
   const { t } = useI18n()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const [loggingOut, setLoggingOut] = useState(false)
+  // iPhone/iPad in a browser tab: a direct "Add to Home Screen" entry in the menu.
+  const [canInstall] = useState(() => pushService.shouldOfferInstall())
+  const [installOpen, setInstallOpen] = useState(false)
 
   // The session is read from the JWT, which carries a username but no name parts.
   const name = user?.username || t('Signed in')
@@ -105,6 +110,29 @@ export function Sidebar({ sections, onNavigate }: SidebarProps) {
             </p>
           </div>
         </div>
+        {canInstall && (
+          <button
+            type="button"
+            className="mt-1 flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
+            onClick={() => setInstallOpen(true)}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-4 w-4"
+              aria-hidden="true"
+            >
+              <path d="M12 3v11" />
+              <path d="M8.5 6.5 12 3l3.5 3.5" />
+              <path d="M6.5 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1.5" />
+            </svg>
+            {t('Add to Home Screen')}
+          </button>
+        )}
         <button
           type="button"
           className="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-base-content/70 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-60"
@@ -119,6 +147,8 @@ export function Sidebar({ sections, onNavigate }: SidebarProps) {
           {t('Sign out')}
         </button>
       </div>
+
+      <IosInstallSheet open={installOpen} onClose={() => setInstallOpen(false)} />
     </div>
   )
 }

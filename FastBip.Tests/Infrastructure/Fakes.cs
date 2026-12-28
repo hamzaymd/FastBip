@@ -54,7 +54,12 @@ public sealed class FakePushNotificationService : IPushNotificationService
 /// </summary>
 public sealed class RecordingPushQueue : IPushNotificationQueue
 {
-    public sealed record Call(Guid? StoreId, Guid? OrderId, PushPayload Payload, int Alerts);
+    public sealed record Call(
+        Guid? StoreId,
+        Guid? OrderId,
+        PushPayload Payload,
+        int Alerts,
+        TimeSpan? Delay = null);
 
     public List<Call> Calls { get; } = [];
 
@@ -64,9 +69,13 @@ public sealed class RecordingPushQueue : IPushNotificationQueue
         return Task.CompletedTask;
     }
 
-    public Task EnqueueOrderAsync(Guid orderId, PushPayload payload, int alerts = 1)
+    public Task EnqueueOrderAsync(
+        Guid orderId,
+        PushPayload payload,
+        int alerts = 1,
+        TimeSpan? delay = null)
     {
-        Calls.Add(new Call(null, orderId, payload, alerts));
+        Calls.Add(new Call(null, orderId, payload, alerts, delay));
         return Task.CompletedTask;
     }
 }

@@ -43,19 +43,25 @@ public class PushNotificationQueue : BackgroundService, IPushNotificationQueue
     public Task EnqueueAsync(Guid storeId, PushPayload payload) =>
         QueueAsync(storeId, null, payload);
 
-    public Task EnqueueOrderAsync(Guid orderId, PushPayload payload, int alerts = 1) =>
-        QueueAsync(null, orderId, payload, alerts);
+    public Task EnqueueOrderAsync(
+        Guid orderId,
+        PushPayload payload,
+        int alerts = 1,
+        TimeSpan? delay = null) =>
+        QueueAsync(null, orderId, payload, alerts, delay);
 
     private async Task QueueAsync(
         Guid? storeId,
         Guid? orderId,
         PushPayload payload,
-        int alerts = 1)
+        int alerts = 1,
+        TimeSpan? delay = null)
     {
         try
         {
             using var scope = _scopeFactory.CreateScope();
             var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var now = DateTime.UtcNow;
 
             context.PushOutbox.Add(new PushOutboxItem
             {
@@ -69,8 +75,8 @@ public class PushNotificationQueue : BackgroundService, IPushNotificationQueue
                 Url = payload.Url,
                 Tag = payload.Tag,
                 RemainingAlerts = Math.Max(0, alerts - 1),
-                CreatedAt = DateTime.UtcNow,
-                NextAttemptAt = DateTime.UtcNow
+                CreatedAt = now,
+                NextAttemptAt = now.Add(delay ?? TimeSpan.Zero)
             });
 
             await context.SaveChangesAsync();

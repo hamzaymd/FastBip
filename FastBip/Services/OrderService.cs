@@ -15,6 +15,9 @@ public class OrderService : IOrderService
     private const int MinOrderNumber = 1;
     private const int MaxOrderNumber = 30;
 
+    /// <summary>Gap after the "ready" alert burst before the calm reminder.</summary>
+    public static readonly TimeSpan CustomerReminderDelay = TimeSpan.FromMinutes(10);
+
     private readonly ApplicationDbContext _context;
     private readonly IConfiguration _configuration;
     private readonly UserManager<AppUser> _userManager;
@@ -376,6 +379,17 @@ public class OrderService : IOrderService
 
         await _context.SaveChangesAsync();
 
+        if (target is OrderStatus.Completed or OrderStatus.Cancelled)
+        {
+            // The order is picked up or dropped: the customer no longer needs
+            // the "ready" alerts or their reminder.
+            await StopOrderAlertsAsync(
+                order.Id,
+                target == OrderStatus.Completed
+                    ? "Order was collected."
+                    : "Order was cancelled.");
+        }
+
         if (target == OrderStatus.Ready)
         {
             await _notifications.EnqueueAsync(order.StoreId, LocalizedPayload(
@@ -405,6 +419,21 @@ public class OrderService : IOrderService
                     // is the closest a web push can get to an alarm: the platform
                     // never lets a notification ring by itself.
                     alerts: 45);
+
+                // One calm reminder later, in case the phone was in a pocket,
+                // on silent or in Do Not Disturb during the first alerts. The
+                // customer opening the order stops it, like every other alert.
+                await _notifications.EnqueueOrderAsync(order.Id, LocalizedPayload(
+                    $"Reminder: order #{order.OrderNumber} is ready",
+                    $"Your order at {order.Store.Name} is still waiting for pickup.",
+                    $"/order/{order.CustomerToken}",
+                    $"order-reminder-{order.Id}",
+                    $"Rappel : commande n° {order.OrderNumber} prête",
+                    $"Votre commande chez {order.Store.Name} vous attend toujours.",
+                    $"تذكير: الطلب رقم {order.OrderNumber} جاهز",
+                    $"طلبك في {order.Store.Name} ما زال بانتظار الاستلام."),
+                    alerts: 1,
+                    delay: CustomerReminderDelay);
             }
         }
 
@@ -419,6 +448,14 @@ public class OrderService : IOrderService
                 .SetProperty(item => item.CompletedAt, DateTime.UtcNow)
                 .SetProperty(item => item.AcknowledgedAt, DateTime.UtcNow)
                 .SetProperty(item => item.LastError, "Customer opened the order."));
+
+    /// <summary>The order is finished or cancelled: drop its pending alerts.</summary>
+    private Task StopOrderAlertsAsync(Guid orderId, string reason) =>
+        _context.PushOutbox
+            .Where(item => item.OrderId == orderId && item.CompletedAt == null)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(item => item.CompletedAt, DateTime.UtcNow)
+                .SetProperty(item => item.LastError, reason));
 
     // ── Helpers ─────────────────────────────────────────────────────
 

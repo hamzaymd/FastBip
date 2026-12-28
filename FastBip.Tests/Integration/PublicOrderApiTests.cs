@@ -82,6 +82,11 @@ public sealed class PublicOrderApiTests : IClassFixture<FastBipApiFactory>
         Assert.NotNull(acked.CompletedAt);
         Assert.NotNull(acked.AcknowledgedAt);
         Assert.Equal(44, acked.RemainingAlerts); // stopped, not delivered
+
+        // The delayed reminder queued at the same time is stopped too.
+        var reminder = await ReadCustomerReminderAsync(order.Id);
+        Assert.NotNull(reminder.CompletedAt);
+        Assert.NotNull(reminder.AcknowledgedAt);
     }
 
     [Fact]
@@ -198,6 +203,16 @@ public sealed class PublicOrderApiTests : IClassFixture<FastBipApiFactory>
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         return await db.PushOutbox
             .AsNoTracking()
-            .SingleAsync(item => item.OrderId == orderId);
+            .SingleAsync(item => item.OrderId == orderId && item.Tag.StartsWith("order-ready-"));
+    }
+
+    private async Task<PushOutboxItem> ReadCustomerReminderAsync(Guid orderId)
+    {
+        using var scope = _factory.CreateServiceScope();
+
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.PushOutbox
+            .AsNoTracking()
+            .SingleAsync(item => item.OrderId == orderId && item.Tag.StartsWith("order-reminder-"));
     }
 }
