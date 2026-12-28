@@ -385,8 +385,32 @@ const fr: Table = {
   'Deactivate user': 'Désactiver l’utilisateur',
   'Permanently delete {name}? This cannot be undone.':
     'Supprimer définitivement {name} ? Cette action est définitive.',
-  'Deactivate {name}? The API has no reactivate endpoint, so this cannot be undone from the app.':
-    'Désactiver {name} ? L’API n’a pas de fonction de réactivation : cette action est définitive dans l’application.',
+  'Deactivate {name}? Their open sessions are closed, and they cannot sign in until you reactivate them.':
+    'Désactiver {name} ? Ses sessions ouvertes sont fermées et il ne peut plus se connecter tant que vous ne le réactivez pas.',
+  'New user': 'Nouvel utilisateur',
+  'Create an account with a role and an optional business.':
+    'Créez un compte avec un rôle et une entreprise facultative.',
+  'Edit user': 'Modifier l’utilisateur',
+  'Edit': 'Modifier',
+  'Reactivate': 'Réactiver',
+  'Reactivate user': 'Réactiver l’utilisateur',
+  'Reactivate {name}? They can sign in again.': 'Réactiver {name} ? Il pourra se connecter de nouveau.',
+  'Password must be at least 12 characters.': 'Le mot de passe doit contenir au moins 12 caractères.',
+  'No business': 'Aucune entreprise',
+  'Leave empty to keep the current password.': 'Laissez vide pour garder le mot de passe actuel.',
+  'At least 12 characters with a digit, a capital letter and a symbol.':
+    'Au moins 12 caractères avec un chiffre, une majuscule et un symbole.',
+  'Give these to the user — the password is never shown again.':
+    'Donnez ces informations à l’utilisateur : le mot de passe ne sera plus affiché.',
+  'User created.': 'Utilisateur créé.',
+  'User updated.': 'Utilisateur mis à jour.',
+  'User reactivated.': 'Utilisateur réactivé.',
+  'Active': 'Actif',
+  'Inactive': 'Inactif',
+  'User not created: role or business not found.':
+    'Utilisateur non créé : rôle ou entreprise introuvable.',
+  'User reactivated successfully.': 'Utilisateur réactivé.',
+  'User reactivation failed.': 'La réactivation de l’utilisateur a échoué.',
 
   // Admin: tenants
   'Businesses, their members and their stores.': 'Les entreprises, leurs membres et leurs magasins.',
@@ -912,14 +936,34 @@ const ar: Table = {
   Unknown: 'غير معروف',
   Deactivate: 'تعطيل',
   'Role updated.': 'تم تحديث الدور.',
+  'New user': 'مستخدم جديد',
+  'Create an account with a role and an optional business.':
+    'أنشئ حسابًا مع دور ونشاط تجاري اختياري.',
+  'Edit user': 'تعديل المستخدم',
+  'Edit': 'تعديل',
+  'Reactivate': 'إعادة التفعيل',
+  'Reactivate user': 'إعادة تفعيل المستخدم',
+  'Reactivate {name}? They can sign in again.': 'إعادة تفعيل {name}؟ سيتمكن من تسجيل الدخول مرة أخرى.',
+  'Password must be at least 12 characters.': 'يجب أن تتكون كلمة المرور من 12 حرفًا على الأقل.',
+  'No business': 'بدون نشاط تجاري',
+  'Leave empty to keep the current password.': 'اتركه فارغًا للاحتفاظ بكلمة المرور الحالية.',
+  'At least 12 characters with a digit, a capital letter and a symbol.':
+    '12 حرفًا على الأقل مع رقم وحرف كبير ورمز.',
+  'Give these to the user — the password is never shown again.':
+    'أعطِ هذه المعلومات للمستخدم — لن تظهر كلمة المرور مرة أخرى.',
+  'User created.': 'تم إنشاء المستخدم.',
+  'User updated.': 'تم تحديث المستخدم.',
+  'User reactivated.': 'تمت إعادة تفعيل المستخدم.',
+  'Active': 'نشط',
+  'Inactive': 'غير نشط',
+  'Deactivate {name}? Their open sessions are closed, and they cannot sign in until you reactivate them.':
+    'تعطيل {name}؟ ستُغلق جلساته المفتوحة ولن يتمكن من تسجيل الدخول حتى تعيد تفعيله.',
   'User deleted.': 'تم حذف المستخدم.',
   'User deactivated.': 'تم تعطيل المستخدم.',
   'Delete user': 'حذف المستخدم',
   'Deactivate user': 'تعطيل المستخدم',
   'Permanently delete {name}? This cannot be undone.':
     'حذف {name} نهائيا؟ لا يمكن التراجع.',
-  'Deactivate {name}? The API has no reactivate endpoint, so this cannot be undone from the app.':
-    'تعطيل {name}؟ لا توجد واجهة لإعادة التفعيل، لذا لا يمكن التراجع من التطبيق.',
 
   // Admin: tenants
   'Businesses, their members and their stores.': 'المنشآت وأعضاؤها ومتاجرها.',
@@ -1154,6 +1198,10 @@ const serverFr: Table = {
   'User deleted successfully.': 'Utilisateur supprimé.',
   'User not found or deletion failed.': 'Utilisateur introuvable ou suppression impossible.',
   'User or role not found.': 'Utilisateur ou rôle introuvable.',
+  'User not created: role or business not found.':
+    'Utilisateur non créé : rôle ou entreprise introuvable.',
+  'User reactivated successfully.': 'Utilisateur réactivé.',
+  'User reactivation failed.': 'La réactivation de l’utilisateur a échoué.',
   'User role changed successfully.': 'Rôle modifié.',
   'Role change failed.': 'Le changement de rôle a échoué.',
   'Tenant or user not found.': 'Espace de travail ou utilisateur introuvable.',
@@ -1276,6 +1324,9 @@ const serverAr: Table = {
   'User deleted successfully.': 'تم حذف المستخدم.',
   'User not found or deletion failed.': 'المستخدم غير موجود أو تعذر الحذف.',
   'User or role not found.': 'المستخدم أو الدور غير موجود.',
+  'User not created: role or business not found.': 'لم يتم إنشاء المستخدم: الدور أو النشاط التجاري غير موجود.',
+  'User reactivated successfully.': 'تمت إعادة تفعيل المستخدم.',
+  'User reactivation failed.': 'تعذر إعادة تفعيل المستخدم.',
   'User role changed successfully.': 'تم تغيير الدور.',
   'Role change failed.': 'تعذر تغيير الدور.',
   'Tenant or user not found.': 'مساحة العمل أو المستخدم غير موجود.',

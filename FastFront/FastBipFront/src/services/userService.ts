@@ -3,6 +3,7 @@ import type { MessageResponse } from '../types/auth'
 import type {
   ChangePasswordRequest,
   ChangeUserRoleRequest,
+  CreateUserRequest,
   UpdateProfileRequest,
   UserResponse,
   UserRoleResponse,
@@ -18,6 +19,14 @@ export const userService = {
   /** GET /User/{id} — administrators only. */
   getById(id: string): Promise<UserResponse> {
     return apiRequest<UserResponse>(`/api/User/${encodeURIComponent(id)}`)
+  },
+
+  /** POST /User — administrators only. */
+  create(payload: CreateUserRequest): Promise<UserResponse> {
+    return apiRequest<UserResponse>('/api/User', {
+      method: 'POST',
+      body: payload,
+    })
   },
 
   /** PUT /User/updateProfile — the signed-in user. */
@@ -47,6 +56,13 @@ export const userService = {
   /** PUT /User/deactivate/{id} — administrators only. */
   deactivate(id: string): Promise<MessageResponse> {
     return apiRequest<MessageResponse>(`/api/User/deactivate/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+    })
+  },
+
+  /** PUT /User/reactivate/{id} — administrators only. */
+  reactivate(id: string): Promise<MessageResponse> {
+    return apiRequest<MessageResponse>(`/api/User/reactivate/${encodeURIComponent(id)}`, {
       method: 'PUT',
     })
   },

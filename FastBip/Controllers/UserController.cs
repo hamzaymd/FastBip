@@ -39,6 +39,22 @@ public class UserController : ControllerBase
         return Ok(user);
     }
 
+    // POST: api/User — admin creates an account with a role and an optional business.
+    [HttpPost]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<UserResponseDTO>> CreateUserAsync([FromBody] CreateUserDTO dto)
+    {
+        var (user, error) = await _userService.CreateUserAsync(dto);
+
+        if (error is not null)
+            return BadRequest(new { errors = error.Errors.Select(e => e.Description) });
+
+        if (user is null)
+            return BadRequest(new { message = "User not created: role or business not found." });
+
+        return StatusCode(StatusCodes.Status201Created, user);
+    }
+
     // PUT: api/User/updateProfile — staff (employees) have no profile page.
     [HttpPut("updateProfile")]
     [Authorize(Roles = "Admin,Client")]
@@ -87,6 +103,17 @@ public class UserController : ControllerBase
         return result
             ? Ok(new { message = "User deactivated successfully." })
             : BadRequest(new { message = "User deactivation failed." });
+    }
+
+    // PUT: api/User/reactivate/{id} — admin lifts a deactivation.
+    [HttpPut("reactivate/{id}")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> ReactivateUserAsync(string id)
+    {
+        var result = await _userService.ReactivateUserAsync(id);
+        return result
+            ? Ok(new { message = "User reactivated successfully." })
+            : BadRequest(new { message = "User reactivation failed." });
     }
 
     // DELETE: api/User/{id}

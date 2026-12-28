@@ -84,6 +84,37 @@ namespace FastBip.Services
             };
         }
 
+        public async Task<(UserResponseDTO? User, IdentityResult? Error)> CreateUserAsync(CreateUserDTO dto)
+        {
+            if (!await _roleManager.RoleExistsAsync(dto.Role))
+                return (null, null);
+
+            if (dto.TenantId.HasValue && !await _context.Tenants.AnyAsync(t => t.Id == dto.TenantId))
+                return (null, null);
+
+            var user = new AppUser
+            {
+                UserName = dto.Username.Trim(),
+                Email = dto.Email.Trim(),
+                FirstName = dto.FirstName.Trim(),
+                LastName = dto.LastName.Trim(),
+                TenantId = dto.TenantId
+            };
+
+            var created = await _userManager.CreateAsync(user, dto.Password);
+            if (!created.Succeeded) return (null, created);
+
+            var role = await _userManager.AddToRoleAsync(user, dto.Role);
+            if (!role.Succeeded)
+            {
+                // Do not leave an account behind with no role.
+                await _userManager.DeleteAsync(user);
+                return (null, role);
+            }
+
+            return (await GetUserByIdAsync(user.Id), null);
+        }
+
         public async Task<UserResponseDTO?> UpdateProfileAsync(string userId, UpdateProfileDTO info)
         {
             var user = await _userManager.FindByIdAsync(userId);
@@ -130,6 +161,22 @@ namespace FastBip.Services
 
             // End every session, including one opened before this deploy.
             await EndAllSessionsAsync(user.Id);
+            return true;
+        }
+
+        public async Task<bool> ReactivateUserAsync(string id)
+        {
+            var user = await _userManager.FindByIdAsync(id);
+            if (user is null) return false;
+
+            if (user.IsDeactivated)
+            {
+                user.IsDeactivated = false;
+
+                var result = await _userManager.UpdateAsync(user);
+                if (!result.Succeeded) return false;
+            }
+
             return true;
         }
 

@@ -9,6 +9,17 @@ export interface UserResponse {
   employeeIds: string[] | null
 }
 
+/** Mirrors FastBip.DTOs.Users.CreateUserDTO. */
+export interface CreateUserRequest {
+  firstName: string
+  lastName: string
+  email: string
+  username: string
+  password: string
+  role: string
+  tenantId?: string | null
+}
+
 /** Mirrors FastBip.DTOs.Users.UpdateProfileDTO. */
 export interface UpdateProfileRequest {
   firstName: string
