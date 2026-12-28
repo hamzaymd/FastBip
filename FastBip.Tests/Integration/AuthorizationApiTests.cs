@@ -85,6 +85,47 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
     }
 
     [Fact]
+    public async Task StoresOfOneTenant_HaveSeparateOrders()
+    {
+        var owner = await CreateOwnerWithStoreAsync();
+        await GrantProPlanAsync(owner.TenantId);
+        var storeA = owner.StoreId;
+        var storeB = await CreateStoreAsync(owner.Token, "Second");
+
+        // One tenant, two stores, two separate queues.
+        var orderA = await CreateOrderAsync(owner.Token, storeA, "8");
+        var orderB = await CreateOrderAsync(owner.Token, storeB.Id, "9");
+
+        var listA = await GetAsync<List<OrderListItemDTO>>(
+            $"/api/orders?storeId={storeA}", owner.Token);
+        var listB = await GetAsync<List<OrderListItemDTO>>(
+            $"/api/orders?storeId={storeB.Id}", owner.Token);
+        Assert.Contains(listA, item => item.Id == orderA.Id);
+        Assert.DoesNotContain(listA, item => item.Id == orderB.Id);
+        Assert.Contains(listB, item => item.Id == orderB.Id);
+        Assert.DoesNotContain(listB, item => item.Id == orderA.Id);
+
+        // Each store keeps its own free numbers: 9 is taken at B, not at A.
+        var availableA = await GetAsync<List<int>>(
+            $"/api/orders/available?storeId={storeA}", owner.Token);
+        var availableB = await GetAsync<List<int>>(
+            $"/api/orders/available?storeId={storeB.Id}", owner.Token);
+        Assert.Contains(9, availableA);
+        Assert.DoesNotContain(8, availableA);
+        Assert.DoesNotContain(9, availableB);
+        Assert.Contains(8, availableB);
+
+        // Store A's QR shows only its own order 8, and its order 9 is not there.
+        var shownA = await _client.GetAsync($"/api/public/stores/{storeA}/orders/8");
+        Assert.Equal(HttpStatusCode.OK, shownA.StatusCode);
+        var body = await shownA.Content.ReadFromJsonAsync<PublicOrderResponseDTO>();
+        Assert.Equal(orderA.OrderNumber, body!.OrderNumber);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await _client.GetAsync($"/api/public/stores/{storeA}/orders/9")).StatusCode);
+        Assert.Equal("9", orderB.OrderNumber);
+    }
+
+    [Fact]
     public async Task Employee_CannotReachAnUnassignedStore()
     {
         var owner = await CreateOwnerWithStoreAsync();
@@ -371,7 +412,7 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
         return store!;
     }
 
-    private sealed record CreatedOrder(Guid Id, string Token);
+    private sealed record CreatedOrder(Guid Id, string Token, string OrderNumber);
 
     private async Task<CreatedOrder> CreateOrderAsync(string token, Guid storeId, string number)
     {
@@ -387,7 +428,7 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
         var order = await response.Content.ReadFromJsonAsync<OrderResponseDTO>();
         Assert.NotNull(order);
 
-        return new CreatedOrder(order!.Id, order.CustomerUrl.Split('/').Last());
+        return new CreatedOrder(order!.Id, order.CustomerUrl.Split('/').Last(), order.OrderNumber);
     }
 
     private Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string token)
