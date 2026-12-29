@@ -99,6 +99,9 @@ public class UserController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeactivateUserAsync(string id)
     {
+        if (User.FindFirstValue(ClaimTypes.NameIdentifier) == id)
+            return BadRequest(new { message = "You cannot deactivate your own account." });
+
         var result = await _userService.DeactivateUserAsync(id);
         return result
             ? Ok(new { message = "User deactivated successfully." })
@@ -121,6 +124,9 @@ public class UserController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeleteUserAsync(string id)
     {
+        if (User.FindFirstValue(ClaimTypes.NameIdentifier) == id)
+            return BadRequest(new { message = "You cannot delete your own account." });
+
         var result = await _userService.DeleteUserAsync(id);
         return result
             ? Ok(new { message = "User deleted successfully." })
@@ -144,6 +150,9 @@ public class UserController : ControllerBase
     public async Task<IActionResult> ChangeUserRoleAsync(
         string id, [FromBody] ChangeUserRoleDTO dto)
     {
+        if (User.FindFirstValue(ClaimTypes.NameIdentifier) == id)
+            return BadRequest(new { message = "You cannot change your own role." });
+
         var result = await _userService.ChangeUserRoleAsync(id, dto.Role);
         return result
             ? Ok(new { message = "User role changed successfully." })

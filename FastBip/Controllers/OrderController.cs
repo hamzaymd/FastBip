@@ -79,6 +79,20 @@ public class OrderController : ControllerBase
     public Task<IActionResult> MarkReady(Guid id) =>
         ChangeStatus(id, OrderStatus.Ready);
 
+    // POST: api/orders/ready  body: { "orderIds": ["…", "…"] }
+    // One line per order: a bad id never stops the others.
+    [HttpPost("ready")]
+    public async Task<IActionResult> MarkManyReady([FromBody] MarkReadyBulkDTO dto)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        var results = await _orderService.MarkReadyBulkAsync(
+            dto.OrderIds ?? [], userId, User.IsInRole("Admin"));
+
+        return Ok(results);
+    }
+
     // PATCH: api/orders/{id}/complete
     [HttpPatch("{id:guid}/complete")]
     public Task<IActionResult> MarkCompleted(Guid id) =>

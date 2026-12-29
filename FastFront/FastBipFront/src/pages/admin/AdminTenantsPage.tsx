@@ -16,6 +16,7 @@ import { CardGridSkeleton } from '../../components/ui/Skeletons'
 
 const EMPTY_TENANTS: TenantResponse[] = []
 const EMPTY_USERS: UserResponse[] = []
+const PLANS = ['Trial', 'Starter', 'Pro'] as const
 
 export function AdminTenantsPage() {
   const { t } = useI18n()
@@ -35,7 +36,9 @@ export function AdminTenantsPage() {
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [memberBusyId, setMemberBusyId] = useState<string | null>(null)
+  const [planBusyId, setPlanBusyId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   function openAssign(tenant: TenantResponse) {
     setAssigning(tenant)
@@ -63,6 +66,22 @@ export function AdminTenantsPage() {
       setAssignError(getErrorMessages(error).join(' '))
     } finally {
       setAssignBusy(false)
+    }
+  }
+
+  async function handlePlanChange(tenant: TenantResponse, plan: string) {
+    if (!plan || plan === tenant.plan) return
+    setPlanBusyId(tenant.id)
+    setActionError(null)
+    setNotice(null)
+    try {
+      await tenantService.update(tenant.id, { name: tenant.name, plan })
+      setNotice(t('Plan updated.'))
+      tenantsResource.reload()
+    } catch (error) {
+      setActionError(getErrorMessages(error).join(' '))
+    } finally {
+      setPlanBusyId(null)
     }
   }
 
@@ -120,6 +139,7 @@ export function AdminTenantsPage() {
         )}
       />
       <Alert variant="error" messages={actionError ? [actionError] : null} />
+      <Alert variant="success" messages={notice ? [notice] : null} />
 
       {tenantsResource.loading && tenants.length === 0 && (
         <CardGridSkeleton count={4} lines={4} className="lg:grid-cols-2" />
@@ -159,7 +179,55 @@ export function AdminTenantsPage() {
                           ? t('{count} store', { count: tenant.storeCount })
                           : t('{count} stores', { count: tenant.storeCount })}
                       </span>
+                      {tenant.plan && (
+                        <span className="badge badge-primary badge-outline">
+                          {t(tenant.plan)}
+                        </span>
+                      )}
                     </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <label
+                        className="text-xs text-base-content/60"
+                        htmlFor={`tenant-plan-${tenant.id}`}
+                      >
+                        {t('Plan')}
+                      </label>
+                      <select
+                        id={`tenant-plan-${tenant.id}`}
+                        className="select select-bordered select-xs"
+                        aria-label={t('Plan for {name}', { name: tenant.name })}
+                        value={tenant.plan ?? ''}
+                        disabled={planBusyId === tenant.id}
+                        onChange={(event) => handlePlanChange(tenant, event.target.value)}
+                      >
+                        {!tenant.plan && (
+                          <option value="" disabled>
+                            {t('Unknown')}
+                          </option>
+                        )}
+                        {PLANS.map((plan) => (
+                          <option key={plan} value={plan}>
+                            {t(plan)}
+                          </option>
+                        ))}
+                      </select>
+                      {planBusyId === tenant.id && (
+                        <span className="loading loading-spinner loading-xs" />
+                      )}
+                    </div>
+                    {tenant.storeLimit !== undefined && (
+                      <p className="mt-1 text-xs text-base-content/60">
+                        {t('{used} of {limit} stores', {
+                          used: tenant.storeCount,
+                          limit: tenant.storeLimit,
+                        })}
+                        {tenant.employeeLimit !== undefined &&
+                          ` · ${t('{used} of {limit} employees', {
+                            used: tenant.userCount,
+                            limit: tenant.employeeLimit,
+                          })}`}
+                      </p>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button

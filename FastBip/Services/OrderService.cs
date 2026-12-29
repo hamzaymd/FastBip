@@ -15,6 +15,9 @@ public class OrderService : IOrderService
     private const int MinOrderNumber = 1;
     private const int MaxOrderNumber = 30;
 
+    /// <summary>Upper bound of ids accepted by one bulk "mark ready" call.</summary>
+    private const int MaxBulkReady = 30;
+
     /// <summary>Gap between two customer reminders after the first "ready" alert.</summary>
     public static readonly TimeSpan CustomerReminderInterval = TimeSpan.FromSeconds(40);
 
@@ -439,6 +442,56 @@ public class OrderService : IOrderService
         }
 
         return MapListItem(order, order.Store.Name, GetFrontendBaseUrl());
+    }
+
+    /// <summary>
+    /// Marks several orders Ready in one call. Each order is handled on its own:
+    /// a bad or already-ready order is reported in its line and never stops the
+    /// others. Every order that becomes Ready still queues its own alerts.
+    /// </summary>
+    public async Task<List<MarkReadyResultDTO>> MarkReadyBulkAsync(
+        List<Guid> orderIds,
+        string userId,
+        bool isAdmin)
+    {
+        var ids = (orderIds ?? []).Distinct().ToList();
+
+        if (ids.Count == 0)
+            throw new BadRequestException("Select at least one order.");
+
+        if (ids.Count > MaxBulkReady)
+            throw new BadRequestException($"Select at most {MaxBulkReady} orders at a time.");
+
+        var results = new List<MarkReadyResultDTO>(ids.Count);
+
+        foreach (var orderId in ids)
+        {
+            try
+            {
+                var order = await ChangeStatusAsync(orderId, OrderStatus.Ready, userId, isAdmin);
+
+                results.Add(new MarkReadyResultDTO
+                {
+                    OrderId = orderId,
+                    Ok = order is not null,
+                    Order = order,
+                    Error = order is null ? "Order not found." : null
+                });
+            }
+            catch (ApiException exception)
+            {
+                // ConflictException (already ready, cancelled) and any other
+                // rule failure stay on this line; the next order still runs.
+                results.Add(new MarkReadyResultDTO
+                {
+                    OrderId = orderId,
+                    Ok = false,
+                    Error = exception.Message
+                });
+            }
+        }
+
+        return results;
     }
 
     /// <summary>Customer opened the tracking page: drop the remaining repeats.</summary>

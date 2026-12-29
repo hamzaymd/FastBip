@@ -44,7 +44,7 @@ COPY --from=frontend /src/dist ./wwwroot
 
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_URLS=http://+:8080 \
-    Demo__Enabled=true \
+    Demo__Enabled=false \
     Database__Provider=Sqlite \
     ConnectionStrings__DefaultConnection="Data Source=/data/fastbip.db" \
     Frontend__BaseUrl=http://localhost:8080

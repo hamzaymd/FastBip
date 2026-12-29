@@ -255,6 +255,19 @@ const fr: Table = {
   Created: 'Créée',
   Actions: 'Actions',
   'Mark ready': 'Marquer prête',
+  'Start preparing': 'Commencer la préparation',
+  'Waiting time': 'Temps d’attente',
+  'Waiting too long': 'Attente trop longue',
+  'Kitchen': 'Cuisine',
+  'Kitchen screen': 'Écran cuisine',
+  'Select order #{number}': 'Sélectionner la commande n° {number}',
+  '{count} order(s) selected.': '{count} commande(s) sélectionnée(s).',
+  'Select Pending or Preparing orders to mark them ready together.':
+    'Sélectionnez des commandes en attente ou en préparation pour les marquer prêtes ensemble.',
+  'Mark {count} ready': 'Marquer {count} prêtes',
+  '{count} order(s) marked ready.': '{count} commande(s) marquée(s) prête(s).',
+  '{ready} marked ready, {failed} failed. {details}':
+    '{ready} marquée(s) prête(s), {failed} en échec. {details}',
   QR: 'QR',
 
   // Order taking
@@ -437,6 +450,13 @@ const fr: Table = {
   'Delete tenant': 'Supprimer le locataire',
   'Delete "{name}"? The API refuses while the tenant still has users or stores.':
     'Supprimer « {name} » ? L’API refuse tant que le locataire a des utilisateurs ou des magasins.',
+  'Plan updated.': 'Offre mise à jour.',
+  'Plan for {name}': 'Offre pour {name}',
+  Trial: 'Essai',
+  Starter: 'Starter',
+  Pro: 'Pro',
+  '{used} of {limit} stores': '{used} sur {limit} magasins',
+  '{used} of {limit} employees': '{used} sur {limit} employés',
 
   // Store employees
   'Employees — {store}': 'Employés — {store}',
@@ -822,6 +842,19 @@ const ar: Table = {
   Created: 'الإنشاء',
   Actions: 'الإجراءات',
   'Mark ready': 'تعيين كجاهزة',
+  'Start preparing': 'ابدأ التحضير',
+  'Waiting time': 'وقت الانتظار',
+  'Waiting too long': 'الانتظار طويل جدا',
+  'Kitchen': 'المطبخ',
+  'Kitchen screen': 'شاشة المطبخ',
+  'Select order #{number}': 'تحديد الطلب رقم {number}',
+  '{count} order(s) selected.': 'تم تحديد {count} طلب.',
+  'Select Pending or Preparing orders to mark them ready together.':
+    'حدد الطلبات قيد الانتظار أو قيد التحضير لتعيينها جاهزة معا.',
+  'Mark {count} ready': 'تعيين {count} كجاهزة',
+  '{count} order(s) marked ready.': 'تم تعيين {count} طلب كجاهز.',
+  '{ready} marked ready, {failed} failed. {details}':
+    'تم تعيين {ready} كجاهزة، وفشل {failed}. {details}',
   QR: 'QR',
 
   // Order taking
@@ -997,6 +1030,13 @@ const ar: Table = {
   'Delete tenant': 'حذف المستأجر',
   'Delete "{name}"? The API refuses while the tenant still has users or stores.':
     'حذف "{name}"؟ ترفض الواجهة ما دام للمستأجر مستخدمون أو متاجر.',
+  'Plan updated.': 'تم تحديث الخطة.',
+  'Plan for {name}': 'الخطة لـ {name}',
+  Trial: 'تجربة',
+  Starter: 'أساسية',
+  Pro: 'احترافية',
+  '{used} of {limit} stores': '{used} من {limit} متاجر',
+  '{used} of {limit} employees': '{used} من {limit} موظفين',
 
   // Store employees
   'Employees — {store}': 'الموظفون — {store}',
@@ -1437,6 +1477,11 @@ const SERVER_PATTERNS: ServerPattern[] = [
       `La commande n° ${m[1]} est ${tr(m[2]).toLowerCase()} et ne peut pas passer à « ${tr(m[3]).toLowerCase()} ».`,
     ar: (m, tr) =>
       `الطلب رقم ${m[1]} حالته ${tr(m[2])} ولا يمكن تغييرها إلى ${tr(m[3])}.`,
+  },
+  {
+    pattern: /^Unknown plan\. Use Trial, Starter or Pro\.$/,
+    fr: () => 'Offre inconnue. Utilisez Trial, Starter ou Pro.',
+    ar: () => 'خطة غير معروفة. استخدم Trial أو Starter أو Pro.',
   },
   {
     pattern: /^The (\w+) plan allows (\d+) store\(s\)\. Upgrade the plan to add more\.$/,

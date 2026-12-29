@@ -1,4 +1,5 @@
 ﻿using FastBip.Data;
+using FastBip.Errors;
 using FastBip.Models;
 using FastBip.Services.Interfaces;
 using FastBip.DTOs.Users;
@@ -151,6 +152,8 @@ namespace FastBip.Services
             var user = await _userManager.FindByIdAsync(id);
             if (user is null) return false;
 
+            await EnsureNotLastActiveAdminAsync(user);
+
             if (!user.IsDeactivated)
             {
                 user.IsDeactivated = true;
@@ -184,6 +187,8 @@ namespace FastBip.Services
         {
             var user = await _userManager.FindByIdAsync(id);
             if (user is null) return false;
+
+            await EnsureNotLastActiveAdminAsync(user);
 
             var result = await _userManager.DeleteAsync(user);
             return result.Succeeded;
@@ -234,6 +239,14 @@ namespace FastBip.Services
             if (currentRoles.Count == 1 && currentRoles[0] == newRole)
                 return true;
 
+            // Removing the Admin role from the last active administrator would
+            // leave the platform without anyone who can manage it.
+            if (currentRoles.Contains("Admin")
+                && !string.Equals(newRole, "Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                await EnsureNotLastActiveAdminAsync(user);
+            }
+
             var toRemove = currentRoles.Where(r => r != newRole).ToList();
             if (toRemove.Count > 0)
             {
@@ -257,6 +270,25 @@ namespace FastBip.Services
                     candidate => candidate.AccessTokenVersion + 1));
 
             return true;
+        }
+
+        /// <summary>
+        /// Throws when <paramref name="user"/> is the only active platform
+        /// administrator, so deactivating, deleting or demoting that account is
+        /// refused with a clear 400 instead of locking everyone out.
+        /// </summary>
+        private async Task EnsureNotLastActiveAdminAsync(AppUser user)
+        {
+            if (!await _userManager.IsInRoleAsync(user, "Admin"))
+                return;
+
+            var admins = await _userManager.GetUsersInRoleAsync("Admin");
+
+            if (!admins.Any(other => other.Id != user.Id && !other.IsDeactivated))
+            {
+                throw new BadRequestException(
+                    "At least one active administrator is required.");
+            }
         }
 
         public async Task<string?> GetUserRole(string userId)

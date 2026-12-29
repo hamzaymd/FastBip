@@ -90,9 +90,10 @@ public static class DemoDataSeeder
 
         await context.SaveChangesAsync();
 
+        // Never log the demo password: logs can outlive the demo deployment.
         logger.LogInformation(
-            "Demo workspace seeded. Owner {Owner}, staff {Employee}, password {Password}.",
-            ownerEmail, employeeEmail, password);
+            "Demo workspace seeded. Owner {Owner}, staff {Employee}.",
+            ownerEmail, employeeEmail);
     }
 
     /// <summary>

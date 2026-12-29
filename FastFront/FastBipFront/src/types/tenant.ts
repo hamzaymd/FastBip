@@ -27,4 +27,6 @@ export interface AddTenantRequest {
 /** Mirrors FastBip.DTOs.Tenant.UpdateTenantDTO (admin). */
 export interface UpdateTenantRequest {
   name: string
+  /** Optional new plan: "Trial" | "Starter" | "Pro". */
+  plan?: string
 }

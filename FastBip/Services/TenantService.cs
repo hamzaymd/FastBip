@@ -150,6 +150,34 @@ namespace FastBip.Services
 
             tenant.Name = dto.Name.Trim();
 
+            if (!string.IsNullOrWhiteSpace(dto.Plan))
+            {
+                if (!Enum.TryParse<TenantPlan>(dto.Plan.Trim(), ignoreCase: true, out var plan)
+                    || !Enum.IsDefined(plan))
+                {
+                    throw new BadRequestException(
+                        "Unknown plan. Use Trial, Starter or Pro.");
+                }
+
+                if (tenant.Plan != plan)
+                {
+                    tenant.Plan = plan;
+
+                    // A paid plan is active immediately; moving back to Trial
+                    // restarts the trial window when none is left.
+                    if (plan == TenantPlan.Trial)
+                    {
+                        tenant.Status = SubscriptionStatus.Trialing;
+                        tenant.TrialEndsAt ??= DateTime.UtcNow.AddDays(TrialDays);
+                    }
+                    else
+                    {
+                        tenant.Status = SubscriptionStatus.Active;
+                        tenant.TrialEndsAt = null;
+                    }
+                }
+            }
+
             try
             {
                 await _context.SaveChangesAsync();

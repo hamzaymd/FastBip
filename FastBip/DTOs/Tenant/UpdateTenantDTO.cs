@@ -7,5 +7,8 @@ namespace FastBip.DTOs.Tenant
         [Required]
         [StringLength(200, MinimumLength = 1)]
         public string Name { get; set; } = string.Empty;
+
+        /// <summary>Optional new plan: "Trial", "Starter" or "Pro".</summary>
+        public string? Plan { get; set; }
     }
 }

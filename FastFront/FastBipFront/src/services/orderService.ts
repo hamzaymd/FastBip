@@ -1,6 +1,7 @@
 import { apiRequest } from './apiClient'
 import type {
   CreateOrderRequest,
+  MarkReadyResult,
   OrderListItem,
   OrderResponse,
   PublicOrderResponse,
@@ -39,6 +40,14 @@ export const orderService = {
   markReady(id: string): Promise<OrderListItem> {
     return apiRequest<OrderListItem>(`/api/orders/${encodeURIComponent(id)}/ready`, {
       method: 'PATCH',
+    })
+  },
+
+  /** POST /orders/ready — marks several Pending/Preparing orders Ready in one call. */
+  markManyReady(ids: string[]): Promise<MarkReadyResult[]> {
+    return apiRequest<MarkReadyResult[]>('/api/orders/ready', {
+      method: 'POST',
+      body: { orderIds: ids },
     })
   },
 

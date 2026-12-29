@@ -5,8 +5,10 @@ namespace FastBip.DTOs.Auth
     public class RegisterDTO
     {
         [Required]
+        [StringLength(100, MinimumLength = 1)]
         public string FirstName { get; set; } = string.Empty;
         [Required]
+        [StringLength(100, MinimumLength = 1)]
         public string LastName { get; set; } = string.Empty;
 
         /// <summary>
@@ -17,8 +19,10 @@ namespace FastBip.DTOs.Auth
         public string? BusinessName { get; set; }
         [Required]
         [EmailAddress(ErrorMessage = "Invalid email format.")]
+        [StringLength(256)]
         public string Email { get; set; } = string.Empty;
         [Required]
+        [StringLength(100, MinimumLength = 3)]
         public string Username { get; set; } = string.Empty;
         [Required]
         [StringLength(100, ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.", MinimumLength = 8)]

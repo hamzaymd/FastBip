@@ -75,31 +75,34 @@ public sealed class SessionRevocationApiTests : IClassFixture<FastBipApiFactory>
     [Fact]
     public async Task DeactivateAccount_EndsOldSessions()
     {
-        var account = await RegisterAsync();
+        var adminAccount = await RegisterAsync();
+        var targetAccount = await RegisterAsync();
 
-        // Give the account the Admin role so it can call the deactivate endpoint.
-        string userId;
+        // The admin calls the endpoint; the target account is the one deactivated.
+        string targetId;
         using (var scope = _factory.CreateServiceScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<FastBip.Models.AppUser>>();
 
-            var user = await db.Users.SingleAsync(row => row.Email == account.Email);
-            userId = user.Id;
-
-            var added = await userManager.AddToRoleAsync(user, "Admin");
+            var admin = await db.Users.SingleAsync(row => row.Email == adminAccount.Email);
+            var added = await userManager.AddToRoleAsync(admin, "Admin");
             Assert.True(added.Succeeded);
+
+            var target = await db.Users.SingleAsync(row => row.Email == targetAccount.Email);
+            targetId = target.Id;
         }
 
-        var oldTokens = await LoginAsync(account.Email, InitialPassword);
+        var adminTokens = await LoginAsync(adminAccount.Email, InitialPassword);
+        var oldTokens = await LoginAsync(targetAccount.Email, InitialPassword);
 
         var before = await PushStatusAsync(oldTokens.Token);
         Assert.Equal(HttpStatusCode.OK, before.StatusCode);
 
         var deactivate = new HttpRequestMessage(
-            HttpMethod.Put, $"/api/User/deactivate/{userId}");
+            HttpMethod.Put, $"/api/User/deactivate/{targetId}");
         deactivate.Headers.Authorization =
-            new AuthenticationHeaderValue("Bearer", oldTokens.Token);
+            new AuthenticationHeaderValue("Bearer", adminTokens.Token);
 
         var deactivateResponse = await _client.SendAsync(deactivate);
         Assert.Equal(HttpStatusCode.OK, deactivateResponse.StatusCode);
@@ -113,7 +116,7 @@ public sealed class SessionRevocationApiTests : IClassFixture<FastBipApiFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, oldRefresh.StatusCode);
 
         var login = await _client.PostAsJsonAsync(
-            "/api/Auth/login", new { email = account.Email, password = InitialPassword });
+            "/api/Auth/login", new { email = targetAccount.Email, password = InitialPassword });
         Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
     }
 

@@ -24,6 +24,25 @@ namespace FastBip
 {
     public class Program
     {
+        /// <summary>
+        /// Only the direct reverse proxy (Caddy or nginx) is trusted for
+        /// X-Forwarded-*. ForwardLimit = 1 makes the middleware read the value
+        /// added by that proxy (the right-most entry), not a value the client
+        /// may have sent itself, so rate-limit keys cannot be spoofed.
+        /// </summary>
+        internal static void ConfigureForwardedHeaders(ForwardedHeadersOptions options)
+        {
+            options.ForwardedHeaders =
+                ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.ForwardLimit = 1;
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+        }
+
+        /// <summary>The push diagnostics page is served only when demo mode is on.</summary>
+        internal static bool IsBlockedDiagnosticsPath(PathString path) =>
+            path.StartsWithSegments("/push-test.html");
+
         public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
@@ -268,16 +287,11 @@ namespace FastBip
             builder.Services.AddAuthorization();
 
             // ── Proxy headers + rate limiting ────────────────────────────
-            // Caddy sits in front of the app in production, so the real client
-            // IP and scheme arrive in X-Forwarded-* headers. Only the compose
-            // network can reach the app port, so accepting them is safe.
-            builder.Services.Configure<ForwardedHeadersOptions>(options =>
-            {
-                options.ForwardedHeaders =
-                    ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-                options.KnownIPNetworks.Clear();
-                options.KnownProxies.Clear();
-            });
+            // Caddy (or nginx) sits in front of the app in production, so the
+            // real client IP and scheme arrive in X-Forwarded-* headers. Only
+            // the direct proxy is trusted; see ConfigureForwardedHeaders.
+            builder.Services.Configure<ForwardedHeadersOptions>(
+                ConfigureForwardedHeaders);
 
             builder.Services.AddRateLimiter(options =>
             {
@@ -378,8 +392,9 @@ namespace FastBip
             // Must run before rate limiting so the limiter sees the real IP.
             app.UseForwardedHeaders();
 
-            // Baseline browser hardening for the SPA and the API. Swagger UI and
-            // the push diagnostics page use inline script, so they skip the CSP.
+            // Baseline browser hardening for the SPA and the API. Only Swagger
+            // UI uses inline script; every other path, including diagnostic
+            // pages, keeps the CSP.
             app.Use(async (context, next) =>
             {
                 context.Response.OnStarting(() =>
@@ -398,8 +413,7 @@ namespace FastBip
                     }
 
                     var path = context.Request.Path;
-                    if (!path.StartsWithSegments("/swagger")
-                        && !path.StartsWithSegments("/push-test.html"))
+                    if (!path.StartsWithSegments("/swagger"))
                     {
                         headers["Content-Security-Policy"] =
                             "default-src 'self'; script-src 'self'; " +
@@ -430,6 +444,21 @@ namespace FastBip
 
 
             app.UseCors("FrontendPolicy");
+
+            // The push diagnostics page is for the demo only: production answers 404.
+            if (!demoMode)
+            {
+                app.Use(async (context, next) =>
+                {
+                    if (IsBlockedDiagnosticsPath(context.Request.Path))
+                    {
+                        context.Response.StatusCode = StatusCodes.Status404NotFound;
+                        return;
+                    }
+
+                    await next();
+                });
+            }
 
             // In the container the built SPA is copied into wwwroot and served from
             // here, so the image exposes one origin and needs no CORS at all.

@@ -40,12 +40,33 @@ public sealed class ApiExceptionMiddleware
         }
         catch (KeyNotFoundException exception)
         {
-            // Safety net for older service code and LINQ Single() on a missing row.
-            await WriteProblemAsync(context, StatusCodes.Status404NotFound, exception.Message);
+            // Safety net for older service code and LINQ Single() on a missing
+            // row. The internal message stays in the log, not in the answer.
+            _logger.LogWarning(
+                exception,
+                "Missing resource for {Method} {Path}.",
+                context.Request.Method,
+                context.Request.Path);
+
+            await WriteProblemAsync(
+                context,
+                StatusCodes.Status404NotFound,
+                "The requested resource was not found.");
         }
         catch (ArgumentException exception)
         {
-            await WriteProblemAsync(context, StatusCodes.Status400BadRequest, exception.Message);
+            // Framework argument errors can carry internal details; answer with
+            // a fixed message and keep the detail in the log.
+            _logger.LogWarning(
+                exception,
+                "Invalid argument for {Method} {Path}.",
+                context.Request.Method,
+                context.Request.Path);
+
+            await WriteProblemAsync(
+                context,
+                StatusCodes.Status400BadRequest,
+                "The request is not valid.");
         }
         catch (Exception exception)
         {

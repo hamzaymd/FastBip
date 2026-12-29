@@ -12,6 +12,7 @@ import {
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { KitchenPage } from './pages/KitchenPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { PublicOrderPage } from './pages/PublicOrderPage'
 import { StoreOrderPage } from './pages/StoreOrderPage'
@@ -92,6 +93,13 @@ const ordersRoute = createRoute({
   component: OrdersPage,
 })
 
+/** Full-screen kitchen tablet view: protected, but without the app shell. */
+const kitchenRoute = createRoute({
+  getParentRoute: () => authenticatedRoute,
+  path: '/kitchen',
+  component: KitchenPage,
+})
+
 const profileRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/profile',
@@ -147,6 +155,7 @@ const routeTree = rootRoute.addChildren([
   publicOrderRoute,
   storeOrderRoute,
   authenticatedRoute.addChildren([
+    kitchenRoute,
     appRoute.addChildren([
       dashboardRoute,
       ordersRoute,

@@ -15,7 +15,9 @@ import { CreateOrderForm } from '../components/orders/CreateOrderForm'
 import { EmptyState } from '../components/ui/EmptyState'
 import { OrderQrModal } from '../components/orders/OrderQrModal'
 import { OrderResultCard } from '../components/orders/OrderResultCard'
+import { NextStatusButton } from '../components/orders/NextStatusButton'
 import { OrderStatusBadge } from '../components/orders/OrderStatusBadge'
+import { OrderTimer } from '../components/orders/OrderTimer'
 import { StoreQrCard } from '../components/orders/StoreQrCard'
 import { actionsForStatus } from '../components/orders/orderStatusActions'
 import { PageHeader } from '../components/ui/PageHeader'
@@ -90,6 +92,11 @@ function requestStatus(id: string, target: OrderStatus): Promise<OrderListItem> 
   }
 }
 
+/** Only Pending and Preparing orders can move to Ready. */
+function canMarkReady(order: OrderListItem): boolean {
+  return order.status === 'Pending' || order.status === 'Preparing'
+}
+
 export function OrdersPage() {
   const { isEmployee } = useRole()
   const { t } = useI18n()
@@ -103,6 +110,12 @@ export function OrdersPage() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState<{ orderId: string; target: OrderStatus } | null>(null)
   const [passwordOpen, setPasswordOpen] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [bulkMessage, setBulkMessage] = useState<{
+    variant: 'success' | 'warning'
+    text: string
+  } | null>(null)
 
   // Stores arrive asynchronously: fall back to the first accessible one until
   // the user picks another (or the picked store is no longer accessible).
@@ -140,7 +153,69 @@ export function OrdersPage() {
   const selectedStore = stores.find((store) => store.id === storeId)
   const qrOrder = orders.find((order) => order.id === qrOrderId) ?? null
 
+  // Ids of orders that are no longer Pending/Preparing (collected, cancelled,
+  // or from another store) are ignored, so a selection can never go stale.
+  const selectableOrders = orders.filter(canMarkReady)
+  const selectedOrders = selectableOrders.filter((order) => selectedIds.has(order.id))
+
+  function toggleSelected(orderId: string) {
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      if (next.has(orderId)) next.delete(orderId)
+      else next.add(orderId)
+      return next
+    })
+  }
+
+  async function handleMarkReadyBulk() {
+    const ids = selectedOrders.map((order) => order.id)
+    if (ids.length === 0) return
+
+    setBulkBusy(true)
+    setBulkMessage(null)
+    setActionError(null)
+    try {
+      const results = await orderService.markManyReady(ids)
+      const failed = results.filter((result) => !result.ok)
+      const ready = results.length - failed.length
+
+      if (failed.length === 0) {
+        setBulkMessage({
+          variant: 'success',
+          text: t('{count} order(s) marked ready.', { count: ready }),
+        })
+      } else {
+        const details = failed
+          .map((result) => localizeServerText(result.error ?? ''))
+          .filter(Boolean)
+          .join(' ')
+        setBulkMessage({
+          variant: 'warning',
+          text: t('{ready} marked ready, {failed} failed. {details}', {
+            ready,
+            failed: failed.length,
+            details,
+          }),
+        })
+      }
+
+      setSelectedIds(new Set())
+      reloadOrders()
+      setNumbersRefresh((current) => current + 1)
+    } catch (error) {
+      setActionError(getErrorMessages(error).join(' '))
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
   async function handleAction(orderId: string, target: OrderStatus) {
+    setSelectedIds((current) => {
+      if (!current.has(orderId)) return current
+      const next = new Set(current)
+      next.delete(orderId)
+      return next
+    })
     setBusy({ orderId, target })
     setActionError(null)
     try {
@@ -167,20 +242,26 @@ export function OrdersPage() {
             : t('Create an order, show its QR to the customer and move it through the queue.')
         }
         actions={
-          isEmployee ? (
-            <button
-              type="button"
-              className="btn btn-outline min-h-12 sm:min-h-0"
-              onClick={() => setPasswordOpen(true)}
-            >
-              {t('Change password')}
-            </button>
-          ) : undefined
+          <>
+            <Link to="/kitchen" className="btn btn-outline min-h-12 sm:min-h-0">
+              {t('Kitchen screen')}
+            </Link>
+            {isEmployee && (
+              <button
+                type="button"
+                className="btn btn-outline min-h-12 sm:min-h-0"
+                onClick={() => setPasswordOpen(true)}
+              >
+                {t('Change password')}
+              </button>
+            )}
+          </>
         }
       />
 
       <Alert messages={storesResource.error ? [storesResource.error] : null} />
       <Alert variant="error" messages={actionError ? [actionError] : null} />
+      {bulkMessage && <Alert variant={bulkMessage.variant} messages={[bulkMessage.text]} />}
 
       {!storesResource.loading && stores.length === 0 && (
         <Alert variant="info">
@@ -208,7 +289,11 @@ export function OrdersPage() {
           <CreateOrderForm
             stores={stores}
             storeId={storeId}
-            onStoreChange={setChosenStoreId}
+            onStoreChange={(nextStoreId) => {
+              setChosenStoreId(nextStoreId)
+              setSelectedIds(new Set())
+              setBulkMessage(null)
+            }}
             onCreated={(order) => {
               setLatestOrder(order)
               reloadOrders()
@@ -250,6 +335,40 @@ export function OrdersPage() {
 
         <Alert messages={ordersResource.error ? [ordersResource.error] : null} />
 
+        {selectableOrders.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-box border border-base-300 bg-base-100 p-3 shadow-sm">
+            <span className="text-sm text-base-content/70">
+              {selectedOrders.length > 0
+                ? t('{count} order(s) selected.', { count: selectedOrders.length })
+                : t('Select Pending or Preparing orders to mark them ready together.')}
+            </span>
+            {selectedOrders.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => setSelectedIds(new Set())}
+                  disabled={bulkBusy}
+                >
+                  {t('Clear')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-success min-h-10"
+                  onClick={handleMarkReadyBulk}
+                  disabled={bulkBusy}
+                >
+                  {bulkBusy ? (
+                    <span className="loading loading-spinner loading-sm" />
+                  ) : (
+                    t('Mark {count} ready', { count: selectedOrders.length })
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {ordersResource.loading && orders.length === 0 ? (
           <TableSkeleton rows={5} />
         ) : orders.length === 0 ? (
@@ -269,26 +388,75 @@ export function OrdersPage() {
                   className="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <span className="font-mono text-2xl font-bold tabular-nums">
-                        #{order.orderNumber}
-                      </span>
-                      <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-base-content/60">
-                        <span className="truncate">{order.takenByName ?? '—'}</span>
-                        <span>{new Date(order.createdAt).toLocaleTimeString()}</span>
+                    <div className="flex min-w-0 items-start gap-3">
+                      {canMarkReady(order) && (
+                        <input
+                          type="checkbox"
+                          className="checkbox checkbox-primary mt-1"
+                          checked={selectedIds.has(order.id)}
+                          onChange={() => toggleSelected(order.id)}
+                          aria-label={t('Select order #{number}', {
+                            number: order.orderNumber,
+                          })}
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <span className="font-mono text-2xl font-bold tabular-nums">
+                          #{order.orderNumber}
+                        </span>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-base-content/60">
+                          <span className="truncate">{order.takenByName ?? '—'}</span>
+                          <span>{new Date(order.createdAt).toLocaleTimeString()}</span>
+                          <OrderTimer
+                            status={order.status}
+                            createdAt={order.createdAt}
+                            readyAt={order.readyAt}
+                            size="md"
+                          />
+                        </div>
                       </div>
                     </div>
                     <OrderStatusBadge status={order.status} />
                   </div>
-                  <OrderActions
-                    order={order}
-                    busy={busy}
-                    size="md"
-                    className="mt-4 grid grid-cols-2 gap-2"
-                    qrClassName="col-span-2"
-                    onAction={handleAction}
-                    onShowQr={setQrOrderId}
+                  {/* One big next-step button; cancel, the direct "mark ready"
+                      jump and QR stay small and quiet below it. */}
+                  <NextStatusButton
+                    status={order.status}
+                    busy={busy?.orderId === order.id ? busy.target : null}
+                    disabled={busy !== null}
+                    size="lg"
+                    className="mt-4"
+                    onAction={(target) => handleAction(order.id, target)}
                   />
+                  <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                    {actionsForStatus(order.status)
+                      .filter((action) => !action.primary)
+                      .map((action) => (
+                        <button
+                          key={action.target}
+                          type="button"
+                          className={`btn btn-sm btn-ghost ${
+                            action.target === 'Cancelled' ? 'text-error' : ''
+                          }`}
+                          onClick={() => handleAction(order.id, action.target)}
+                          disabled={busy !== null}
+                        >
+                          {busy?.orderId === order.id && busy.target === action.target ? (
+                            <span className="loading loading-spinner loading-xs" />
+                          ) : (
+                            t(action.label)
+                          )}
+                        </button>
+                      ))}
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost"
+                      onClick={() => setQrOrderId(order.id)}
+                      disabled={busy !== null}
+                    >
+                      {t('QR')}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -297,6 +465,7 @@ export function OrdersPage() {
               <table className="table table-sm">
               <thead>
                 <tr>
+                  <th className="w-8" />
                   <th>{t('#')}</th>
                   <th>{t('Status')}</th>
                   <th>{t('Taken by')}</th>
@@ -308,6 +477,19 @@ export function OrdersPage() {
                 {orders.map((order) => {
                   return (
                     <tr key={order.id}>
+                      <td>
+                        {canMarkReady(order) && (
+                          <input
+                            type="checkbox"
+                            className="checkbox checkbox-primary checkbox-sm"
+                            checked={selectedIds.has(order.id)}
+                            onChange={() => toggleSelected(order.id)}
+                            aria-label={t('Select order #{number}', {
+                              number: order.orderNumber,
+                            })}
+                          />
+                        )}
+                      </td>
                       <td className="font-mono font-medium">{order.orderNumber}</td>
                       <td>
                         <OrderStatusBadge status={order.status} />
@@ -316,7 +498,15 @@ export function OrdersPage() {
                         {order.takenByName ?? '—'}
                       </td>
                       <td className="whitespace-nowrap text-xs text-base-content/60">
-                        {new Date(order.createdAt).toLocaleTimeString()}
+                        <div className="flex items-center gap-2">
+                          <span>{new Date(order.createdAt).toLocaleTimeString()}</span>
+                          <OrderTimer
+                            status={order.status}
+                            createdAt={order.createdAt}
+                            readyAt={order.readyAt}
+                            size="sm"
+                          />
+                        </div>
                       </td>
                       <td>
                         <OrderActions

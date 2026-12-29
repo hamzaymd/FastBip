@@ -234,6 +234,83 @@ public sealed class OrderServiceTests : IDisposable
         Assert.NotEqual(first.Id, reused.Id);
     }
 
+    [Fact]
+    public async Task MarkReadyBulk_MarksEveryOrderAndAlertsEachOne()
+    {
+        var store = await TestData.SeedStoreAsync(_fixture.Context);
+        var first = await CreateOrderAsync(store, "21");
+        var second = await CreateOrderAsync(store, "22");
+        var third = await CreateOrderAsync(store, "23");
+        _fixture.Queue.Calls.Clear();
+
+        var results = await _fixture.Service.MarkReadyBulkAsync(
+            [first.Id, second.Id, third.Id], ActorId, isAdmin: true);
+
+        Assert.Equal(3, results.Count);
+        Assert.All(results, result => Assert.True(result.Ok));
+        Assert.All(results, result => Assert.Equal("Ready", result.Order?.Status));
+
+        await using var context = _fixture.Database.CreateContext();
+        var stored = await context.Orders
+            .AsNoTracking()
+            .Where(order => order.StoreId == store.Id)
+            .ToListAsync();
+
+        Assert.Equal(3, stored.Count);
+        Assert.All(stored, order => Assert.Equal(OrderStatus.Ready, order.Status));
+        Assert.All(stored, order => Assert.NotNull(order.ReadyAt));
+
+        // Every order queues its own batch: one staff alert and the customer
+        // alerts (first alert right away + repeated reminders).
+        Assert.Equal(3, _fixture.Queue.Calls.Count(call => call.StoreId == store.Id));
+
+        foreach (var created in new[] { first, second, third })
+        {
+            Assert.Single(_fixture.Queue.Calls,
+                call => call.OrderId == created.Id && call.Alerts == 1);
+            Assert.Single(_fixture.Queue.Calls,
+                call => call.OrderId == created.Id && call.Alerts == OrderService.CustomerReminderAlerts);
+        }
+    }
+
+    [Fact]
+    public async Task MarkReadyBulk_ReportsBadOrdersWithoutStoppingTheOthers()
+    {
+        var store = await TestData.SeedStoreAsync(_fixture.Context);
+        var pending = await CreateOrderAsync(store, "24");
+        var alreadyReady = await CreateOrderAsync(store, "25");
+        await _fixture.Service.ChangeStatusAsync(alreadyReady.Id, OrderStatus.Ready, ActorId, isAdmin: true);
+        var unknown = Guid.NewGuid();
+
+        var results = await _fixture.Service.MarkReadyBulkAsync(
+            [alreadyReady.Id, pending.Id, alreadyReady.Id, unknown], ActorId, isAdmin: true);
+
+        // Duplicate ids are handled once, in the order they were sent.
+        Assert.Equal(3, results.Count);
+
+        Assert.False(results[0].Ok);
+        Assert.Null(results[0].Order);
+        Assert.Contains("cannot be marked", results[0].Error);
+
+        Assert.True(results[1].Ok);
+        Assert.Equal("Ready", results[1].Order?.Status);
+        Assert.Null(results[1].Error);
+
+        Assert.False(results[2].Ok);
+        Assert.Equal("Order not found.", results[2].Error);
+
+        await using var context = _fixture.Database.CreateContext();
+        var stored = await context.Orders.AsNoTracking().SingleAsync(order => order.Id == pending.Id);
+        Assert.Equal(OrderStatus.Ready, stored.Status);
+    }
+
+    [Fact]
+    public async Task MarkReadyBulk_RejectsAnEmptySelection()
+    {
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            _fixture.Service.MarkReadyBulkAsync([], ActorId, isAdmin: true));
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────
 
     private Task<OrderResponseDTO> CreateOrderAsync(Store store, string number) =>

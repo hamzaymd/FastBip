@@ -26,6 +26,7 @@ public class ResetPasswordDTO
     public string Token { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "New password is required.")]
-    [StringLength(128)]
+    // Same maximum as register, login and change password: 100 characters.
+    [StringLength(100)]
     public string NewPassword { get; set; } = string.Empty;
 }

@@ -53,5 +53,16 @@ namespace FastBip.Services.Interfaces
             OrderStatus target,
             string userId,
             bool isAdmin);
+
+        /// <summary>
+        /// Marks several orders Ready in one call. Each order is handled on its
+        /// own: a bad or already-ready order is reported in its line and never
+        /// stops the others. Every order that becomes Ready still queues its own
+        /// alerts.
+        /// </summary>
+        Task<List<MarkReadyResultDTO>> MarkReadyBulkAsync(
+            List<Guid> orderIds,
+            string userId,
+            bool isAdmin);
     }
 }

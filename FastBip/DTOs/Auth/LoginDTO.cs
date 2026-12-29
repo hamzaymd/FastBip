@@ -5,12 +5,14 @@ namespace FastBip.DTOs.Auth;
 
 public class LoginDTO : IValidatableObject
 {
+    [StringLength(256)]
     public string? Email { get; set; }
 
-    [StringLength(50, MinimumLength = 3)]
+    [StringLength(100, MinimumLength = 3)]
     public string? Username { get; set; }
 
     [Required(ErrorMessage = "Password is required.")]
+    [StringLength(100, MinimumLength = 1)]
     public string Password { get; set; } = string.Empty;
 
     public IEnumerable<ValidationResult> Validate(

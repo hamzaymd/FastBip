@@ -37,6 +37,16 @@ export interface OrderListItem {
   takenByName: string | null
 }
 
+/** One line of the POST /orders/ready answer. */
+export interface MarkReadyResult {
+  orderId: string
+  ok: boolean
+  /** The updated order when ok is true; null otherwise. */
+  order: OrderListItem | null
+  /** English reason when ok is false; null otherwise. */
+  error: string | null
+}
+
 /** Mirrors FastBip.DTOs.Order.PublicOrderResponseDTO. */
 export interface PublicOrderResponse {
   storeName: string

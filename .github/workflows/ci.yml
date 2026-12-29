@@ -5,18 +5,29 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: "10.0.x"
       - name: Build API
         run: dotnet build FastBip/FastBip.csproj -c Release -nologo
       - name: Test
         run: dotnet test FastBip.Tests/FastBip.Tests.csproj -c Release -nologo
+      - name: Check vulnerable NuGet packages
+        run: |
+          dotnet list FastBip/FastBip.csproj package --vulnerable --include-transitive > nuget-audit.txt
+          cat nuget-audit.txt
+          if ! grep -q "has no vulnerable packages" nuget-audit.txt; then
+            echo "::error::Vulnerable NuGet packages found"
+            exit 1
+          fi
 
   frontend:
     runs-on: ubuntu-latest
@@ -24,12 +35,14 @@ jobs:
       run:
         working-directory: FastFront/FastBipFront
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: FastFront/FastBipFront/package-lock.json
       - run: npm ci
+      - name: Check vulnerable npm packages
+        run: npm audit --omit=dev
       - run: npm run lint
       - run: npm run build

@@ -25,6 +25,7 @@ public class PublicStoreController : ControllerBase
     /// <summary>Numbers with a live order at the store, for the permanent QR page.</summary>
     [HttpGet("{storeId:guid}/orders")]
     [AllowAnonymous]
+    [EnableRateLimiting("public")]
     public async Task<IActionResult> GetLiveOrders(Guid storeId)
     {
         var orders = await _orderService.GetPublicStoreOrdersAsync(storeId);
