@@ -188,6 +188,13 @@ export function PushNotificationsCard() {
                 'Get an alert when an order is created or marked ready. Works on Android and desktop right away, and on iPhone once FastBip is added to the Home Screen (iOS 16.4+).',
               )}
             </p>
+            {state?.ios && (
+              <p className="mt-1.5 text-xs text-base-content/60">
+                {t(
+                  'On iPhone, sound needs Silent mode off and Sounds enabled in Settings → Notifications → FastBip.',
+                )}
+              </p>
+            )}
           </div>
         </div>
 

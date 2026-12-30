@@ -31,6 +31,7 @@ const CHIME_SECONDS = 0.24
 let context: AudioContext | null = null
 let timer: number | null = null
 let ringing = false
+let wakeBuffer: AudioBuffer | null = null
 
 function audioContext(): AudioContext | null {
   if (context) return context
@@ -51,13 +52,39 @@ function audioContext(): AudioContext | null {
   return context
 }
 
+/**
+ * iPhone Safari only unlocks audio when a sound starts inside the tap. A short
+ * silent buffer costs nothing and makes the unlock reliable there.
+ */
+function playSilentBuffer(ctx: AudioContext): void {
+  try {
+    if (!wakeBuffer || wakeBuffer.sampleRate !== ctx.sampleRate) {
+      wakeBuffer = ctx.createBuffer(
+        1,
+        Math.max(1, Math.floor(ctx.sampleRate * 0.05)),
+        ctx.sampleRate,
+      )
+    }
+
+    const source = ctx.createBufferSource()
+    source.buffer = wakeBuffer
+    source.connect(ctx.destination)
+    source.start(0)
+  } catch {
+    // Unlocking still works through resume() on browsers without buffers.
+  }
+}
+
 /** Call from a real user gesture so later alarms are allowed to play. */
 export function unlockAlarm(): void {
   const ctx = audioContext()
+  if (!ctx) return
 
-  if (ctx && ctx.state === 'suspended') {
+  if (ctx.state !== 'running') {
     void ctx.resume().catch(() => undefined)
   }
+
+  playSilentBuffer(ctx)
 }
 
 /**
@@ -123,18 +150,34 @@ export function startAlarm(): () => void {
   const ctx = audioContext()
   if (!ctx) return stopAlarm
 
-  unlockAlarm()
-
-  if (timer !== null) window.clearInterval(timer)
+  if (timer !== null) {
+    window.clearInterval(timer)
+    timer = null
+  }
 
   ringing = true
-  phrase(ctx)
 
-  if (timer === null) {
-    timer = window.setInterval(() => {
-      if (ringing) phrase(ctx)
-    }, LOOP_MS)
+  const play = () => {
+    if (!ringing) return
+
+    // iOS suspends the audio context when the page goes to the background or
+    // the screen locks. Try to resume before every phrase; the next tap also
+    // unlocks it, so the alarm starts as soon as the user returns.
+    if (ctx.state === 'running') {
+      phrase(ctx)
+      return
+    }
+
+    void ctx
+      .resume()
+      .then(() => {
+        if (ringing && ctx.state === 'running') phrase(ctx)
+      })
+      .catch(() => undefined)
   }
+
+  play()
+  timer = window.setInterval(play, LOOP_MS)
 
   return stopAlarm
 }

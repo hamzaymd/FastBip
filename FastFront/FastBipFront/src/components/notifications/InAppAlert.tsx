@@ -90,16 +90,21 @@ export function InAppAlert() {
     })
   }, [t, isEmployee])
 
-  // Audio may only start after a gesture: the first tap anywhere arms the alarm.
+  // Audio may only start after a gesture. Keep listening on every tap: iOS
+  // suspends the audio context when the app goes to the background or the
+  // screen locks, so the next tap must unlock it again.
   useEffect(() => {
     const unlock = () => unlockAlarm()
+    const events = ['pointerdown', 'touchend', 'click', 'keydown'] as const
 
-    window.addEventListener('pointerdown', unlock, { once: true, passive: true })
-    window.addEventListener('keydown', unlock, { once: true })
+    for (const name of events) {
+      window.addEventListener(name, unlock, { passive: true })
+    }
 
     return () => {
-      window.removeEventListener('pointerdown', unlock)
-      window.removeEventListener('keydown', unlock)
+      for (const name of events) {
+        window.removeEventListener(name, unlock)
+      }
     }
   }, [])
 
@@ -148,12 +153,25 @@ export function InAppAlert() {
   }, [alert])
 
   // The siren keeps ringing until the banner is confirmed or a newer alert
-  // arrives (which restarts it).
+  // arrives (which restarts it). When iPhone returns to the foreground, unlock
+  // the audio again and restart the phrase.
   useEffect(() => {
     if (!alert) return
 
     const stop = startAlarm()
-    return stop
+
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      unlockAlarm()
+      startAlarm()
+    }
+
+    document.addEventListener('visibilitychange', onVisible)
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      stop()
+    }
   }, [alert])
 
   // Flash the tab title: the banner is invisible while another tab is focused.

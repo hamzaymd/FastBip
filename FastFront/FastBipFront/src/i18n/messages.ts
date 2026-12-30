@@ -575,6 +575,8 @@ const fr: Table = {
     'Les notifications sont bloquées pour ce site. Autorisez-les dans les réglages du site du navigateur, puis rechargez cette page.',
   'On iPhone and iPad, push notifications only work from the installed app (iOS 16.4 or newer): open FastBip in Safari, tap Share → Add to Home Screen, then launch it from the Home Screen and enable notifications here.':
     'Sur iPhone et iPad, les notifications push ne fonctionnent que depuis l’application installée (iOS 16.4 ou plus) : ouvrez FastBip dans Safari, touchez Partager → Sur l’écran d’accueil, puis lancez-le depuis l’écran d’accueil et activez les notifications ici.',
+  'On iPhone, sound needs Silent mode off and Sounds enabled in Settings → Notifications → FastBip.':
+    'Sur iPhone, le son exige le mode Silencieux désactivé et Sons activé dans Réglages → Notifications → FastBip.',
 
   // iOS install sheet
   'Add FastBip to your Home Screen': 'Ajoutez FastBip à votre écran d’accueil',
@@ -1152,6 +1154,8 @@ const ar: Table = {
     'الإشعارات محظورة لهذا الموقع. اسمح بها في إعدادات الموقع بالمتصفح ثم أعد تحميل الصفحة.',
   'On iPhone and iPad, push notifications only work from the installed app (iOS 16.4 or newer): open FastBip in Safari, tap Share → Add to Home Screen, then launch it from the Home Screen and enable notifications here.':
     'على iPhone وiPad تعمل الإشعارات من التطبيق المثبت فقط (iOS 16.4 أو أحدث): افتح FastBip في Safari، اضغط مشاركة ← إضافة إلى الشاشة الرئيسية، ثم شغله من الشاشة الرئيسية وفعل الإشعارات هنا.',
+  'On iPhone, sound needs Silent mode off and Sounds enabled in Settings → Notifications → FastBip.':
+    'على iPhone، يحتاج الصوت إلى إيقاف الوضع الصامت وتفعيل الأصوات في الإعدادات ← الإشعارات ← FastBip.',
 
   // iOS install sheet
   'Add FastBip to your Home Screen': 'أضف FastBip إلى شاشتك الرئيسية',

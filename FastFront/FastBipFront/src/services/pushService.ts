@@ -296,6 +296,9 @@ function rememberOrderPush(ref: OrderPushRef, on: boolean): void {
 export const pushService = {
   isSupported: supportsPush,
 
+  /** True on iPhone and iPad (including iPadOS in desktop mode). */
+  isIos,
+
   /** iPhone/iPad opened as a browser tab: push needs the Home Screen app. */
   needsHomeScreenInstall(): boolean {
     return isIos() && !isStandalone()

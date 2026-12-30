@@ -1,7 +1,7 @@
 
 /* FastBip service worker: app shell caching + Web Push delivery. */
 
-const CACHE_NAME = 'fastbip-shell-v7'
+const CACHE_NAME = 'fastbip-shell-v8'
 
 const PRECACHE = [
   '/manifest.webmanifest',
@@ -252,6 +252,9 @@ self.addEventListener('push', (event) => {
           badge: '/icons/notification-badge.png',
           tag,
           renotify: Boolean(tag),
+          // iOS uses the phone's system notification sound. Web Push cannot set
+          // a custom sound; this flag only makes sure the alert is not silent.
+          silent: false,
           vibrate: [0, 450, 200, 450, 200, 450, 200, 450],
           requireInteraction: true,
           timestamp: Date.now(),

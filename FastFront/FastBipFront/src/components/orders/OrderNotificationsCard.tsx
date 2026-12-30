@@ -35,13 +35,14 @@ export function OrderNotificationsCard({ target, active }: Props) {
     const version = pushService.iosSystemVersion()
 
     return {
+      ios: pushService.isIos(),
       supported: pushService.isSupported(),
       blocked: 'Notification' in window && Notification.permission === 'denied',
       needsInstall: inSafariTab && (version == null || version >= 16.4),
       iosTooOld: inSafariTab && version != null && version < 16.4,
     }
   })
-  const { supported, blocked, needsInstall, iosTooOld } = environment
+  const { ios, supported, blocked, needsInstall, iosTooOld } = environment
   const [sheetOpen, setSheetOpen] = useState(false)
   const [on, setOn] = useState(() => pushService.hasOrderPush(target))
   const [lastTargetKey, setLastTargetKey] = useState(targetKey)
@@ -90,6 +91,14 @@ export function OrderNotificationsCard({ target, active }: Props) {
         {t('We can send a notification to this device when your order is ready. No account needed.')}
       </p>
 
+      {ios && (
+        <p className="mt-2 text-xs text-base-content/60">
+          {t(
+            'On iPhone, sound needs Silent mode off and Sounds enabled in Settings → Notifications → FastBip.',
+          )}
+        </p>
+      )}
+
       {needsInstall && (
         <div className="mt-2">
           <Alert variant="info">
@@ -104,14 +113,6 @@ export function OrderNotificationsCard({ target, active }: Props) {
             {t(
               'This iPhone runs an iOS version without web push (iOS 16.4 or newer needed). This page still refreshes by itself every few seconds while it is open.',
             )}
-          </Alert>
-        </div>
-      )}
-
-      {!supported && (
-        <div className="mt-2">
-          <Alert variant="info">
-            {t('This browser cannot show notifications. Open this link in Chrome or Safari.')}
           </Alert>
         </div>
       )}
