@@ -146,8 +146,8 @@ const fr: Table = {
   'Choose a new password': 'Choisir un nouveau mot de passe',
   'Enter your new password twice. The link works once and expires after 1 hour.':
     'Saisissez votre nouveau mot de passe deux fois. Le lien fonctionne une seule fois et expire après 1 heure.',
-  'This reset link is invalid. Request a new one.':
-    'Ce lien de réinitialisation est invalide. Demandez-en un nouveau.',
+  'This reset link is invalid.':
+    'Ce lien de réinitialisation est invalide.',
   'Request a new link': 'Demander un nouveau lien',
   'Save new password': 'Enregistrer le nouveau mot de passe',
   'Your password has been changed. Sign in with your new password.':
@@ -735,8 +735,8 @@ const ar: Table = {
   'Choose a new password': 'اختر كلمة مرور جديدة',
   'Enter your new password twice. The link works once and expires after 1 hour.':
     'أدخل كلمة المرور الجديدة مرتين. يعمل الرابط مرة واحدة وينتهي بعد ساعة واحدة.',
-  'This reset link is invalid. Request a new one.':
-    'رابط إعادة التعيين غير صالح. اطلب رابطًا جديدًا.',
+  'This reset link is invalid.':
+    'رابط إعادة التعيين غير صالح.',
   'Request a new link': 'طلب رابط جديد',
   'Save new password': 'حفظ كلمة المرور الجديدة',
   'Your password has been changed. Sign in with your new password.':

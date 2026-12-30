@@ -9,7 +9,6 @@ import {
   RootLayout,
   RouteError,
 } from './components/auth/RouteLayouts'
-import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { KitchenPage } from './pages/KitchenPage'
@@ -38,13 +37,6 @@ const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/register',
   component: RegisterPage,
-})
-
-/** Anonymous password recovery: ask for a link, then choose a new password. */
-const forgotPasswordRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/forgot-password',
-  component: ForgotPasswordPage,
 })
 
 const resetPasswordRoute = createRoute({
@@ -150,7 +142,6 @@ const adminTenantsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   loginRoute,
   registerRoute,
-  forgotPasswordRoute,
   resetPasswordRoute,
   publicOrderRoute,
   storeOrderRoute,

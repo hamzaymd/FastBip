@@ -91,9 +91,9 @@ export function ResetPasswordPage() {
         </div>
       ) : !link.token ? (
         <div className="flex flex-col gap-4">
-          <Alert messages={[t('This reset link is invalid. Request a new one.')]} />
-          <Link to="/forgot-password" className="btn btn-primary">
-            {t('Request a new link')}
+          <Alert messages={[t('This reset link is invalid.')]} />
+          <Link to="/login" className="btn btn-primary">
+            {t('Back to sign in')}
           </Link>
         </div>
       ) : (

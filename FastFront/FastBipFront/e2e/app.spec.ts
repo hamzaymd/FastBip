@@ -212,14 +212,10 @@ test('visitor creates an account in the signup form and signs in', async ({ page
   expect(token).toBeTruthy()
 })
 
-test('forgot-password page submits and shows the API error when email is not configured', async ({
-  page,
-}) => {
-  await page.goto('/forgot-password')
-  await page.locator('input[type="email"]').fill('nobody@example.test')
-  await page.locator('button[type="submit"]').click()
+test('login page does not offer password reset while email is off', async ({ page }) => {
+  await page.goto('/login')
+  await expect(page.getByRole('link', { name: /forgot password/i })).toHaveCount(0)
 
-  // The local container has no SMTP settings: the API answers 503 and the page
-  // must show that message instead of pretending the mail was sent.
-  await expect(page.getByText(/not configured|envoy|غير/i).first()).toBeVisible()
+  await page.goto('/forgot-password')
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
 })
