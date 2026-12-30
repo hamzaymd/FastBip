@@ -2,6 +2,8 @@ import { ApiError, apiRequest } from './apiClient'
 import type {
   AddTenantRequest,
   CreateTenantRequest,
+  StoreBranding,
+  TenantBranding,
   TenantResponse,
   UpdateTenantRequest,
 } from '../types/tenant'
@@ -67,6 +69,38 @@ export const tenantService = {
     return apiRequest<void>(
       `/api/Tenants/${encodeURIComponent(tenantId)}/users/${encodeURIComponent(userId)}`,
       { method: 'DELETE' },
+    )
+  },
+
+  /** GET /Tenants/mine/branding — any signed-in member: name and logo URL. */
+  branding(): Promise<TenantBranding> {
+    return apiRequest<TenantBranding>('/api/Tenants/mine/branding')
+  },
+
+  /**
+   * POST /Tenants/mine/logo (owner) or /Tenants/{id}/logo (admin).
+   * The image is a square PNG data URL built in the browser.
+   */
+  uploadLogo(imageBase64: string, tenantId?: string): Promise<TenantResponse> {
+    const path = tenantId
+      ? `/api/Tenants/${encodeURIComponent(tenantId)}/logo`
+      : '/api/Tenants/mine/logo'
+    return apiRequest<TenantResponse>(path, { method: 'POST', body: { imageBase64 } })
+  },
+
+  /** DELETE /Tenants/mine/logo (owner) or /Tenants/{id}/logo (admin). */
+  removeLogo(tenantId?: string): Promise<TenantResponse> {
+    const path = tenantId
+      ? `/api/Tenants/${encodeURIComponent(tenantId)}/logo`
+      : '/api/Tenants/mine/logo'
+    return apiRequest<TenantResponse>(path, { method: 'DELETE' })
+  },
+
+  /** GET /public/stores/{storeId}/branding — anonymous; store name and logo. */
+  publicStoreBranding(storeId: string): Promise<StoreBranding> {
+    return apiRequest<StoreBranding>(
+      `/api/public/stores/${encodeURIComponent(storeId)}/branding`,
+      { auth: false },
     )
   },
 }

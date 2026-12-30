@@ -21,5 +21,8 @@
         public int StoreLimit { get; set; }
 
         public int EmployeeLimit { get; set; }
+
+        /// <summary>Public URL of the workspace logo; null when none is uploaded.</summary>
+        public string? LogoUrl { get; set; }
     }
 }

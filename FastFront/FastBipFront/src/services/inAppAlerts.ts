@@ -6,6 +6,8 @@ export interface InAppAlertInput {
   url?: string
   /** Order token, used to stop the server's repeats when dismissed. */
   token?: string | null
+  /** Workspace logo shown on the ringing alert; null uses the FastBip bell. */
+  icon?: string | null
 }
 
 export const IN_APP_ALERT_EVENT = 'fastbip:alert'

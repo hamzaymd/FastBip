@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getErrorMessage } from '../../services/apiClient'
 import { useI18n } from '../../i18n/i18nContext'
-import { pushService } from '../../services/pushService'
+import { ORDER_PUSH_CHANGED_EVENT, pushService } from '../../services/pushService'
 import type { OrderPushRef } from '../../services/pushService'
 import { Alert } from '../ui/Alert'
 import { IosInstallSheet } from '../notifications/IosInstallSheet'
@@ -49,12 +49,31 @@ export function OrderNotificationsCard({ target, active }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const targetRef = useRef(target)
+
+  useEffect(() => {
+    targetRef.current = target
+  })
 
   // The tracking page can switch to another order without a full reload.
   if (lastTargetKey !== targetKey) {
     setLastTargetKey(targetKey)
     setOn(pushService.hasOrderPush(target))
   }
+
+  // The bottom alert bar can enable or disable alerts for the same order.
+  // Follow it at once instead of keeping the old "Notify me" state.
+  useEffect(() => {
+    const sync = () => setOn(pushService.hasOrderPush(targetRef.current))
+
+    window.addEventListener(ORDER_PUSH_CHANGED_EVENT, sync)
+    window.addEventListener('storage', sync)
+
+    return () => {
+      window.removeEventListener(ORDER_PUSH_CHANGED_EVENT, sync)
+      window.removeEventListener('storage', sync)
+    }
+  }, [targetKey])
 
   if (!active) return null
 

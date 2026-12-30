@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n/i18nContext'
 import { LANGUAGES, localizeServerText } from '../../i18n/messages'
 import { pushService } from '../../services/pushService'
 import type { PushState, PushStatus } from '../../services/pushService'
+import { useBranding } from '../../hooks/useBranding'
 import { Alert } from '../ui/Alert'
 import { IosInstallSheet } from './IosInstallSheet'
 
@@ -59,6 +60,7 @@ function StatusChip({
 /** Mock of the OS notification, so the design is visible before enabling it. */
 function NotificationPreview() {
   const { t } = useI18n()
+  const branding = useBranding()
 
   return (
     <div className="rounded-box border border-base-300 bg-base-200/60 p-3">
@@ -72,7 +74,11 @@ function NotificationPreview() {
       </div>
 
       <div className="flex items-start gap-3 rounded-field bg-base-100 p-3 shadow-sm">
-        <img src="/icons/icon-192.png" alt="" className="h-10 w-10 rounded-lg" />
+        <img
+          src={branding?.logoUrl || '/icons/icon-192.png'}
+          alt=""
+          className="h-10 w-10 rounded-lg object-cover"
+        />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
             <p className="truncate text-sm font-semibold">{t('Order #12 is ready')}</p>

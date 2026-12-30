@@ -2,6 +2,7 @@
 using System.Text;
 using FastBip.Data;
 using FastBip.DTOs.Order;
+using FastBip.DTOs.Tenant;
 using FastBip.Errors;
 using FastBip.Models;
 using FastBip.Services.Interfaces;
@@ -176,7 +177,7 @@ public class OrderService : IOrderService
         if (order == null || order.ExpiresAt <= DateTime.UtcNow)
             return null;
 
-        return ToPublicResponse(order);
+        return await ToPublicResponseAsync(order);
     }
 
     public async Task<PublicOrderResponseDTO?> GetLatestOrderAsync(
@@ -207,11 +208,18 @@ public class OrderService : IOrderService
         if (order is null)
             return null;
 
+        var branding = order.Store is null
+            ? new TenantBrandingDTO()
+            : await GetTenantBrandingAsync(order.Store.TenantId);
+
         // The public page acknowledges with this derived key. It never exposes
         // the full order token, so the staff view stays private.
         return new PublicOrderResponseDTO
         {
             StoreName = order.Store?.Name ?? string.Empty,
+            TenantId = branding.TenantId,
+            TenantName = branding.TenantName,
+            TenantLogoUrl = branding.LogoUrl,
             OrderNumber = normalized,
             Status = order.Status.ToString(),
             CreatedAt = order.CreatedAt,
@@ -220,15 +228,48 @@ public class OrderService : IOrderService
         };
     }
 
-    private static PublicOrderResponseDTO ToPublicResponse(Models.Order order) =>
-        new()
+    private async Task<PublicOrderResponseDTO> ToPublicResponseAsync(Models.Order order)
+    {
+        var branding = order.Store is null
+            ? new TenantBrandingDTO()
+            : await GetTenantBrandingAsync(order.Store.TenantId);
+
+        return new PublicOrderResponseDTO
         {
             StoreName = order.Store?.Name ?? string.Empty,
+            TenantId = branding.TenantId,
+            TenantName = branding.TenantName,
+            TenantLogoUrl = branding.LogoUrl,
             OrderNumber = order.OrderNumber,
             Status = order.Status.ToString(),
             CreatedAt = order.CreatedAt,
             ExpiresAt = order.ExpiresAt
         };
+    }
+
+    private async Task<TenantBrandingDTO> GetTenantBrandingAsync(Guid tenantId)
+    {
+        var row = await _context.Tenants
+            .AsNoTracking()
+            .Where(t => t.Id == tenantId)
+            .Select(t => new
+            {
+                t.Id,
+                t.Name,
+                HasLogo = t.Logo != null,
+                t.LogoUpdatedAt
+            })
+            .FirstOrDefaultAsync();
+
+        return row is null
+            ? new TenantBrandingDTO()
+            : new TenantBrandingDTO
+            {
+                TenantId = row.Id,
+                TenantName = row.Name,
+                LogoUrl = TenantBrandingUrls.Logo(row.Id, row.HasLogo, row.LogoUpdatedAt)
+            };
+    }
 
     public async Task<List<PublicStoreOrderDTO>> GetPublicStoreOrdersAsync(Guid storeId)
     {
@@ -530,6 +571,55 @@ public class OrderService : IOrderService
         }
 
         return results;
+    }
+
+    public async Task<OrderReminderResultDTO?> SendReminderAsync(
+        Guid orderId,
+        string userId,
+        bool isAdmin)
+    {
+        var order = await _context.Orders
+            .Include(o => o.Store)
+            .FirstOrDefaultAsync(o => o.Id == orderId);
+
+        if (order?.Store is null)
+            return null;
+
+        if (!await CanAccessStoreAsync(order.Store, userId, isAdmin))
+            return null;
+
+        if (order.Status != OrderStatus.Ready)
+            throw new ConflictException("Only a ready order can get a reminder.");
+
+        if (order.ExpiresAt <= DateTime.UtcNow)
+            throw new ConflictException("This order has expired.");
+
+        if (string.IsNullOrWhiteSpace(order.CustomerToken))
+            return new OrderReminderResultDTO();
+
+        // One device row follows one order; a customer can open the order on
+        // several devices, and each of them gets the reminder.
+        var devices = await _context.PushSubscriptions
+            .AsNoTracking()
+            .CountAsync(subscription => subscription.OrderId == order.Id);
+
+        if (devices == 0)
+            return new OrderReminderResultDTO();
+
+        // A single extra alert, not a repeat batch: the staff member decides
+        // when the customer needs another nudge.
+        await _notifications.EnqueueOrderAsync(order.Id, LocalizedPayload(
+            $"Reminder: order #{order.OrderNumber} is ready",
+            $"Your order at {order.Store.Name} is still waiting for pickup.",
+            $"/order/{order.CustomerToken}",
+            $"order-manual-reminder-{order.Id}",
+            $"Rappel : commande n° {order.OrderNumber} prête",
+            $"Votre commande chez {order.Store.Name} vous attend toujours.",
+            $"تذكير: الطلب رقم {order.OrderNumber} جاهز",
+            $"طلبك في {order.Store.Name} ما زال بانتظار الاستلام."),
+            alerts: 1);
+
+        return new OrderReminderResultDTO { Devices = devices };
     }
 
     /// <summary>Customer opened the tracking page: drop the remaining repeats.</summary>

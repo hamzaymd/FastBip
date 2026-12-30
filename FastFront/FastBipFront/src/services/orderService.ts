@@ -3,6 +3,7 @@ import type {
   CreateOrderRequest,
   MarkReadyResult,
   OrderListItem,
+  OrderReminderResult,
   OrderResponse,
   PublicOrderResponse,
   PublicStoreOrder,
@@ -49,6 +50,14 @@ export const orderService = {
       method: 'POST',
       body: { orderIds: ids },
     })
+  },
+
+  /** POST /orders/{id}/reminder — one extra ready alert to the customer. */
+  sendReminder(id: string): Promise<OrderReminderResult> {
+    return apiRequest<OrderReminderResult>(
+      `/api/orders/${encodeURIComponent(id)}/reminder`,
+      { method: 'POST' },
+    )
   },
 
   /** PATCH /orders/{id}/complete */

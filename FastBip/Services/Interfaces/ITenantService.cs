@@ -18,4 +18,12 @@ public interface ITenantService
 
     Task<TenantResponseDTO?> UpdateTenantAsync(Guid id, UpdateTenantDTO dto);
     Task<bool> DeleteTenantAsync(Guid id);
+
+    // ── Branding (logo) ───────────────────────────────────────
+    Task<TenantBrandingDTO?> GetBrandingAsync(Guid tenantId);
+    Task<TenantBrandingDTO?> GetBrandingForUserAsync(string userId);
+    Task<StoreBrandingDTO?> GetStoreBrandingAsync(Guid storeId);
+    Task<byte[]?> GetLogoAsync(Guid tenantId);
+    Task<TenantResponseDTO?> SetLogoAsync(Guid tenantId, string imageBase64);
+    Task<TenantResponseDTO?> RemoveLogoAsync(Guid tenantId);
 }

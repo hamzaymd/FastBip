@@ -62,6 +62,9 @@ export interface PushState {
 
 const ORDER_PUSH_PREFIX = 'fastbip.orderPush.'
 
+/** Fired when this device turns order alerts on or off, in any tab. */
+export const ORDER_PUSH_CHANGED_EVENT = 'fastbip:order-push-changed'
+
 function isIos(): boolean {
   return (
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
@@ -291,6 +294,10 @@ function rememberOrderPush(ref: OrderPushRef, on: boolean): void {
   } catch {
     // Storage can be unavailable (private mode); the device still subscribes.
   }
+
+  // The order page card and the bottom alert bar both control this setting.
+  // Tell them at once so neither keeps showing the old state (or asks again).
+  window.dispatchEvent(new Event(ORDER_PUSH_CHANGED_EVENT))
 }
 
 export const pushService = {

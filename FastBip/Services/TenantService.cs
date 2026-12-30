@@ -76,7 +76,9 @@ namespace FastBip.Services
                 tenant.Status,
                 tenant.TrialEndsAt,
                 UserCount: 0,
-                StoreCount: 0));
+                StoreCount: 0,
+                HasLogo: false,
+                LogoUpdatedAt: null));
         }
 
         // ── Admin: assign / unassign a user ──────────────────────
@@ -138,7 +140,9 @@ namespace FastBip.Services
                 tenant.Status,
                 tenant.TrialEndsAt,
                 UserCount: 1,
-                StoreCount: 0));
+                StoreCount: 0,
+                HasLogo: false,
+                LogoUpdatedAt: null));
         }
 
         // ── Update / delete (unchanged) ──────────────────────────
@@ -205,9 +209,135 @@ namespace FastBip.Services
             return true;
         }
 
+        // ── Branding (logo) ─────────────────────────────────────
+
+        private const int MaxLogoBytes = 1024 * 1024;
+
+        public async Task<TenantBrandingDTO?> GetBrandingAsync(Guid tenantId)
+        {
+            var row = await _context.Tenants
+                .AsNoTracking()
+                .Where(t => t.Id == tenantId)
+                .Select(t => new
+                {
+                    t.Id,
+                    t.Name,
+                    HasLogo = t.Logo != null,
+                    t.LogoUpdatedAt
+                })
+                .FirstOrDefaultAsync();
+
+            return row is null
+                ? null
+                : new TenantBrandingDTO
+                {
+                    TenantId = row.Id,
+                    TenantName = row.Name,
+                    LogoUrl = TenantBrandingUrls.Logo(row.Id, row.HasLogo, row.LogoUpdatedAt)
+                };
+        }
+
+        public async Task<TenantBrandingDTO?> GetBrandingForUserAsync(string userId)
+        {
+            var tenantId = await _context.Users
+                .AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => u.TenantId)
+                .FirstOrDefaultAsync();
+
+            return tenantId is null ? null : await GetBrandingAsync(tenantId.Value);
+        }
+
+        public async Task<StoreBrandingDTO?> GetStoreBrandingAsync(Guid storeId)
+        {
+            var row = await _context.Stores
+                .AsNoTracking()
+                .Where(s => s.Id == storeId)
+                .Select(s => new
+                {
+                    s.Name,
+                    s.TenantId,
+                    TenantName = s.Tenant.Name,
+                    HasLogo = s.Tenant.Logo != null,
+                    s.Tenant.LogoUpdatedAt
+                })
+                .FirstOrDefaultAsync();
+
+            return row is null
+                ? null
+                : new StoreBrandingDTO
+                {
+                    StoreName = row.Name,
+                    TenantId = row.TenantId,
+                    TenantName = row.TenantName,
+                    LogoUrl = TenantBrandingUrls.Logo(
+                        row.TenantId,
+                        row.HasLogo,
+                        row.LogoUpdatedAt)
+                };
+        }
+
+        public async Task<byte[]?> GetLogoAsync(Guid tenantId) =>
+            await _context.Tenants
+                .AsNoTracking()
+                .Where(t => t.Id == tenantId && t.Logo != null)
+                .Select(t => t.Logo)
+                .FirstOrDefaultAsync();
+
+        public async Task<TenantResponseDTO?> SetLogoAsync(Guid tenantId, string imageBase64)
+        {
+            var raw = (imageBase64 ?? string.Empty).Trim();
+            var comma = raw.IndexOf(',');
+
+            if (raw.StartsWith("data:", StringComparison.OrdinalIgnoreCase) && comma >= 0)
+                raw = raw[(comma + 1)..];
+
+            byte[] bytes;
+
+            try
+            {
+                bytes = Convert.FromBase64String(raw);
+            }
+            catch (FormatException)
+            {
+                throw new BadRequestException("The logo must be a PNG image.");
+            }
+
+            var isPng = bytes.Length > 8
+                && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47
+                && bytes[4] == 0x0D && bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A;
+
+            if (!isPng)
+                throw new BadRequestException("The logo must be a PNG image.");
+
+            if (bytes.Length > MaxLogoBytes)
+                throw new BadRequestException("The logo image is too large. Use an image under 1 MB.");
+
+            var tenant = await _context.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId);
+            if (tenant is null) return null;
+
+            tenant.Logo = bytes;
+            tenant.LogoUpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
+            return await GetTenantByIdAsync(tenantId);
+        }
+
+        public async Task<TenantResponseDTO?> RemoveLogoAsync(Guid tenantId)
+        {
+            var tenant = await _context.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId);
+            if (tenant is null) return null;
+
+            tenant.Logo = null;
+            tenant.LogoUpdatedAt = null;
+            await _context.SaveChangesAsync();
+
+            return await GetTenantByIdAsync(tenantId);
+        }
+
         // ── helper ────────────────────────────────────────────────
 
-        /// <summary>Counts only, so a tenant list never loads its users or stores.</summary>
+        /// <summary>Counts only, so a tenant list never loads its users, stores or logo.</summary>
         private sealed record TenantRow(
             Guid Id,
             string Name,
@@ -215,7 +345,9 @@ namespace FastBip.Services
             SubscriptionStatus Status,
             DateTime? TrialEndsAt,
             int UserCount,
-            int StoreCount);
+            int StoreCount,
+            bool HasLogo,
+            DateTime? LogoUpdatedAt);
 
         private static IQueryable<TenantRow> Rows(IQueryable<Tenant> tenants) =>
             tenants.Select(t => new TenantRow(
@@ -225,7 +357,9 @@ namespace FastBip.Services
                 t.Status,
                 t.TrialEndsAt,
                 t.Users.Count(),
-                t.Stores.Count()));
+                t.Stores.Count(),
+                t.Logo != null,
+                t.LogoUpdatedAt));
 
         private static TenantResponseDTO ToDto(TenantRow row)
         {
@@ -241,7 +375,8 @@ namespace FastBip.Services
                 Status = row.Status.ToString(),
                 TrialEndsAt = row.TrialEndsAt,
                 StoreLimit = limits.Stores,
-                EmployeeLimit = limits.Employees
+                EmployeeLimit = limits.Employees,
+                LogoUrl = TenantBrandingUrls.Logo(row.Id, row.HasLogo, row.LogoUpdatedAt)
             };
         }
     }

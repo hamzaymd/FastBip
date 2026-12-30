@@ -1,7 +1,7 @@
 
 /* FastBip service worker: app shell caching + Web Push delivery. */
 
-const CACHE_NAME = 'fastbip-shell-v8'
+const CACHE_NAME = 'fastbip-shell-v9'
 
 const PRECACHE = [
   '/manifest.webmanifest',
@@ -39,6 +39,21 @@ const PUSH_TEXT = {
 const pushLanguage = (value) => (value === 'fr' || value === 'ar' ? value : 'en')
 
 const ORDER_PATH = /^\/order\/([^/?#]+)$/
+
+// A tenant logo URL must stay on this origin; otherwise use the FastBip icon.
+function safeIconUrl(value) {
+  if (!value) return null
+
+  try {
+    const parsed = new URL(value, self.location.origin)
+
+    if (parsed.origin !== self.location.origin) return null
+
+    return `${parsed.pathname}${parsed.search}`
+  } catch {
+    return null
+  }
+}
 
 function safeNotificationUrl(value) {
   try {
@@ -248,7 +263,8 @@ self.addEventListener('push', (event) => {
           body: payload.body || text.body,
           // Colour logo for Android's large icon and desktop; the monochrome
           // silhouette is what Android draws in the status bar and header.
-          icon: '/icons/icon-192.png',
+          // The server sends the workspace logo when the tenant has one.
+          icon: safeIconUrl(payload.icon) || '/icons/icon-192.png',
           badge: '/icons/notification-badge.png',
           tag,
           renotify: Boolean(tag),

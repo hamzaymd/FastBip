@@ -55,6 +55,11 @@ public class Tenant
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>Square PNG logo shown on the Home Screen icon and on alerts.</summary>
+    public byte[]? Logo { get; set; }
+
+    public DateTime? LogoUpdatedAt { get; set; }
+
     public ICollection<AppUser> Users { get; set; }
         = new List<AppUser>();
 

@@ -1,9 +1,16 @@
-﻿
 namespace FastBip.DTOs.Order;
 
 public class PublicOrderResponseDTO
 {
     public string StoreName { get; set; } = string.Empty;
+
+    /// <summary>Workspace behind the store, used for the Home Screen icon and logo.</summary>
+    public Guid TenantId { get; set; }
+
+    public string TenantName { get; set; } = string.Empty;
+
+    /// <summary>Versioned public URL of the workspace logo; null when none is set.</summary>
+    public string? TenantLogoUrl { get; set; }
 
     public string OrderNumber { get; set; } = string.Empty;
 

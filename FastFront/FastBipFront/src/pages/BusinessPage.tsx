@@ -3,6 +3,8 @@ import { Link } from '@tanstack/react-router'
 import { getErrorMessages } from '../services/apiClient'
 import { storeService } from '../services/storeService'
 import { tenantService } from '../services/tenantService'
+import { applyBranding } from '../services/branding'
+import { fileToSquarePngDataUrl } from '../services/logoImage'
 import { useAsyncResource } from '../hooks/useAsyncResource'
 import { useAuth } from '../hooks/useAuth'
 import { useI18n } from '../i18n/i18nContext'
@@ -42,11 +44,57 @@ export function BusinessPage() {
   const [pendingDelete, setPendingDelete] = useState<StoreResponse | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [logoBusy, setLogoBusy] = useState(false)
+  const [logoError, setLogoError] = useState<string | null>(null)
+  const [logoNotice, setLogoNotice] = useState<string | null>(null)
 
   const errors = [
     storesResource.error,
     tenantResource.error,
   ].filter((message): message is string => Boolean(message))
+
+  async function handleLogoFile(file: File | null) {
+    if (!file || !tenant) return
+
+    setLogoBusy(true)
+    setLogoError(null)
+    setLogoNotice(null)
+
+    try {
+      const dataUrl = await fileToSquarePngDataUrl(file)
+      const updated = await tenantService.uploadLogo(dataUrl)
+      tenantResource.reload()
+      applyBranding({
+        tenantId: tenant.id,
+        tenantName: tenant.name,
+        logoUrl: updated.logoUrl,
+      })
+      setLogoNotice(t('Logo updated.'))
+    } catch (error) {
+      setLogoError(getErrorMessages(error).join(' '))
+    } finally {
+      setLogoBusy(false)
+    }
+  }
+
+  async function handleRemoveLogo() {
+    if (!tenant) return
+
+    setLogoBusy(true)
+    setLogoError(null)
+    setLogoNotice(null)
+
+    try {
+      await tenantService.removeLogo()
+      tenantResource.reload()
+      applyBranding(null)
+      setLogoNotice(t('Logo removed.'))
+    } catch (error) {
+      setLogoError(getErrorMessages(error).join(' '))
+    } finally {
+      setLogoBusy(false)
+    }
+  }
 
   async function handleDelete() {
     if (!pendingDelete) return
@@ -185,6 +233,65 @@ export function BusinessPage() {
                 </dd>
               </div>
             </dl>
+
+            <div className="rounded-box border border-base-300 p-3">
+              <div className="flex flex-wrap items-center gap-4">
+                {tenant.logoUrl ? (
+                  <img
+                    src={tenant.logoUrl}
+                    alt={t('Company logo')}
+                    className="h-16 w-16 shrink-0 rounded-2xl border border-base-300 bg-base-100 object-cover"
+                  />
+                ) : (
+                  <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl border border-base-300 bg-base-200 text-sm font-semibold text-base-content/50">
+                    FB
+                  </span>
+                )}
+
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">{t('Company logo')}</p>
+                  <p className="mt-0.5 text-xs text-base-content/60">
+                    {t(
+                      'Shown on the Home Screen icon and on order notifications. Use a square PNG or JPG image.',
+                    )}
+                  </p>
+
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <label className={`btn btn-sm ${logoBusy ? 'btn-disabled' : ''}`}>
+                      {logoBusy ? (
+                        <span className="loading loading-spinner loading-xs" />
+                      ) : (
+                        t('Upload logo')
+                      )}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg"
+                        className="hidden"
+                        disabled={logoBusy}
+                        onChange={(event) => {
+                          const file = event.target.files?.[0] ?? null
+                          event.target.value = ''
+                          void handleLogoFile(file)
+                        }}
+                      />
+                    </label>
+                    {tenant.logoUrl && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm text-error"
+                        disabled={logoBusy}
+                        onClick={() => void handleRemoveLogo()}
+                      >
+                        {t('Remove logo')}
+                      </button>
+                    )}
+                  </div>
+
+                  {logoError && <p className="mt-2 text-xs text-error">{logoError}</p>}
+                  {logoNotice && <p className="mt-2 text-xs text-success">{logoNotice}</p>}
+                </div>
+              </div>
+            </div>
 
             <p className="text-xs text-base-content/60">
               {t('Renaming, deleting and assigning members is restricted to administrators.')}

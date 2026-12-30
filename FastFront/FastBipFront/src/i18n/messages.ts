@@ -611,6 +611,30 @@ const fr: Table = {
   '🔔 New notification': '🔔 Nouvelle notification',
   'New notification': 'Nouvelle notification',
   'Open alert': 'Ouvrir l’alerte',
+
+  // Company logo
+  'Company logo': 'Logo de l’entreprise',
+  'Shown on the Home Screen icon and on order notifications. Use a square PNG or JPG image.':
+    'Affiché sur l’icône de l’écran d’accueil et sur les notifications de commande. Utilisez une image carrée PNG ou JPG.',
+  'Upload logo': 'Téléverser le logo',
+  'Remove logo': 'Supprimer le logo',
+  'Logo updated.': 'Logo mis à jour.',
+  'Logo removed.': 'Logo supprimé.',
+  'Use a PNG or JPG image under 8 MB.': 'Utilisez une image PNG ou JPG de moins de 8 Mo.',
+  'Could not read the image.': 'Impossible de lire l’image.',
+  'The logo must be a PNG image.': 'Le logo doit être une image PNG.',
+  'The logo image is too large. Use an image under 1 MB.':
+    'L’image du logo est trop grande. Utilisez une image de moins de 1 Mo.',
+
+  // Manual order reminder
+  'Send reminder': 'Envoyer un rappel',
+  'Reminder sent to {count} device.': 'Rappel envoyé à {count} appareil.',
+  'Reminder sent to {count} devices.': 'Rappel envoyé à {count} appareils.',
+  'No customer device is subscribed to this order yet.':
+    'Aucun appareil client n’est encore abonné à cette commande.',
+  'Only a ready order can get a reminder.':
+    'Seule une commande prête peut recevoir un rappel.',
+  'This order has expired.': 'Cette commande a expiré.',
 }
 
 const ar: Table = {
@@ -1190,6 +1214,29 @@ const ar: Table = {
   '🔔 New notification': '🔔 إشعار جديد',
   'New notification': 'إشعار جديد',
   'Open alert': 'فتح التنبيه',
+
+  // Company logo
+  'Company logo': 'شعار الشركة',
+  'Shown on the Home Screen icon and on order notifications. Use a square PNG or JPG image.':
+    'يظهر على أيقونة الشاشة الرئيسية وعلى إشعارات الطلبات. استخدم صورة مربعة بصيغة PNG أو JPG.',
+  'Upload logo': 'رفع الشعار',
+  'Remove logo': 'إزالة الشعار',
+  'Logo updated.': 'تم تحديث الشعار.',
+  'Logo removed.': 'تمت إزالة الشعار.',
+  'Use a PNG or JPG image under 8 MB.': 'استخدم صورة PNG أو JPG أصغر من 8 ميغابايت.',
+  'Could not read the image.': 'تعذرت قراءة الصورة.',
+  'The logo must be a PNG image.': 'يجب أن يكون الشعار صورة PNG.',
+  'The logo image is too large. Use an image under 1 MB.':
+    'صورة الشعار كبيرة جدًا. استخدم صورة أصغر من 1 ميغابايت.',
+
+  // Manual order reminder
+  'Send reminder': 'إرسال تذكير',
+  'Reminder sent to {count} device.': 'تم إرسال التذكير إلى {count} جهاز.',
+  'Reminder sent to {count} devices.': 'تم إرسال التذكير إلى {count} أجهزة.',
+  'No customer device is subscribed to this order yet.':
+    'لا يوجد جهاز عميل مشترك في هذا الطلب بعد.',
+  'Only a ready order can get a reminder.': 'يمكن إرسال التذكير فقط لطلب جاهز.',
+  'This order has expired.': 'انتهت صلاحية هذا الطلب.',
 }
 
 // ── Server and API text ────────────────────────────────────────────

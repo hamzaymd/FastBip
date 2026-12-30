@@ -39,6 +39,7 @@ public class PushNotificationService : IPushNotificationService, IDisposable
     };
 
     private readonly ApplicationDbContext _context;
+    private readonly IConfiguration _configuration;
     private readonly ILogger<PushNotificationService> _logger;
     private readonly string _privateKey;
     private readonly string _subject;
@@ -50,6 +51,7 @@ public class PushNotificationService : IPushNotificationService, IDisposable
         ILogger<PushNotificationService> logger)
     {
         _context = context;
+        _configuration = configuration;
         _logger = logger;
 
         PublicKey = configuration["WebPush:PublicKey"] ?? string.Empty;
@@ -430,6 +432,7 @@ public class PushNotificationService : IPushNotificationService, IDisposable
             // Each device gets the alert in the language saved for it.
             var language = PushLanguages.Normalize(subscription.Language);
             var text = payload.For(language);
+            var icon = await ResolveTenantLogoUrlAsync(subscription);
 
             var json = JsonSerializer.Serialize(new
             {
@@ -438,7 +441,8 @@ public class PushNotificationService : IPushNotificationService, IDisposable
                 url = payload.Url,
                 tag = payload.Tag,
                 lang = language,
-                dir = language == PushLanguages.Arabic ? "rtl" : "ltr"
+                dir = language == PushLanguages.Arabic ? "rtl" : "ltr",
+                icon
             });
 
             var result = await _sender!.SendAsync(
@@ -528,6 +532,56 @@ public class PushNotificationService : IPushNotificationService, IDisposable
             or HttpStatusCode.Unauthorized
             or HttpStatusCode.Forbidden
             or HttpStatusCode.RequestEntityTooLarge);
+
+    /// <summary>
+    /// Absolute URL of the workspace logo for the notification icon, or null to
+    /// keep the FastBip icon. The device belongs to an order or to a user.
+    /// </summary>
+    private async Task<string?> ResolveTenantLogoUrlAsync(PushSubscriptionEntity subscription)
+    {
+        Guid? tenantId;
+
+        if (subscription.OrderId is Guid orderId)
+        {
+            tenantId = await _context.Orders
+                .AsNoTracking()
+                .Where(order => order.Id == orderId)
+                .Select(order => order.Store != null ? (Guid?)order.Store.TenantId : null)
+                .FirstOrDefaultAsync();
+        }
+        else if (subscription.UserId is not null)
+        {
+            tenantId = await _context.Users
+                .AsNoTracking()
+                .Where(user => user.Id == subscription.UserId)
+                .Select(user => user.TenantId)
+                .FirstOrDefaultAsync();
+        }
+        else
+        {
+            return null;
+        }
+
+        if (tenantId is null)
+            return null;
+
+        var tenant = await _context.Tenants
+            .AsNoTracking()
+            .Where(t => t.Id == tenantId)
+            .Select(t => new { t.Id, HasLogo = t.Logo != null, t.LogoUpdatedAt })
+            .FirstOrDefaultAsync();
+
+        var logoPath = tenant is null
+            ? null
+            : TenantBrandingUrls.Logo(tenant.Id, tenant.HasLogo, tenant.LogoUpdatedAt);
+
+        var baseUrl = _configuration["Frontend:BaseUrl"]?.TrimEnd('/');
+
+        if (string.IsNullOrWhiteSpace(baseUrl) || string.IsNullOrWhiteSpace(logoPath))
+            return null;
+
+        return $"{baseUrl}{logoPath}";
+    }
 
     private static string EndpointHost(string endpoint) =>
         Uri.TryCreate(endpoint, UriKind.Absolute, out var uri)

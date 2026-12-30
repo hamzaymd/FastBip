@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getErrorMessage } from '../../services/apiClient'
-import { pushService } from '../../services/pushService'
+import { ORDER_PUSH_CHANGED_EVENT, pushService } from '../../services/pushService'
 import type { PushState, PushStatus } from '../../services/pushService'
 import { playChime } from '../../services/alarmSound'
 import { IosInstallSheet } from './IosInstallSheet'
@@ -80,11 +80,19 @@ export function NotificationStatusBar({ orderToken }: Props) {
       if (document.visibilityState === 'visible') void refresh()
     }
 
+    // The order page "Notify me" button changes the same setting: refresh now
+    // so the bar does not keep asking to enable alerts that are already on.
+    const onOrderPushChanged = () => void refresh()
+
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener(ORDER_PUSH_CHANGED_EVENT, onOrderPushChanged)
+    window.addEventListener('storage', onOrderPushChanged)
 
     return () => {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener(ORDER_PUSH_CHANGED_EVENT, onOrderPushChanged)
+      window.removeEventListener('storage', onOrderPushChanged)
     }
   }, [refresh])
 

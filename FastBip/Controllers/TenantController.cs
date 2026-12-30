@@ -41,6 +41,64 @@ public class TenantsController : ControllerBase
         return t is null ? NotFound() : Ok(t);
     }
 
+    // ─── Current user's branding (any member: staff, owner or admin) ──
+    [HttpGet("mine/branding")]
+    [Authorize]
+    public async Task<IActionResult> GetMyBranding()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        var branding = await _tenantService.GetBrandingForUserAsync(userId);
+        return branding is null ? NotFound() : Ok(branding);
+    }
+
+    // ─── Owner: upload / remove the logo of the own workspace ────
+    [HttpPost("mine/logo")]
+    [Authorize(Roles = "Admin,Client")]
+    public async Task<IActionResult> UploadMyLogo([FromBody] TenantLogoDTO dto)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        var branding = await _tenantService.GetBrandingForUserAsync(userId);
+        if (branding is null) return NotFound(new { message = "You do not belong to a tenant yet." });
+
+        var t = await _tenantService.SetLogoAsync(branding.TenantId, dto.ImageBase64);
+        return t is null ? NotFound() : Ok(t);
+    }
+
+    [HttpDelete("mine/logo")]
+    [Authorize(Roles = "Admin,Client")]
+    public async Task<IActionResult> RemoveMyLogo()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        var branding = await _tenantService.GetBrandingForUserAsync(userId);
+        if (branding is null) return NotFound(new { message = "You do not belong to a tenant yet." });
+
+        var t = await _tenantService.RemoveLogoAsync(branding.TenantId);
+        return t is null ? NotFound() : Ok(t);
+    }
+
+    // ─── Admin: upload / remove a logo for any tenant ────────────
+    [HttpPost("{id:guid}/logo")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> UploadLogo(Guid id, [FromBody] TenantLogoDTO dto)
+    {
+        var t = await _tenantService.SetLogoAsync(id, dto.ImageBase64);
+        return t is null ? NotFound() : Ok(t);
+    }
+
+    [HttpDelete("{id:guid}/logo")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> RemoveLogo(Guid id)
+    {
+        var t = await _tenantService.RemoveLogoAsync(id);
+        return t is null ? NotFound() : Ok(t);
+    }
+
     // ─── Admin: create an empty tenant ───────────────────────────
     [HttpPost]
     [Authorize(Roles = "Admin")]

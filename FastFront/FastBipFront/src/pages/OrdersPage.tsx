@@ -31,26 +31,44 @@ const EMPTY_ORDERS: OrderListItem[] = []
 interface OrderActionsProps {
   order: OrderListItem
   busy: { orderId: string; target: OrderStatus } | null
+  reminderBusyId: string | null
   size: 'xs' | 'sm' | 'md'
   className?: string
   qrClassName?: string
   onAction: (orderId: string, target: OrderStatus) => void
+  onReminder: (orderId: string) => void
   onShowQr: (orderId: string) => void
 }
 
 function OrderActions({
   order,
   busy,
+  reminderBusyId,
   size,
   className,
   qrClassName,
   onAction,
+  onReminder,
   onShowQr,
 }: OrderActionsProps) {
   const { t } = useI18n()
 
   return (
     <div className={className ?? 'flex flex-wrap gap-2'}>
+      {order.status === 'Ready' && (
+        <button
+          type="button"
+          className={`btn btn-${size} btn-outline font-semibold`}
+          onClick={() => onReminder(order.id)}
+          disabled={busy !== null || reminderBusyId === order.id}
+        >
+          {reminderBusyId === order.id ? (
+            <span className={`loading loading-spinner loading-${size}`} />
+          ) : (
+            t('Send reminder')
+          )}
+        </button>
+      )}
       <button
         type="button"
         className={`btn btn-${size} btn-secondary gap-2 font-semibold shadow-sm ${qrClassName ?? ''}`}
@@ -113,6 +131,11 @@ export function OrdersPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const [bulkBusy, setBulkBusy] = useState(false)
   const [bulkMessage, setBulkMessage] = useState<{
+    variant: 'success' | 'warning'
+    text: string
+  } | null>(null)
+  const [reminderBusyId, setReminderBusyId] = useState<string | null>(null)
+  const [reminderMessage, setReminderMessage] = useState<{
     variant: 'success' | 'warning'
     text: string
   } | null>(null)
@@ -209,6 +232,34 @@ export function OrdersPage() {
     }
   }
 
+  async function handleReminder(orderId: string) {
+    setReminderBusyId(orderId)
+    setActionError(null)
+    setReminderMessage(null)
+    try {
+      const result = await orderService.sendReminder(orderId)
+
+      if (result.devices === 0) {
+        setReminderMessage({
+          variant: 'warning',
+          text: t('No customer device is subscribed to this order yet.'),
+        })
+      } else {
+        setReminderMessage({
+          variant: 'success',
+          text:
+            result.devices === 1
+              ? t('Reminder sent to {count} device.', { count: result.devices })
+              : t('Reminder sent to {count} devices.', { count: result.devices }),
+        })
+      }
+    } catch (error) {
+      setActionError(getErrorMessages(error).join(' '))
+    } finally {
+      setReminderBusyId(null)
+    }
+  }
+
   async function handleAction(orderId: string, target: OrderStatus) {
     setSelectedIds((current) => {
       if (!current.has(orderId)) return current
@@ -262,6 +313,9 @@ export function OrdersPage() {
       <Alert messages={storesResource.error ? [storesResource.error] : null} />
       <Alert variant="error" messages={actionError ? [actionError] : null} />
       {bulkMessage && <Alert variant={bulkMessage.variant} messages={[bulkMessage.text]} />}
+      {reminderMessage && (
+        <Alert variant={reminderMessage.variant} messages={[reminderMessage.text]} />
+      )}
 
       {!storesResource.loading && stores.length === 0 && (
         <Alert variant="info">
@@ -293,6 +347,7 @@ export function OrdersPage() {
               setChosenStoreId(nextStoreId)
               setSelectedIds(new Set())
               setBulkMessage(null)
+              setReminderMessage(null)
             }}
             onCreated={(order) => {
               setLatestOrder(order)
@@ -448,6 +503,20 @@ export function OrdersPage() {
                           )}
                         </button>
                       ))}
+                    {order.status === 'Ready' && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline"
+                        onClick={() => void handleReminder(order.id)}
+                        disabled={busy !== null || reminderBusyId === order.id}
+                      >
+                        {reminderBusyId === order.id ? (
+                          <span className="loading loading-spinner loading-xs" />
+                        ) : (
+                          t('Send reminder')
+                        )}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-sm btn-ghost"
@@ -512,9 +581,11 @@ export function OrdersPage() {
                         <OrderActions
                           order={order}
                           busy={busy}
+                          reminderBusyId={reminderBusyId}
                           size="xs"
                           className="flex flex-wrap justify-end gap-2"
                           onAction={handleAction}
+                          onReminder={handleReminder}
                           onShowQr={setQrOrderId}
                         />
                       </td>

@@ -93,6 +93,23 @@ public class OrderController : ControllerBase
         return Ok(results);
     }
 
+    // POST: api/orders/{id}/reminder
+    // One extra "order is ready" alert to the customer devices of this order.
+    [HttpPost("{id:guid}/reminder")]
+    public async Task<IActionResult> SendReminder(Guid id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        var result = await _orderService.SendReminderAsync(
+            id, userId, User.IsInRole("Admin"));
+
+        if (result is null)
+            return NotFound(new { message = "Order not found." });
+
+        return Ok(result);
+    }
+
     // PATCH: api/orders/{id}/complete
     [HttpPatch("{id:guid}/complete")]
     public Task<IActionResult> MarkCompleted(Guid id) =>

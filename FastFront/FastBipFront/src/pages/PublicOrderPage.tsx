@@ -3,7 +3,9 @@ import { useParams } from '@tanstack/react-router'
 import { orderService } from '../services/orderService'
 import { apiRequest } from '../services/apiClient'
 import { showInAppAlert } from '../services/inAppAlerts'
+import { applyBranding } from '../services/branding'
 import { useAsyncResource } from '../hooks/useAsyncResource'
+import { useBranding } from '../hooks/useBranding'
 import { useI18n } from '../i18n/i18nContext'
 import { Alert } from '../components/ui/Alert'
 import { LanguageSwitcher } from '../components/layout/LanguageSwitcher'
@@ -35,7 +37,28 @@ export function PublicOrderPage() {
   // already announced. A push for the same change is deduplicated inside the
   // alert component.
   const readyAlerted = useRef(false)
+  const branding = useBranding()
   const { data: order, error, loading, reload } = useAsyncResource(loadOrder)
+
+  const tenantId = order?.tenantId ?? null
+  const tenantName = order?.tenantName ?? ''
+  const tenantLogoUrl = order?.tenantLogoUrl ?? null
+
+  // The Home Screen icon of this order page must use the company logo. With no
+  // logo or no tenant, reset any branding left from a previous page.
+  useEffect(() => {
+    if (!tenantId) {
+      applyBranding(null)
+      return
+    }
+
+    applyBranding(
+      { tenantId, tenantName, logoUrl: tenantLogoUrl },
+      window.location.pathname,
+    )
+
+    return () => applyBranding(null)
+  }, [tenantId, tenantName, tenantLogoUrl])
 
   const isActive = Boolean(
     order && order.status !== 'Completed' && order.status !== 'Cancelled',
@@ -124,9 +147,18 @@ export function PublicOrderPage() {
         <div className="card-body gap-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wide text-base-content/60">
-                {t('FastBip order tracking')}
-              </p>
+              <div className="flex items-center gap-2">
+                {branding?.logoUrl && (
+                  <img
+                    src={branding.logoUrl}
+                    alt=""
+                    className="h-9 w-9 shrink-0 rounded-lg border border-base-300 bg-base-100 object-cover"
+                  />
+                )}
+                <p className="text-xs font-semibold uppercase tracking-wide text-base-content/60">
+                  {order?.tenantName || branding?.tenantName || t('FastBip order tracking')}
+                </p>
+              </div>
               <h1 className="mt-1 text-2xl font-semibold tracking-tight">
                 {order
                   ? t('Order #{number}', { number: order.orderNumber })

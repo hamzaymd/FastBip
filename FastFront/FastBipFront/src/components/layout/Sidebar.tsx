@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
 import { useI18n } from '../../i18n/i18nContext'
 import { useRole } from '../../hooks/useRole'
+import { useBranding } from '../../hooks/useBranding'
 import { pushService } from '../../services/pushService'
 import { IosInstallSheet } from '../notifications/IosInstallSheet'
 import { Icon } from './icons'
@@ -21,6 +22,7 @@ interface SidebarProps {
 export function Sidebar({ sections, onNavigate }: SidebarProps) {
   const { user, logout } = useAuth()
   const { label } = useRole()
+  const branding = useBranding()
   const { t } = useI18n()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const [loggingOut, setLoggingOut] = useState(false)
@@ -44,11 +46,21 @@ export function Sidebar({ sections, onNavigate }: SidebarProps) {
   return (
     <div className="flex h-full flex-col bg-base-100 pb-[var(--fastbip-statusbar-height,0px)]">
       <div className="flex items-center gap-2.5 px-4 py-5">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-content">
-          FB
-        </span>
+        {branding?.logoUrl ? (
+          <img
+            src={branding.logoUrl}
+            alt=""
+            className="h-9 w-9 shrink-0 rounded-xl border border-base-300 bg-base-100 object-cover"
+          />
+        ) : (
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-content">
+            FB
+          </span>
+        )}
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold leading-tight">FastBip</p>
+          <p className="truncate text-sm font-semibold leading-tight">
+            {branding?.tenantName || 'FastBip'}
+          </p>
           <p className="text-[11px] uppercase tracking-wider text-base-content/50">
             {t('Order workspace')}
           </p>

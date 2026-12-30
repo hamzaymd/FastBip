@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../services/apiClient'
 import { useI18n } from '../../i18n/i18nContext'
 import { startAlarm, stopAlarm, unlockAlarm } from '../../services/alarmSound'
+import { getBranding } from '../../services/branding'
 import { useRole } from '../../hooks/useRole'
 import {
   IN_APP_ALERT_EVENT,
@@ -16,6 +17,8 @@ interface Alert {
   url: string
   /** Set for customer order alerts: dismissing stops the server's repeats. */
   token: string | null
+  /** Workspace logo for the ringing banner; null uses the FastBip bell. */
+  icon: string | null
 }
 
 const ORDER_PATH = /^\/order\/([^/?#]+)/
@@ -87,6 +90,7 @@ export function InAppAlert() {
       body: message.body || t('You have a new order update.'),
       url,
       token: message.token ?? orderTokenFor(url),
+      icon: message.icon ?? getBranding()?.logoUrl ?? null,
     })
   }, [t, isEmployee])
 
@@ -235,11 +239,21 @@ export function InAppAlert() {
           <div className="fastbip-alert-wobble overflow-hidden rounded-2xl border border-error/40 bg-base-100 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.55)]">
             <div className="p-4 sm:p-5">
               <div className="flex items-start gap-3.5">
-                <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-error text-error-content shadow-lg">
+                <span className="relative h-12 w-12 shrink-0">
                   <span className="fastbip-alert-halo absolute inset-0 rounded-2xl border-2 border-error" />
-                  <span className="fastbip-alert-bell relative inline-flex">
-                    <BellIcon />
-                  </span>
+                  {alert.icon ? (
+                    <img
+                      src={alert.icon}
+                      alt=""
+                      className="relative h-12 w-12 rounded-2xl border border-base-300 bg-base-100 object-cover shadow-lg"
+                    />
+                  ) : (
+                    <span className="relative grid h-12 w-12 place-items-center rounded-2xl bg-error text-error-content shadow-lg">
+                      <span className="fastbip-alert-bell relative inline-flex">
+                        <BellIcon />
+                      </span>
+                    </span>
+                  )}
                 </span>
 
                 <div className="min-w-0 flex-1">

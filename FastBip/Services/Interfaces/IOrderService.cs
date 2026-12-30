@@ -71,5 +71,15 @@ namespace FastBip.Services.Interfaces
             List<Guid> orderIds,
             string userId,
             bool isAdmin);
+
+        /// <summary>
+        /// Sends one extra "ready" reminder to the customer devices subscribed to
+        /// a ready order. Null when the order does not exist or is outside the
+        /// caller's access.
+        /// </summary>
+        Task<OrderReminderResultDTO?> SendReminderAsync(
+            Guid orderId,
+            string userId,
+            bool isAdmin);
     }
 }

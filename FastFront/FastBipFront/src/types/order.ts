@@ -47,9 +47,18 @@ export interface MarkReadyResult {
   error: string | null
 }
 
+/** Mirrors FastBip.DTOs.Order.OrderReminderResultDTO. */
+export interface OrderReminderResult {
+  devices: number
+}
+
 /** Mirrors FastBip.DTOs.Order.PublicOrderResponseDTO. */
 export interface PublicOrderResponse {
   storeName: string
+  /** Workspace behind the store, used for the Home Screen icon and logo. */
+  tenantId: string
+  tenantName: string
+  tenantLogoUrl: string | null
   orderNumber: string
   status: OrderStatus
   createdAt: string

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { getErrorMessages } from '../../services/apiClient'
 import { tenantService } from '../../services/tenantService'
 import { userService } from '../../services/userService'
+import { fileToSquarePngDataUrl } from '../../services/logoImage'
 import { useAsyncResource } from '../../hooks/useAsyncResource'
 import { useI18n } from '../../i18n/i18nContext'
 import type { TenantResponse } from '../../types/tenant'
@@ -37,6 +38,7 @@ export function AdminTenantsPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [memberBusyId, setMemberBusyId] = useState<string | null>(null)
   const [planBusyId, setPlanBusyId] = useState<string | null>(null)
+  const [logoBusyId, setLogoBusyId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -82,6 +84,41 @@ export function AdminTenantsPage() {
       setActionError(getErrorMessages(error).join(' '))
     } finally {
       setPlanBusyId(null)
+    }
+  }
+
+  async function handleTenantLogo(tenant: TenantResponse, file: File | null) {
+    if (!file) return
+
+    setLogoBusyId(tenant.id)
+    setActionError(null)
+    setNotice(null)
+
+    try {
+      const dataUrl = await fileToSquarePngDataUrl(file)
+      await tenantService.uploadLogo(dataUrl, tenant.id)
+      setNotice(t('Logo updated.'))
+      tenantsResource.reload()
+    } catch (error) {
+      setActionError(getErrorMessages(error).join(' '))
+    } finally {
+      setLogoBusyId(null)
+    }
+  }
+
+  async function handleRemoveTenantLogo(tenant: TenantResponse) {
+    setLogoBusyId(tenant.id)
+    setActionError(null)
+    setNotice(null)
+
+    try {
+      await tenantService.removeLogo(tenant.id)
+      setNotice(t('Logo removed.'))
+      tenantsResource.reload()
+    } catch (error) {
+      setActionError(getErrorMessages(error).join(' '))
+    } finally {
+      setLogoBusyId(null)
     }
   }
 
@@ -227,6 +264,49 @@ export function AdminTenantsPage() {
                             limit: tenant.employeeLimit,
                           })}`}
                       </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {tenant.logoUrl ? (
+                      <img
+                        src={tenant.logoUrl}
+                        alt={t('Company logo')}
+                        className="h-10 w-10 shrink-0 rounded-xl border border-base-300 bg-base-100 object-cover"
+                      />
+                    ) : (
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-base-300 bg-base-200 text-xs font-semibold text-base-content/50">
+                        FB
+                      </span>
+                    )}
+                    <label
+                      className={`btn btn-xs ${logoBusyId === tenant.id ? 'btn-disabled' : ''}`}
+                    >
+                      {logoBusyId === tenant.id ? (
+                        <span className="loading loading-spinner loading-xs" />
+                      ) : (
+                        t('Upload logo')
+                      )}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg"
+                        className="hidden"
+                        disabled={logoBusyId === tenant.id}
+                        onChange={(event) => {
+                          const file = event.target.files?.[0] ?? null
+                          event.target.value = ''
+                          void handleTenantLogo(tenant, file)
+                        }}
+                      />
+                    </label>
+                    {tenant.logoUrl && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-xs text-error"
+                        disabled={logoBusyId === tenant.id}
+                        onClick={() => void handleRemoveTenantLogo(tenant)}
+                      >
+                        {t('Remove logo')}
+                      </button>
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">

@@ -53,6 +53,11 @@ export function KitchenPage() {
   const [chosenStoreId, setChosenStoreId] = useState('')
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState<{ orderId: string; target: OrderStatus } | null>(null)
+  const [reminderBusyId, setReminderBusyId] = useState<string | null>(null)
+  const [reminderMessage, setReminderMessage] = useState<{
+    variant: 'success' | 'warning'
+    text: string
+  } | null>(null)
 
   // Stores arrive asynchronously: fall back to the first accessible one until
   // the user picks another (or the picked store is no longer accessible).
@@ -89,6 +94,34 @@ export function KitchenPage() {
   const activeOrders = orders
     .filter(isActiveOrder)
     .sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt))
+
+  async function handleReminder(orderId: string) {
+    setReminderBusyId(orderId)
+    setActionError(null)
+    setReminderMessage(null)
+    try {
+      const result = await orderService.sendReminder(orderId)
+
+      if (result.devices === 0) {
+        setReminderMessage({
+          variant: 'warning',
+          text: t('No customer device is subscribed to this order yet.'),
+        })
+      } else {
+        setReminderMessage({
+          variant: 'success',
+          text:
+            result.devices === 1
+              ? t('Reminder sent to {count} device.', { count: result.devices })
+              : t('Reminder sent to {count} devices.', { count: result.devices }),
+        })
+      }
+    } catch (error) {
+      setActionError(getErrorMessages(error).join(' '))
+    } finally {
+      setReminderBusyId(null)
+    }
+  }
 
   async function handleAction(orderId: string, target: OrderStatus) {
     setBusy({ orderId, target })
@@ -136,6 +169,9 @@ export function KitchenPage() {
 
       <Alert messages={storesResource.error ? [storesResource.error] : null} />
       <Alert variant="error" messages={actionError ? [actionError] : null} />
+      {reminderMessage && (
+        <Alert variant={reminderMessage.variant} messages={[reminderMessage.text]} />
+      )}
       <Alert messages={ordersResource.error ? [ordersResource.error] : null} />
 
       {!storesResource.loading && stores.length === 0 && (
@@ -191,6 +227,21 @@ export function KitchenPage() {
                 className="mt-5"
                 onAction={(target) => handleAction(order.id, target)}
               />
+
+              {order.status === 'Ready' && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-lg mt-3 w-full"
+                  onClick={() => void handleReminder(order.id)}
+                  disabled={busy !== null || reminderBusyId === order.id}
+                >
+                  {reminderBusyId === order.id ? (
+                    <span className="loading loading-spinner loading-sm" />
+                  ) : (
+                    t('Send reminder')
+                  )}
+                </button>
+              )}
             </article>
           ))}
         </div>

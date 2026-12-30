@@ -4,6 +4,8 @@ import { useParams } from '@tanstack/react-router'
 import { apiRequest, getErrorMessage } from '../services/apiClient'
 import { showInAppAlert } from '../services/inAppAlerts'
 import { orderService } from '../services/orderService'
+import { applyBranding } from '../services/branding'
+import { tenantService } from '../services/tenantService'
 import { useAsyncResource } from '../hooks/useAsyncResource'
 import { useI18n } from '../i18n/i18nContext'
 import { Alert } from '../components/ui/Alert'
@@ -13,6 +15,7 @@ import { OrderStatusBadge } from '../components/orders/OrderStatusBadge'
 import { OrderNotificationsCard } from '../components/orders/OrderNotificationsCard'
 import { TextSkeleton } from '../components/ui/Skeletons'
 import type { OrderStatus, PublicOrderResponse, PublicStoreOrder } from '../types/order'
+import type { StoreBranding } from '../types/tenant'
 
 const MIN_ORDER_NUMBER = 1
 const MAX_ORDER_NUMBER = 30
@@ -251,7 +254,28 @@ function StoreOrderTracker({ storeId }: { storeId: string }) {
   const [lookupError, setLookupError] = useState<string | null>(null)
   const [lookupLoading, setLookupLoading] = useState(false)
   const [boardKey, setBoardKey] = useState(0)
+  const [branding, setBranding] = useState<StoreBranding | null>(null)
   const readyAlerted = useRef(false)
+
+  // Permanent QR page: the workspace logo is known before any order is typed,
+  // so the Home Screen icon already uses it.
+  useEffect(() => {
+    let active = true
+
+    tenantService
+      .publicStoreBranding(storeId)
+      .then((result) => {
+        if (!active) return
+        setBranding(result)
+        applyBranding(result, window.location.pathname)
+      })
+      .catch(() => undefined)
+
+    return () => {
+      active = false
+      applyBranding(null)
+    }
+  }, [storeId])
 
   useOrderPoll(storeId, activeNumber, order, (next, error) => {
     setOrder(next)
@@ -351,9 +375,18 @@ function StoreOrderTracker({ storeId }: { storeId: string }) {
         <div className="card-body gap-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wide text-base-content/60">
-                {t('FastBip order tracking')}
-              </p>
+              <div className="flex items-center gap-2">
+                {branding?.logoUrl && (
+                  <img
+                    src={branding.logoUrl}
+                    alt=""
+                    className="h-9 w-9 shrink-0 rounded-lg border border-base-300 bg-base-100 object-cover"
+                  />
+                )}
+                <p className="text-xs font-semibold uppercase tracking-wide text-base-content/60">
+                  {branding?.tenantName || t('FastBip order tracking')}
+                </p>
+              </div>
               <h1 className="mt-1 text-2xl font-semibold tracking-tight">
                 {order
                   ? t('Order #{number}', { number: order.orderNumber })

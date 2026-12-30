@@ -18,16 +18,29 @@ public class PublicStoreController : ControllerBase
 {
     private readonly IOrderService _orderService;
     private readonly IPushNotificationService _push;
+    private readonly ITenantService _tenantService;
     private readonly ILogger<PublicStoreController> _logger;
 
     public PublicStoreController(
         IOrderService orderService,
         IPushNotificationService push,
+        ITenantService tenantService,
         ILogger<PublicStoreController> logger)
     {
         _orderService = orderService;
         _push = push;
+        _tenantService = tenantService;
         _logger = logger;
+    }
+
+    /// <summary>Workspace name and logo behind the permanent QR page.</summary>
+    [HttpGet("{storeId:guid}/branding")]
+    [AllowAnonymous]
+    [EnableRateLimiting("public")]
+    public async Task<IActionResult> GetBranding(Guid storeId)
+    {
+        var branding = await _tenantService.GetStoreBrandingAsync(storeId);
+        return branding is null ? NotFound() : Ok(branding);
     }
 
     private static string EndpointHost(string endpoint) =>

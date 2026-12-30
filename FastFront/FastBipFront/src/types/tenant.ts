@@ -12,6 +12,20 @@ export interface TenantResponse {
   /** Server-enforced limits; the UI only renders them. */
   storeLimit?: number
   employeeLimit?: number
+  /** Public URL of the workspace logo; null when none is uploaded. */
+  logoUrl?: string | null
+}
+
+/** Mirrors FastBip.DTOs.Tenant.TenantBrandingDTO. */
+export interface TenantBranding {
+  tenantId: string
+  tenantName: string
+  logoUrl?: string | null
+}
+
+/** Mirrors FastBip.DTOs.Tenant.StoreBrandingDTO. */
+export interface StoreBranding extends TenantBranding {
+  storeName: string
 }
 
 /** Mirrors FastBip.DTOs.Tenant.CreateTenantDTO (admin). */
