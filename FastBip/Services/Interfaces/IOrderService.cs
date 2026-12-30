@@ -33,6 +33,13 @@ namespace FastBip.Services.Interfaces
         /// </summary>
         Task<bool> AcknowledgeOrderNumberAsync(Guid storeId, string orderNumber, string? orderKey);
 
+        /// <summary>
+        /// Order id behind a store order number and its order key, for push
+        /// subscriptions sent from the permanent store QR page. Null when no live
+        /// order has that number or the key does not match it.
+        /// </summary>
+        Task<Guid?> GetActiveOrderIdByNumberAsync(Guid storeId, string orderNumber, string? orderKey);
+
         /// <summary>Customer opened the tracking page: stop repeating its pending alerts.</summary>
         Task AcknowledgeOrderPushAsync(Guid orderId);
 

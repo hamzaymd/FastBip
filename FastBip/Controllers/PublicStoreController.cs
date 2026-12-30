@@ -1,4 +1,5 @@
 using FastBip.DTOs.Order;
+using FastBip.DTOs.Push;
 using FastBip.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,11 +17,23 @@ namespace FastBip.Controllers;
 public class PublicStoreController : ControllerBase
 {
     private readonly IOrderService _orderService;
+    private readonly IPushNotificationService _push;
+    private readonly ILogger<PublicStoreController> _logger;
 
-    public PublicStoreController(IOrderService orderService)
+    public PublicStoreController(
+        IOrderService orderService,
+        IPushNotificationService push,
+        ILogger<PublicStoreController> logger)
     {
         _orderService = orderService;
+        _push = push;
+        _logger = logger;
     }
+
+    private static string EndpointHost(string endpoint) =>
+        Uri.TryCreate(endpoint, UriKind.Absolute, out var uri)
+            ? uri.Host
+            : "invalid";
 
     /// <summary>Numbers with a live order at the store, for the permanent QR page.</summary>
     [HttpGet("{storeId:guid}/orders")]
@@ -59,5 +72,81 @@ public class PublicStoreController : ControllerBase
         await _orderService.AcknowledgeOrderNumberAsync(storeId, orderNumber, key);
 
         return NoContent();
+    }
+
+    /// <summary>
+    /// The customer pressed "Notify me" on the permanent QR page. The order key
+    /// from the lookup proves this number belongs to that live order.
+    /// </summary>
+    [HttpPost("{storeId:guid}/orders/{orderNumber}/subscribe")]
+    [AllowAnonymous]
+    [EnableRateLimiting("public")]
+    public async Task<IActionResult> Subscribe(
+        Guid storeId,
+        string orderNumber,
+        [FromQuery] string? key,
+        [FromBody] PushSubscriptionDTO dto)
+    {
+        var orderId = await _orderService.GetActiveOrderIdByNumberAsync(
+            storeId,
+            orderNumber,
+            key);
+
+        if (orderId is null)
+            return NotFound(new { message = "Order not found or expired." });
+
+        if (!_push.IsConfigured)
+        {
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                new
+                {
+                    message = "Push notifications are not configured on the server."
+                });
+        }
+
+        try
+        {
+            await _push.SubscribeOrderAsync(orderId.Value, dto);
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+
+        _logger.LogInformation(
+            "Customer device registered for order {OrderId} via {Host}.",
+            orderId,
+            EndpointHost(dto.Endpoint));
+
+        return Ok(new
+        {
+            message = "You will be notified when this order is ready."
+        });
+    }
+
+    [HttpDelete("{storeId:guid}/orders/{orderNumber}/subscribe")]
+    [AllowAnonymous]
+    [EnableRateLimiting("public")]
+    public async Task<IActionResult> Unsubscribe(
+        Guid storeId,
+        string orderNumber,
+        [FromQuery] string? key,
+        [FromBody] PushUnsubscribeDTO dto)
+    {
+        var orderId = await _orderService.GetActiveOrderIdByNumberAsync(
+            storeId,
+            orderNumber,
+            key);
+
+        if (orderId is null)
+            return NotFound(new { message = "Order not found or expired." });
+
+        await _push.UnsubscribeOrderAsync(orderId.Value, dto.Endpoint);
+
+        return Ok(new
+        {
+            message = "This device will not be notified about this order."
+        });
     }
 }

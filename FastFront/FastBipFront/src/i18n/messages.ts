@@ -488,7 +488,6 @@ const fr: Table = {
   'This device': 'Cet appareil',
   Server: 'Serveur',
   'Alarm ready': 'Alarme prête',
-  'Test alarm': 'Tester l’alarme',
   'iPhone and iPad only allow push from the Home Screen app: open FastBip from the icon on the Home Screen.':
     'L’iPhone et l’iPad n’autorisent les notifications que depuis l’application de l’écran d’accueil : ouvrez FastBip depuis son icône.',
   'iOS {version} has no web push. iOS 16.4 or newer is required.':
@@ -1068,7 +1067,6 @@ const ar: Table = {
   'This device': 'هذا الجهاز',
   Server: 'الخادم',
   'Alarm ready': 'التنبيه جاهز',
-  'Test alarm': 'اختبار التنبيه',
   'iPhone and iPad only allow push from the Home Screen app: open FastBip from the icon on the Home Screen.':
     'يسمح iPhone وiPad بالإشعارات من تطبيق الشاشة الرئيسية فقط: افتح FastBip من الأيقونة على الشاشة الرئيسية.',
   'iOS {version} has no web push. iOS 16.4 or newer is required.':

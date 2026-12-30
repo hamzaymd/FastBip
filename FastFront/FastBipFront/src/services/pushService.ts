@@ -261,10 +261,33 @@ function currentEndpoint(subscription: PushSubscription) {
   }
 }
 
-function rememberOrderPush(token: string, on: boolean): void {
+/**
+ * Which customer page the device subscribed from: the per-order link
+ * (/order/<token>) or the permanent store QR page (/order/store/<storeId>),
+ * where the customer typed the order number and got its order key.
+ */
+export type OrderPushRef =
+  | { token: string }
+  | { storeId: string; orderNumber: string; orderKey: string }
+
+function orderPushStorageKey(ref: OrderPushRef): string {
+  return 'token' in ref
+    ? ORDER_PUSH_PREFIX + ref.token
+    : `${ORDER_PUSH_PREFIX}store.${ref.storeId}.${ref.orderNumber}`
+}
+
+function orderPushSubscribeUrl(ref: OrderPushRef): string {
+  return 'token' in ref
+    ? `/api/public/orders/${encodeURIComponent(ref.token)}/subscribe`
+    : `/api/public/stores/${encodeURIComponent(ref.storeId)}/orders/${encodeURIComponent(
+        ref.orderNumber,
+      )}/subscribe?key=${encodeURIComponent(ref.orderKey)}`
+}
+
+function rememberOrderPush(ref: OrderPushRef, on: boolean): void {
   try {
-    if (on) window.localStorage.setItem(ORDER_PUSH_PREFIX + token, '1')
-    else window.localStorage.removeItem(ORDER_PUSH_PREFIX + token)
+    if (on) window.localStorage.setItem(orderPushStorageKey(ref), '1')
+    else window.localStorage.removeItem(orderPushStorageKey(ref))
   } catch {
     // Storage can be unavailable (private mode); the device still subscribes.
   }
@@ -389,34 +412,33 @@ export const pushService = {
   },
 
   /** True when this device opted in for this order's updates. */
-  hasOrderPush(token: string): boolean {
+  hasOrderPush(ref: OrderPushRef): boolean {
     try {
-      return window.localStorage.getItem(ORDER_PUSH_PREFIX + token) === '1'
+      return window.localStorage.getItem(orderPushStorageKey(ref)) === '1'
     } catch {
       return false
     }
   },
 
-  /** No account: the order token authorizes this device for that order. */
-  async enableForOrder(token: string): Promise<void> {
+  /** No account: the order token or order key authorizes this device for that order. */
+  async enableForOrder(ref: OrderPushRef): Promise<void> {
     const subscription = await ensureSubscription()
-    const path = `/api/public/orders/${encodeURIComponent(token)}/subscribe`
 
-    await apiRequest(path, {
+    await apiRequest(orderPushSubscribeUrl(ref), {
       method: 'POST',
       auth: false,
       body: currentEndpoint(subscription),
     })
 
-    rememberOrderPush(token, true)
+    rememberOrderPush(ref, true)
   },
 
-  async disableForOrder(token: string): Promise<void> {
+  async disableForOrder(ref: OrderPushRef): Promise<void> {
     const registration = await navigator.serviceWorker.getRegistration()
     const subscription = await registration?.pushManager.getSubscription()
 
     if (subscription) {
-      await apiRequest(`/api/public/orders/${encodeURIComponent(token)}/subscribe`, {
+      await apiRequest(orderPushSubscribeUrl(ref), {
         method: 'DELETE',
         auth: false,
         body: { endpoint: subscription.endpoint },
@@ -425,6 +447,6 @@ export const pushService = {
       await subscription.unsubscribe()
     }
 
-    rememberOrderPush(token, false)
+    rememberOrderPush(ref, false)
   },
 }

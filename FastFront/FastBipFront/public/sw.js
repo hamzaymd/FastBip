@@ -198,10 +198,14 @@ self.addEventListener('push', (event) => {
       const safePayload = { ...payload, url }
 
       for (const client of windows) {
-        client.postMessage({
-          type: 'fastbip:push',
-          payload: safePayload,
-        })
+        try {
+          client.postMessage({
+            type: 'fastbip:push',
+            payload: safePayload,
+          })
+        } catch {
+          // A closed or frozen window must never stop the system notification.
+        }
       }
 
       // iOS needs a unique tag for each repeated alert.

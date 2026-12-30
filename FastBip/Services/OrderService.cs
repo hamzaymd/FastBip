@@ -292,6 +292,44 @@ public class OrderService : IOrderService
         return true;
     }
 
+    public async Task<Guid?> GetActiveOrderIdByNumberAsync(
+        Guid storeId,
+        string orderNumber,
+        string? orderKey)
+    {
+        var normalized = OrderLookup.NormalizeOrderNumber(orderNumber);
+
+        if (normalized is null || string.IsNullOrWhiteSpace(orderKey))
+            return null;
+
+        var now = DateTime.UtcNow;
+
+        var order = await _context.Orders
+            .AsNoTracking()
+            .Where(o => o.StoreId == storeId
+                && o.OrderNumber == normalized
+                && o.ExpiresAt > now
+                && (o.Status == OrderStatus.Pending
+                    || o.Status == OrderStatus.Preparing
+                    || o.Status == OrderStatus.Ready))
+            .OrderByDescending(o => o.CreatedAt)
+            .Select(o => new { o.Id, o.CustomerToken })
+            .FirstOrDefaultAsync();
+
+        if (order is null || string.IsNullOrWhiteSpace(order.CustomerToken))
+            return null;
+
+        // Same derived key the page uses to acknowledge: a guessed number alone
+        // cannot register a device for another customer's order.
+        if (!string.Equals(
+                OrderLookup.PublicKey(order.Id, order.CustomerToken),
+                orderKey.Trim(),
+                StringComparison.Ordinal))
+            return null;
+
+        return order.Id;
+    }
+
     public async Task<Guid?> GetActiveOrderIdAsync(string token)
     {
         if (string.IsNullOrWhiteSpace(token))

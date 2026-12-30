@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { apiRequest, getErrorMessage } from '../services/apiClient'
+import { showInAppAlert } from '../services/inAppAlerts'
 import { orderService } from '../services/orderService'
 import { useAsyncResource } from '../hooks/useAsyncResource'
 import { useI18n } from '../i18n/i18nContext'
@@ -190,10 +191,12 @@ function StoreBoard({
 }
 
 function StoreOrderPanel({
+  storeId,
   orderNumber,
   order,
   onReset,
 }: {
+  storeId: string
   orderNumber: string
   order: PublicOrderResponse
   onReset: () => void
@@ -227,7 +230,10 @@ function StoreOrderPanel({
         </div>
       </dl>
 
-      <OrderNotificationsCard token={orderNumber} active={isActive} />
+      <OrderNotificationsCard
+        target={{ storeId, orderNumber, orderKey: order.orderKey ?? '' }}
+        active={isActive}
+      />
 
       <button type="button" className="btn btn-ghost btn-sm self-start" onClick={onReset}>
         {t('Your order number')}
@@ -245,6 +251,7 @@ function StoreOrderTracker({ storeId }: { storeId: string }) {
   const [lookupError, setLookupError] = useState<string | null>(null)
   const [lookupLoading, setLookupLoading] = useState(false)
   const [boardKey, setBoardKey] = useState(0)
+  const readyAlerted = useRef(false)
 
   useOrderPoll(storeId, activeNumber, order, (next, error) => {
     setOrder(next)
@@ -252,6 +259,21 @@ function StoreOrderTracker({ storeId }: { storeId: string }) {
   })
   useOrderTitle(order)
   useReadyAcknowledge(storeId, activeNumber, order)
+
+  // A customer who opens the number after the status change never saw the push,
+  // so the page raises the same banner itself.
+  useEffect(() => {
+    if (!order || order.status !== 'Ready' || readyAlerted.current) return
+
+    readyAlerted.current = true
+    showInAppAlert({
+      title: t('Order #{number} is ready', { number: order.orderNumber }),
+      body: order.storeName
+        ? t('{store} — your order is ready for pickup.', { store: order.storeName })
+        : t('Your order is ready for pickup.'),
+      url: `/order/store/${storeId}`,
+    })
+  }, [order, storeId, t])
 
   const loadBoard = useCallback(
     () => orderService.getPublicStoreOrders(storeId),
@@ -287,6 +309,7 @@ function StoreOrderTracker({ storeId }: { storeId: string }) {
     setFormError(null)
     setLookupError(null)
     setOrder(null)
+    readyAlerted.current = false
     setInput(normalized)
     setActiveNumber(normalized)
     setLookupLoading(true)
@@ -391,6 +414,7 @@ function StoreOrderTracker({ storeId }: { storeId: string }) {
 
           {order && activeNumber && (
             <StoreOrderPanel
+              storeId={storeId}
               orderNumber={activeNumber}
               order={order}
               onReset={resetLookup}

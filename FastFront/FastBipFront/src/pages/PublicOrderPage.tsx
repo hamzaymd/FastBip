@@ -179,7 +179,7 @@ export function PublicOrderPage() {
                 </div>
               </dl>
 
-              <OrderNotificationsCard token={token} active={isActive} />
+              <OrderNotificationsCard target={{ token }} active={isActive} />
             </>
           )}
 

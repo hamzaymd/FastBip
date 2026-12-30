@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using FastBip.Data;
 using FastBip.DTOs.Order;
+using FastBip.DTOs.Push;
 using FastBip.Services.Interfaces;
 using FastBip.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -100,6 +101,59 @@ public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
             $"/api/public/stores/{storeId}/orders/23/ack?key={Uri.EscapeDataString(body!.OrderKey!)}",
             null);
         Assert.Equal(HttpStatusCode.NoContent, right.StatusCode);
+    }
+
+    [Fact]
+    public async Task StorePageSubscribe_NeedsTheOrderKey_AndAcceptsItForUnsubscribe()
+    {
+        var (storeId, _) = await CreateOrderAsync("24");
+
+        var lookup = await _client.GetAsync($"/api/public/stores/{storeId}/orders/24");
+        Assert.Equal(HttpStatusCode.OK, lookup.StatusCode);
+
+        var body = await lookup.Content.ReadFromJsonAsync<PublicOrderResponseDTO>();
+        Assert.NotNull(body?.OrderKey);
+        var key = Uri.EscapeDataString(body!.OrderKey!);
+
+        var subscription = new PushSubscriptionDTO
+        {
+            Endpoint = "https://fcm.googleapis.com/fcm/send/abc123",
+            Keys = new PushKeysDTO { P256dh = "p256dh-key", Auth = "auth-secret" }
+        };
+
+        // A guessed number alone cannot register a device for someone's order.
+        var wrong = await _client.PostAsJsonAsync(
+            $"/api/public/stores/{storeId}/orders/24/subscribe?key=wrong",
+            subscription);
+        Assert.Equal(HttpStatusCode.NotFound, wrong.StatusCode);
+
+        // The real key reaches the push-service check (503 here: no VAPID keys).
+        var right = await _client.PostAsJsonAsync(
+            $"/api/public/stores/{storeId}/orders/24/subscribe?key={key}",
+            subscription);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, right.StatusCode);
+
+        var wrongDelete = await _client.SendAsync(new HttpRequestMessage(
+            HttpMethod.Delete,
+            $"/api/public/stores/{storeId}/orders/24/subscribe?key=wrong")
+        {
+            Content = JsonContent.Create(new PushUnsubscribeDTO
+            {
+                Endpoint = "https://fcm.googleapis.com/fcm/send/abc123"
+            })
+        });
+        Assert.Equal(HttpStatusCode.NotFound, wrongDelete.StatusCode);
+
+        var rightDelete = await _client.SendAsync(new HttpRequestMessage(
+            HttpMethod.Delete,
+            $"/api/public/stores/{storeId}/orders/24/subscribe?key={key}")
+        {
+            Content = JsonContent.Create(new PushUnsubscribeDTO
+            {
+                Endpoint = "https://fcm.googleapis.com/fcm/send/abc123"
+            })
+        });
+        Assert.Equal(HttpStatusCode.OK, rightDelete.StatusCode);
     }
 
     [Fact]

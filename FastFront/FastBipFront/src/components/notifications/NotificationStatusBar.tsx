@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { getErrorMessage } from '../../services/apiClient'
 import { pushService } from '../../services/pushService'
 import type { PushState, PushStatus } from '../../services/pushService'
-import { playChime, startAlarm } from '../../services/alarmSound'
+import { playChime } from '../../services/alarmSound'
 import { IosInstallSheet } from './IosInstallSheet'
 import { useI18n } from '../../i18n/i18nContext'
 
@@ -13,9 +13,6 @@ interface Props {
 
 /** Re-check the pipeline now and then, so the bar follows the real state. */
 const POLL_MS = 15000
-
-/** How long the "Test alarm" button rings the siren. */
-const PREVIEW_ALARM_MS = 4000
 
 /** One chime per browser session, not on every page load. */
 const CHIME_SESSION_KEY = 'fastbip.notificationsArmedChime'
@@ -30,8 +27,7 @@ interface Step {
  * Permanent bar at the bottom of the screen. It shows, in order, the four things
  * that must be true before an order can make the phone ring (browser, permission,
  * this device, server) and the button for the next missing step. Once every step
- * is green it plays a short chime so the user hears that the alarm works, and
- * offers a "Test alarm" button that rings the real siren.
+ * is green it plays a short chime so the user hears that the alarm works.
  *
  * A phone that keeps a FastBip page open gets the looping siren; a closed app can
  * only get the system notification, one per alert the server sends.
@@ -45,7 +41,6 @@ export function NotificationStatusBar({ orderToken }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const chimePlayed = useRef(false)
-  const stopPreview = useRef<(() => void) | null>(null)
   const barRef = useRef<HTMLElement | null>(null)
 
   const refresh = useCallback(async () => {
@@ -53,7 +48,7 @@ export function NotificationStatusBar({ orderToken }: Props) {
     if (!next) return
 
     setState(next)
-    setOn(orderToken ? pushService.hasOrderPush(orderToken) : next.subscribed)
+    setOn(orderToken ? pushService.hasOrderPush({ token: orderToken }) : next.subscribed)
 
     // The status endpoint needs the signed-in account; customers have none.
     if (orderToken) return
@@ -92,9 +87,6 @@ export function NotificationStatusBar({ orderToken }: Props) {
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [refresh])
-
-  // Never leave the test siren ringing behind a closed page.
-  useEffect(() => () => stopPreview.current?.(), [])
 
   // Publish the bar's real height: the four steps wrap on narrow screens, so the
   // height is not fixed and pages must not guess it.
@@ -201,7 +193,7 @@ export function NotificationStatusBar({ orderToken }: Props) {
     setError(null)
 
     try {
-      if (orderToken) await pushService.enableForOrder(orderToken)
+      if (orderToken) await pushService.enableForOrder({ token: orderToken })
       else await pushService.enable()
       await refresh()
     } catch (actionError) {
@@ -209,14 +201,6 @@ export function NotificationStatusBar({ orderToken }: Props) {
     } finally {
       setBusy(false)
     }
-  }
-
-  function testAlarm() {
-    stopPreview.current?.()
-
-    const stop = startAlarm()
-    stopPreview.current = stop
-    window.setTimeout(stop, PREVIEW_ALARM_MS)
   }
 
   let action: { label: string; onClick: () => void; disabled: boolean } | null = null
@@ -303,12 +287,7 @@ export function NotificationStatusBar({ orderToken }: Props) {
           )}
 
           {everythingReady ? (
-            <>
-              <span className="hidden font-medium text-success sm:inline">{t('Alarm ready')}</span>
-              <button type="button" className="btn btn-warning btn-xs" onClick={testAlarm}>
-                {t('Test alarm')}
-              </button>
-            </>
+            <span className="hidden font-medium text-success sm:inline">{t('Alarm ready')}</span>
           ) : (
             action && (
               <button

@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { getErrorMessage } from '../../services/apiClient'
 import { useI18n } from '../../i18n/i18nContext'
 import { pushService } from '../../services/pushService'
+import type { OrderPushRef } from '../../services/pushService'
 import { Alert } from '../ui/Alert'
 import { IosInstallSheet } from '../notifications/IosInstallSheet'
 
 interface Props {
-  token: string
+  /** Order token link, or store id + number + key from the permanent QR page. */
+  target: OrderPushRef
   /** Only offer notifications while the order can still change. */
   active: boolean
 }
@@ -15,11 +17,15 @@ const IOS_HINT =
   'On iPhone and iPad, add FastBip to the Home Screen (Share → Add to Home Screen), open it from there, then enable notifications here.'
 
 /**
- * The customer scanned a QR code: they have no account, so the order token
- * authorizes this browser to receive updates for this one order.
+ * The customer scanned a QR code: they have no account, so the order token or
+ * the order key from the permanent QR page authorizes this browser to receive
+ * updates for this one order.
  */
-export function OrderNotificationsCard({ token, active }: Props) {
+export function OrderNotificationsCard({ target, active }: Props) {
   const { t } = useI18n()
+
+  const targetKey =
+    'token' in target ? target.token : `${target.storeId}:${target.orderNumber}`
 
   // Browser capabilities do not change during the page's life: read them once
   // when the component first renders instead of syncing them from an effect.
@@ -37,16 +43,16 @@ export function OrderNotificationsCard({ token, active }: Props) {
   })
   const { supported, blocked, needsInstall, iosTooOld } = environment
   const [sheetOpen, setSheetOpen] = useState(false)
-  const [on, setOn] = useState(() => pushService.hasOrderPush(token))
-  const [lastToken, setLastToken] = useState(token)
+  const [on, setOn] = useState(() => pushService.hasOrderPush(target))
+  const [lastTargetKey, setLastTargetKey] = useState(targetKey)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   // The tracking page can switch to another order without a full reload.
-  if (lastToken !== token) {
-    setLastToken(token)
-    setOn(pushService.hasOrderPush(token))
+  if (lastTargetKey !== targetKey) {
+    setLastTargetKey(targetKey)
+    setOn(pushService.hasOrderPush(target))
   }
 
   if (!active) return null
@@ -58,11 +64,11 @@ export function OrderNotificationsCard({ token, active }: Props) {
 
     try {
       if (on) {
-        await pushService.disableForOrder(token)
+        await pushService.disableForOrder(target)
         setOn(false)
         setNotice(t('Notifications are off for this order.'))
       } else {
-        await pushService.enableForOrder(token)
+        await pushService.enableForOrder(target)
         setOn(true)
         setNotice(t('Notifications are on for this order.'))
       }
