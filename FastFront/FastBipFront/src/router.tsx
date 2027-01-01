@@ -12,6 +12,7 @@ import {
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { KitchenPage } from './pages/KitchenPage'
+import { ClientScreenPage } from './pages/ClientScreenPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { PublicOrderPage } from './pages/PublicOrderPage'
 import { StoreOrderPage } from './pages/StoreOrderPage'
@@ -57,6 +58,13 @@ const storeOrderRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/order/store/$storeId',
   component: StoreOrderPage,
+})
+
+/** Public shop screen: customers look at the live orders without an account. */
+const clientScreenRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/screen/$storeId',
+  component: ClientScreenPage,
 })
 
 /** Pathless layout that blocks anonymous visitors. */
@@ -145,6 +153,7 @@ const routeTree = rootRoute.addChildren([
   resetPasswordRoute,
   publicOrderRoute,
   storeOrderRoute,
+  clientScreenRoute,
   authenticatedRoute.addChildren([
     kitchenRoute,
     appRoute.addChildren([

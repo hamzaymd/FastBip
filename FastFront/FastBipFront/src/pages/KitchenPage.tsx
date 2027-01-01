@@ -43,8 +43,10 @@ function requestStatus(id: string, target: OrderStatus): Promise<OrderListItem> 
 
 /**
  * Full-screen tablet view for the kitchen. It shows only active orders
- * (Pending, Preparing, Ready) with big numbers, live wait timers and one big
- * next-step button per order. It reloads every 5 seconds, like the order board.
+ * (Pending, Preparing, Ready) with big numbers and live wait timers. A Pending
+ * order gets one big button to move it to Preparing; after that the button is
+ * gone. Ready and Completed are handled on the orders page. It reloads every
+ * 5 seconds, like the order board.
  */
 export function KitchenPage() {
   const { t } = useI18n()
@@ -54,11 +56,6 @@ export function KitchenPage() {
   const [chosenStoreId, setChosenStoreId] = useState('')
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState<{ orderId: string; target: OrderStatus } | null>(null)
-  const [reminderBusyId, setReminderBusyId] = useState<string | null>(null)
-  const [reminderMessage, setReminderMessage] = useState<{
-    variant: 'success' | 'warning'
-    text: string
-  } | null>(null)
 
   // Stores arrive asynchronously: fall back to the first accessible one until
   // the user picks another (or the picked store is no longer accessible).
@@ -98,34 +95,6 @@ export function KitchenPage() {
     .filter(isActiveOrder)
     .sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt))
 
-  async function handleReminder(orderId: string) {
-    setReminderBusyId(orderId)
-    setActionError(null)
-    setReminderMessage(null)
-    try {
-      const result = await orderService.sendReminder(orderId)
-
-      if (result.devices === 0) {
-        setReminderMessage({
-          variant: 'warning',
-          text: t('No customer device is subscribed to this order yet.'),
-        })
-      } else {
-        setReminderMessage({
-          variant: 'success',
-          text:
-            result.devices === 1
-              ? t('Reminder sent to {count} device.', { count: result.devices })
-              : t('Reminder sent to {count} devices.', { count: result.devices }),
-        })
-      }
-    } catch (error) {
-      setActionError(getErrorMessages(error).join(' '))
-    } finally {
-      setReminderBusyId(null)
-    }
-  }
-
   async function handleAction(orderId: string, target: OrderStatus) {
     setBusy({ orderId, target })
     setActionError(null)
@@ -163,6 +132,16 @@ export function KitchenPage() {
               ))}
             </select>
           )}
+          {storeId && (
+            <a
+              href={`/screen/${encodeURIComponent(storeId)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-outline btn-lg"
+            >
+              {t('Customer screen')}
+            </a>
+          )}
           <Link to="/orders" className="btn btn-outline btn-lg">
             {t('Orders')}
           </Link>
@@ -172,9 +151,6 @@ export function KitchenPage() {
 
       <Alert messages={storesResource.error ? [storesResource.error] : null} />
       <Alert variant="error" messages={actionError ? [actionError] : null} />
-      {reminderMessage && (
-        <Alert variant={reminderMessage.variant} messages={[reminderMessage.text]} />
-      )}
       <Alert messages={ordersResource.error ? [ordersResource.error] : null} />
 
       {!storesResource.loading && stores.length === 0 && (
@@ -222,28 +198,15 @@ export function KitchenPage() {
                 <span className="text-sm text-base-content/60">{order.takenByName ?? '—'}</span>
               </div>
 
-              <NextStatusButton
-                status={order.status}
-                busy={busy?.orderId === order.id ? busy.target : null}
-                disabled={busy !== null}
-                size="xl"
-                className="mt-5"
-                onAction={(target) => handleAction(order.id, target)}
-              />
-
-              {order.status === 'Ready' && (
-                <button
-                  type="button"
-                  className="btn btn-outline btn-lg mt-3 w-full"
-                  onClick={() => void handleReminder(order.id)}
-                  disabled={busy !== null || reminderBusyId === order.id}
-                >
-                  {reminderBusyId === order.id ? (
-                    <span className="loading loading-spinner loading-sm" />
-                  ) : (
-                    t('Send reminder')
-                  )}
-                </button>
+              {order.status === 'Pending' && (
+                <NextStatusButton
+                  status={order.status}
+                  busy={busy?.orderId === order.id ? busy.target : null}
+                  disabled={busy !== null}
+                  size="xl"
+                  className="mt-5"
+                  onAction={(target) => handleAction(order.id, target)}
+                />
               )}
             </article>
           ))}

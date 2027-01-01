@@ -260,6 +260,8 @@ const fr: Table = {
   'Waiting too long': 'Attente trop longue',
   'Kitchen': 'Cuisine',
   'Kitchen screen': 'Écran cuisine',
+  'Customer screen': 'Écran client',
+  'Orders being prepared': 'Commandes en préparation',
   'Select order #{number}': 'Sélectionner la commande n° {number}',
   '{count} order(s) selected.': '{count} commande(s) sélectionnée(s).',
   'Select Pending or Preparing orders to mark them ready together.':
@@ -890,6 +892,8 @@ const ar: Table = {
   'Waiting too long': 'الانتظار طويل جدا',
   'Kitchen': 'المطبخ',
   'Kitchen screen': 'شاشة المطبخ',
+  'Customer screen': 'شاشة العميل',
+  'Orders being prepared': 'طلبات قيد التحضير',
   'Select order #{number}': 'تحديد الطلب رقم {number}',
   '{count} order(s) selected.': 'تم تحديد {count} طلب.',
   'Select Pending or Preparing orders to mark them ready together.':
