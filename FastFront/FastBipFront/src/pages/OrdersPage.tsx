@@ -608,7 +608,7 @@ export function OrdersPage() {
         )}
       </div>
 
-      {!isEmployee && selectedStore && (
+      {selectedStore && (
         <StoreQrCard storeId={selectedStore.id} storeName={selectedStore.name} />
       )}
 

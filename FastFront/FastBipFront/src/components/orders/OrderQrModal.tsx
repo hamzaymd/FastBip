@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { OrderListItem } from '../../types/order'
 import { useI18n } from '../../i18n/i18nContext'
+import { useRole } from '../../hooks/useRole'
 import { Modal } from '../ui/Modal'
 import { OrderQrCode } from './OrderQrCode'
 import { OrderStatusBadge } from './OrderStatusBadge'
@@ -14,6 +15,7 @@ interface OrderQrModalProps {
 /** Re-opens the customer QR for an order that is still on the board. */
 export function OrderQrModal({ order, onClose }: OrderQrModalProps) {
   const { t } = useI18n()
+  const { isAdmin } = useRole()
   const [copied, setCopied] = useState(false)
   const token = order?.customerUrl.split('/order/').pop() ?? ''
 
@@ -49,22 +51,27 @@ export function OrderQrModal({ order, onClose }: OrderQrModalProps) {
             <>
               <OrderQrCode value={order.customerUrl} size={240} />
 
-              <div className="flex gap-2">
-                <input
-                  className="input input-sm w-full"
-                  readOnly
-                  value={order.customerUrl}
-                  aria-label={t('Customer tracking link')}
-                />
-                <button type="button" className="btn btn-sm" onClick={handleCopy}>
-                  {copied ? t('Copied') : t('Copy')}
-                </button>
-              </div>
+              {/* Only admins get the written customer link and the button to open it. */}
+              {isAdmin && (
+                <>
+                  <div className="flex gap-2">
+                    <input
+                      className="input input-sm w-full"
+                      readOnly
+                      value={order.customerUrl}
+                      aria-label={t('Customer tracking link')}
+                    />
+                    <button type="button" className="btn btn-sm" onClick={handleCopy}>
+                      {copied ? t('Copied') : t('Copy')}
+                    </button>
+                  </div>
 
-              {token && (
-                <Link to="/order/$token" params={{ token }} className="link link-primary text-sm">
-                  {t('Open the customer view')}
-                </Link>
+                  {token && (
+                    <Link to="/order/$token" params={{ token }} className="link link-primary text-sm">
+                      {t('Open the customer view')}
+                    </Link>
+                  )}
+                </>
               )}
 
               <p className="text-xs text-base-content/60">

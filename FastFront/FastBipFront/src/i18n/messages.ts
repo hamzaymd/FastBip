@@ -262,6 +262,17 @@ const fr: Table = {
   'Kitchen screen': 'Écran cuisine',
   'Customer screen': 'Écran client',
   'Orders being prepared': 'Commandes en préparation',
+  'Show this screen on a TV or tablet above the counter. Customers see ready orders without tapping.':
+    'Affichez cet écran sur une TV ou une tablette au-dessus du comptoir. Les clients voient les commandes prêtes sans rien toucher.',
+  'Scan to open the customer screen.': 'Scannez pour ouvrir l’écran client.',
+  'Open the customer screen': 'Ouvrir l’écran client',
+  'Counter / table QR': 'QR comptoir / table',
+  'Print': 'Imprimer',
+  'Scan, then type your order number.': 'Scannez, puis saisissez votre numéro de commande.',
+  'Scan, then type your order number to see where it is.':
+    'Scannez, puis saisissez votre numéro de commande pour voir où elle en est.',
+  'Put this QR on the counter or tables. One code works for every order.':
+    'Placez ce QR sur le comptoir ou les tables. Un seul code fonctionne pour toutes les commandes.',
   'Select order #{number}': 'Sélectionner la commande n° {number}',
   '{count} order(s) selected.': '{count} commande(s) sélectionnée(s).',
   'Select Pending or Preparing orders to mark them ready together.':
@@ -894,6 +905,17 @@ const ar: Table = {
   'Kitchen screen': 'شاشة المطبخ',
   'Customer screen': 'شاشة العميل',
   'Orders being prepared': 'طلبات قيد التحضير',
+  'Show this screen on a TV or tablet above the counter. Customers see ready orders without tapping.':
+    'اعرض هذه الشاشة على تلفاز أو جهاز لوحي فوق المنصة. يرى العملاء الطلبات الجاهزة دون لمس أي شيء.',
+  'Scan to open the customer screen.': 'امسح الرمز لفتح شاشة العميل.',
+  'Open the customer screen': 'فتح شاشة العميل',
+  'Counter / table QR': 'رمز QR للمنصة / الطاولة',
+  'Print': 'طباعة',
+  'Scan, then type your order number.': 'امسح الرمز، ثم أدخل رقم طلبك.',
+  'Scan, then type your order number to see where it is.':
+    'امسح الرمز، ثم أدخل رقم طلبك لترى حالته.',
+  'Put this QR on the counter or tables. One code works for every order.':
+    'ضع رمز QR هذا على المنصة أو الطاولات. رمز واحد يكفي لكل الطلبات.',
   'Select order #{number}': 'تحديد الطلب رقم {number}',
   '{count} order(s) selected.': 'تم تحديد {count} طلب.',
   'Select Pending or Preparing orders to mark them ready together.':

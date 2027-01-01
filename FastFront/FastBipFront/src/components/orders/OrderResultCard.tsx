@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { OrderResponse, OrderStatus } from '../../types/order'
 import { useI18n } from '../../i18n/i18nContext'
+import { useRole } from '../../hooks/useRole'
 import { OrderQrCode } from './OrderQrCode'
 import { OrderStatusBadge } from './OrderStatusBadge'
 import { actionsForStatus } from './orderStatusActions'
@@ -19,6 +20,7 @@ function formatDate(value: string): string {
 
 export function OrderResultCard({ order, busyAction, onAction }: OrderResultCardProps) {
   const { t } = useI18n()
+  const { isAdmin } = useRole()
   const [copied, setCopied] = useState(false)
   const token = order.customerUrl.split('/order/').pop() ?? ''
   const actions = actionsForStatus(order.status)
@@ -47,22 +49,25 @@ export function OrderResultCard({ order, busyAction, onAction }: OrderResultCard
           <OrderQrCode value={order.customerUrl} size={224} />
 
           <div className="flex flex-1 flex-col gap-3">
-            <div className="flex flex-col gap-1">
-              <span className="text-xs uppercase tracking-wide text-base-content/60">
-                {t('Customer link')}
-              </span>
-              <div className="flex gap-2">
-                <input className="input input-sm w-full" readOnly value={order.customerUrl} />
-                <button type="button" className="btn btn-sm" onClick={handleCopy}>
-                  {copied ? t('Copied') : t('Copy')}
-                </button>
+            {/* Only admins get the written customer link and the button to open it. */}
+            {isAdmin && (
+              <div className="flex flex-col gap-1">
+                <span className="text-xs uppercase tracking-wide text-base-content/60">
+                  {t('Customer link')}
+                </span>
+                <div className="flex gap-2">
+                  <input className="input input-sm w-full" readOnly value={order.customerUrl} />
+                  <button type="button" className="btn btn-sm" onClick={handleCopy}>
+                    {copied ? t('Copied') : t('Copy')}
+                  </button>
+                </div>
+                {token && (
+                  <Link to="/order/$token" params={{ token }} className="link link-primary text-sm">
+                    {t('Open the customer view')}
+                  </Link>
+                )}
               </div>
-              {token && (
-                <Link to="/order/$token" params={{ token }} className="link link-primary text-sm">
-                  {t('Open the customer view')}
-                </Link>
-              )}
-            </div>
+            )}
 
             <dl className="grid gap-2 text-xs text-base-content/60 sm:grid-cols-2">
               <div>
