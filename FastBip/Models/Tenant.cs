@@ -60,6 +60,12 @@ public class Tenant
 
     public DateTime? LogoUpdatedAt { get; set; }
 
+    /// <summary>Owner website shown on the customer order pages; null hides it.</summary>
+    public string? WebsiteUrl { get; set; }
+
+    /// <summary>Instagram profile shown on the customer order pages; null hides it.</summary>
+    public string? InstagramUrl { get; set; }
+
     public ICollection<AppUser> Users { get; set; }
         = new List<AppUser>();
 

@@ -17,6 +17,7 @@ import { NameForm } from '../components/forms/NameForm'
 import { PageHeader } from '../components/ui/PageHeader'
 import { Icon } from '../components/layout/icons'
 import { StoreEmployeesModal } from '../components/stores/StoreEmployeesModal'
+import { SocialLinksForm } from '../components/tenant/SocialLinksForm'
 import { CardGridSkeleton, Skeleton } from '../components/ui/Skeletons'
 import { DEMO_MODE } from '../config/demo'
 
@@ -292,6 +293,12 @@ export function BusinessPage() {
                 </div>
               </div>
             </div>
+
+            <SocialLinksForm
+              initialWebsiteUrl={tenant.websiteUrl}
+              initialInstagramUrl={tenant.instagramUrl}
+              onSaved={tenantResource.reload}
+            />
 
             <p className="text-xs text-base-content/60">
               {t('Renaming, deleting and assigning members is restricted to administrators.')}

@@ -26,4 +26,7 @@ public interface ITenantService
     Task<byte[]?> GetLogoAsync(Guid tenantId);
     Task<TenantResponseDTO?> SetLogoAsync(Guid tenantId, string imageBase64);
     Task<TenantResponseDTO?> RemoveLogoAsync(Guid tenantId);
+
+    /// <summary>Replaces the website and Instagram links; an empty value removes a link.</summary>
+    Task<TenantResponseDTO?> SetSocialLinksAsync(Guid tenantId, TenantSocialLinksDTO dto);
 }

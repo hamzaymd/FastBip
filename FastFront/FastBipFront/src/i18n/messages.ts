@@ -639,7 +639,20 @@ const fr: Table = {
   // Customer follow buttons
   'Follow us': 'Suivez-nous',
   'Follow us on Instagram': 'Suivez-nous sur Instagram',
-  'Visit pampam.ma': 'Visiter pampam.ma',
+  'Visit our website': 'Visiter notre site',
+  'Follow buttons': 'Boutons de suivi',
+  'Shown on the customer order pages. Leave a field empty to hide its button.':
+    'Affichés sur les pages de commande client. Laissez un champ vide pour masquer son bouton.',
+  'Website link': 'Lien du site web',
+  'Instagram link': 'Lien Instagram',
+  'Save links': 'Enregistrer les liens',
+  'Links': 'Liens',
+  'Links for {tenant}': 'Liens pour {tenant}',
+  'Links updated.': 'Liens mis à jour.',
+  'Website link must be a valid http:// or https:// link under 300 characters.':
+    'Le lien du site doit être une adresse http:// ou https:// valide de moins de 300 caractères.',
+  'Instagram link must be a valid http:// or https:// link under 300 characters.':
+    'Le lien Instagram doit être une adresse http:// ou https:// valide de moins de 300 caractères.',
 }
 
 const ar: Table = {
@@ -1246,7 +1259,20 @@ const ar: Table = {
   // Customer follow buttons
   'Follow us': 'تابعونا',
   'Follow us on Instagram': 'تابعونا على إنستغرام',
-  'Visit pampam.ma': 'زيارة pampam.ma',
+  'Visit our website': 'زيارة موقعنا',
+  'Follow buttons': 'أزرار المتابعة',
+  'Shown on the customer order pages. Leave a field empty to hide its button.':
+    'تظهر في صفحات طلب العميل. اترك الحقل فارغًا لإخفاء زرّه.',
+  'Website link': 'رابط الموقع',
+  'Instagram link': 'رابط إنستغرام',
+  'Save links': 'حفظ الروابط',
+  'Links': 'الروابط',
+  'Links for {tenant}': 'روابط {tenant}',
+  'Links updated.': 'تم تحديث الروابط.',
+  'Website link must be a valid http:// or https:// link under 300 characters.':
+    'يجب أن يكون رابط الموقع عنوان http:// أو https:// صالحًا وأقل من 300 حرف.',
+  'Instagram link must be a valid http:// or https:// link under 300 characters.':
+    'يجب أن يكون رابط إنستغرام عنوان http:// أو https:// صالحًا وأقل من 300 حرف.',
 }
 
 // ── Server and API text ────────────────────────────────────────────

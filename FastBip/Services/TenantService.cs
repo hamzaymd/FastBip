@@ -78,7 +78,9 @@ namespace FastBip.Services
                 UserCount: 0,
                 StoreCount: 0,
                 HasLogo: false,
-                LogoUpdatedAt: null));
+                LogoUpdatedAt: null,
+                WebsiteUrl: null,
+                InstagramUrl: null));
         }
 
         // ── Admin: assign / unassign a user ──────────────────────
@@ -142,7 +144,9 @@ namespace FastBip.Services
                 UserCount: 1,
                 StoreCount: 0,
                 HasLogo: false,
-                LogoUpdatedAt: null));
+                LogoUpdatedAt: null,
+                WebsiteUrl: null,
+                InstagramUrl: null));
         }
 
         // ── Update / delete (unchanged) ──────────────────────────
@@ -223,7 +227,9 @@ namespace FastBip.Services
                     t.Id,
                     t.Name,
                     HasLogo = t.Logo != null,
-                    t.LogoUpdatedAt
+                    t.LogoUpdatedAt,
+                    t.WebsiteUrl,
+                    t.InstagramUrl
                 })
                 .FirstOrDefaultAsync();
 
@@ -233,7 +239,9 @@ namespace FastBip.Services
                 {
                     TenantId = row.Id,
                     TenantName = row.Name,
-                    LogoUrl = TenantBrandingUrls.Logo(row.Id, row.HasLogo, row.LogoUpdatedAt)
+                    LogoUrl = TenantBrandingUrls.Logo(row.Id, row.HasLogo, row.LogoUpdatedAt),
+                    WebsiteUrl = row.WebsiteUrl,
+                    InstagramUrl = row.InstagramUrl
                 };
         }
 
@@ -259,7 +267,9 @@ namespace FastBip.Services
                     s.TenantId,
                     TenantName = s.Tenant.Name,
                     HasLogo = s.Tenant.Logo != null,
-                    s.Tenant.LogoUpdatedAt
+                    s.Tenant.LogoUpdatedAt,
+                    s.Tenant.WebsiteUrl,
+                    s.Tenant.InstagramUrl
                 })
                 .FirstOrDefaultAsync();
 
@@ -273,7 +283,9 @@ namespace FastBip.Services
                     LogoUrl = TenantBrandingUrls.Logo(
                         row.TenantId,
                         row.HasLogo,
-                        row.LogoUpdatedAt)
+                        row.LogoUpdatedAt),
+                    WebsiteUrl = row.WebsiteUrl,
+                    InstagramUrl = row.InstagramUrl
                 };
         }
 
@@ -335,6 +347,42 @@ namespace FastBip.Services
             return await GetTenantByIdAsync(tenantId);
         }
 
+        private const int MaxLinkLength = 300;
+
+        /// <summary>Blank clears the link; anything else must be an http(s) URL.</summary>
+        private static string? NormalizeLink(string? raw, string field)
+        {
+            var value = (raw ?? string.Empty).Trim();
+
+            if (value.Length == 0)
+                return null;
+
+            if (value.Length > MaxLinkLength
+                || !Uri.TryCreate(value, UriKind.Absolute, out var uri)
+                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+                || string.IsNullOrWhiteSpace(uri.Host))
+            {
+                throw new BadRequestException(
+                    $"{field} must be a valid http:// or https:// link under 300 characters.");
+            }
+
+            return value;
+        }
+
+        public async Task<TenantResponseDTO?> SetSocialLinksAsync(
+            Guid tenantId,
+            TenantSocialLinksDTO dto)
+        {
+            var tenant = await _context.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId);
+            if (tenant is null) return null;
+
+            tenant.WebsiteUrl = NormalizeLink(dto.WebsiteUrl, "Website link");
+            tenant.InstagramUrl = NormalizeLink(dto.InstagramUrl, "Instagram link");
+            await _context.SaveChangesAsync();
+
+            return await GetTenantByIdAsync(tenantId);
+        }
+
         // ── helper ────────────────────────────────────────────────
 
         /// <summary>Counts only, so a tenant list never loads its users, stores or logo.</summary>
@@ -347,7 +395,9 @@ namespace FastBip.Services
             int UserCount,
             int StoreCount,
             bool HasLogo,
-            DateTime? LogoUpdatedAt);
+            DateTime? LogoUpdatedAt,
+            string? WebsiteUrl,
+            string? InstagramUrl);
 
         private static IQueryable<TenantRow> Rows(IQueryable<Tenant> tenants) =>
             tenants.Select(t => new TenantRow(
@@ -359,7 +409,9 @@ namespace FastBip.Services
                 t.Users.Count(),
                 t.Stores.Count(),
                 t.Logo != null,
-                t.LogoUpdatedAt));
+                t.LogoUpdatedAt,
+                t.WebsiteUrl,
+                t.InstagramUrl));
 
         private static TenantResponseDTO ToDto(TenantRow row)
         {
@@ -376,7 +428,9 @@ namespace FastBip.Services
                 TrialEndsAt = row.TrialEndsAt,
                 StoreLimit = limits.Stores,
                 EmployeeLimit = limits.Employees,
-                LogoUrl = TenantBrandingUrls.Logo(row.Id, row.HasLogo, row.LogoUpdatedAt)
+                LogoUrl = TenantBrandingUrls.Logo(row.Id, row.HasLogo, row.LogoUpdatedAt),
+                WebsiteUrl = row.WebsiteUrl,
+                InstagramUrl = row.InstagramUrl
             };
         }
     }

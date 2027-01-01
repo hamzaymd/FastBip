@@ -82,6 +82,30 @@ public class TenantsController : ControllerBase
         return t is null ? NotFound() : Ok(t);
     }
 
+    // ─── Owner: website and Instagram links of the own workspace ──
+    [HttpPut("mine/links")]
+    [Authorize(Roles = "Admin,Client")]
+    public async Task<IActionResult> UpdateMyLinks([FromBody] TenantSocialLinksDTO dto)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        var branding = await _tenantService.GetBrandingForUserAsync(userId);
+        if (branding is null) return NotFound(new { message = "You do not belong to a tenant yet." });
+
+        var t = await _tenantService.SetSocialLinksAsync(branding.TenantId, dto);
+        return t is null ? NotFound() : Ok(t);
+    }
+
+    // ─── Admin: website and Instagram links for any tenant ───────
+    [HttpPut("{id:guid}/links")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> UpdateLinks(Guid id, [FromBody] TenantSocialLinksDTO dto)
+    {
+        var t = await _tenantService.SetSocialLinksAsync(id, dto);
+        return t is null ? NotFound() : Ok(t);
+    }
+
     // ─── Admin: upload / remove a logo for any tenant ────────────
     [HttpPost("{id:guid}/logo")]
     [Authorize(Roles = "Admin")]

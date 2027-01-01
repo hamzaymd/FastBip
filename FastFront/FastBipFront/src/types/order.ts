@@ -59,6 +59,8 @@ export interface PublicOrderResponse {
   tenantId: string
   tenantName: string
   tenantLogoUrl: string | null
+  websiteUrl: string | null
+  instagramUrl: string | null
   orderNumber: string
   status: OrderStatus
   createdAt: string

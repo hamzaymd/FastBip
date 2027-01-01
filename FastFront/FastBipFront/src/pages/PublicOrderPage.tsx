@@ -224,7 +224,10 @@ export function PublicOrderPage() {
               : t('This tracking link works while the order is on the board.')}
           </p>
 
-          <FollowLinks />
+          <FollowLinks
+            websiteUrl={order?.websiteUrl}
+            instagramUrl={order?.instagramUrl}
+          />
         </div>
       </div>
 

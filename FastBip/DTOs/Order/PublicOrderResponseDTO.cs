@@ -12,6 +12,12 @@ public class PublicOrderResponseDTO
     /// <summary>Versioned public URL of the workspace logo; null when none is set.</summary>
     public string? TenantLogoUrl { get; set; }
 
+    /// <summary>Owner website link; null when the workspace has none.</summary>
+    public string? WebsiteUrl { get; set; }
+
+    /// <summary>Owner Instagram link; null when the workspace has none.</summary>
+    public string? InstagramUrl { get; set; }
+
     public string OrderNumber { get; set; } = string.Empty;
 
     public string Status { get; set; } = string.Empty;

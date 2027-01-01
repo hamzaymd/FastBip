@@ -45,6 +45,8 @@ namespace FastBip.Data
             {
                 t.HasKey(x => x.Id);
                 t.Property(x => x.Name).IsRequired().HasMaxLength(200);
+                t.Property(x => x.WebsiteUrl).HasMaxLength(300);
+                t.Property(x => x.InstagramUrl).HasMaxLength(300);
                 t.HasIndex(x => x.Name).IsUnique();
 
                 t.HasMany(x => x.Users)

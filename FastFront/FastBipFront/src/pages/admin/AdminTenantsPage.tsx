@@ -14,6 +14,7 @@ import { Modal } from '../../components/ui/Modal'
 import { NameForm } from '../../components/forms/NameForm'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { CardGridSkeleton } from '../../components/ui/Skeletons'
+import { SocialLinksForm } from '../../components/tenant/SocialLinksForm'
 
 const EMPTY_TENANTS: TenantResponse[] = []
 const EMPTY_USERS: UserResponse[] = []
@@ -29,6 +30,7 @@ export function AdminTenantsPage() {
 
   const [createOpen, setCreateOpen] = useState(false)
   const [renaming, setRenaming] = useState<TenantResponse | null>(null)
+  const [editingLinks, setEditingLinks] = useState<TenantResponse | null>(null)
   const [assigning, setAssigning] = useState<TenantResponse | null>(null)
   const [assignUserId, setAssignUserId] = useState('')
   const [assignBusy, setAssignBusy] = useState(false)
@@ -326,6 +328,13 @@ export function AdminTenantsPage() {
                     </button>
                     <button
                       type="button"
+                      className="btn btn-sm"
+                      onClick={() => setEditingLinks(tenant)}
+                    >
+                      {t('Links')}
+                    </button>
+                    <button
+                      type="button"
                       className="btn btn-error btn-outline btn-sm"
                       onClick={() => {
                         setDeleteError(null)
@@ -467,6 +476,31 @@ export function AdminTenantsPage() {
             )}
           </p>
         </div>
+      </Modal>
+
+      <Modal
+        open={editingLinks !== null}
+        title={
+          editingLinks
+            ? t('Links for {tenant}', { tenant: editingLinks.name })
+            : t('Links')
+        }
+        onClose={() => setEditingLinks(null)}
+      >
+        {editingLinks && (
+          <SocialLinksForm
+            key={editingLinks.id}
+            tenantId={editingLinks.id}
+            initialWebsiteUrl={editingLinks.websiteUrl}
+            initialInstagramUrl={editingLinks.instagramUrl}
+            onSaved={() => {
+              setNotice(t('Links updated.'))
+              tenantsResource.reload()
+              setEditingLinks(null)
+            }}
+            onCancel={() => setEditingLinks(null)}
+          />
+        )}
       </Modal>
 
       <ConfirmDialog

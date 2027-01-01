@@ -463,7 +463,10 @@ function StoreOrderTracker({ storeId }: { storeId: string }) {
               : t('This tracking link works while the order is on the board.')}
           </p>
 
-          <FollowLinks />
+          <FollowLinks
+            websiteUrl={branding?.websiteUrl}
+            instagramUrl={branding?.instagramUrl}
+          />
         </div>
       </div>
     </div>

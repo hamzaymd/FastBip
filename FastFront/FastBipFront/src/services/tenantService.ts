@@ -96,6 +96,20 @@ export const tenantService = {
     return apiRequest<TenantResponse>(path, { method: 'DELETE' })
   },
 
+  /**
+   * PUT /Tenants/mine/links (owner) or /Tenants/{id}/links (admin).
+   * An empty value removes that link and hides its button on customer pages.
+   */
+  updateSocialLinks(
+    payload: { websiteUrl: string; instagramUrl: string },
+    tenantId?: string,
+  ): Promise<TenantResponse> {
+    const path = tenantId
+      ? `/api/Tenants/${encodeURIComponent(tenantId)}/links`
+      : '/api/Tenants/mine/links'
+    return apiRequest<TenantResponse>(path, { method: 'PUT', body: payload })
+  },
+
   /** GET /public/stores/{storeId}/branding — anonymous; store name and logo. */
   publicStoreBranding(storeId: string): Promise<StoreBranding> {
     return apiRequest<StoreBranding>(

@@ -226,6 +226,8 @@ public class OrderService : IOrderService
             TenantId = branding.TenantId,
             TenantName = branding.TenantName,
             TenantLogoUrl = branding.LogoUrl,
+            WebsiteUrl = branding.WebsiteUrl,
+            InstagramUrl = branding.InstagramUrl,
             OrderNumber = normalized,
             Status = order.Status.ToString(),
             CreatedAt = order.CreatedAt,
@@ -246,6 +248,8 @@ public class OrderService : IOrderService
             TenantId = branding.TenantId,
             TenantName = branding.TenantName,
             TenantLogoUrl = branding.LogoUrl,
+            WebsiteUrl = branding.WebsiteUrl,
+            InstagramUrl = branding.InstagramUrl,
             OrderNumber = order.OrderNumber,
             Status = order.Status.ToString(),
             CreatedAt = order.CreatedAt,
@@ -263,7 +267,9 @@ public class OrderService : IOrderService
                 t.Id,
                 t.Name,
                 HasLogo = t.Logo != null,
-                t.LogoUpdatedAt
+                t.LogoUpdatedAt,
+                t.WebsiteUrl,
+                t.InstagramUrl
             })
             .FirstOrDefaultAsync();
 
@@ -273,7 +279,9 @@ public class OrderService : IOrderService
             {
                 TenantId = row.Id,
                 TenantName = row.Name,
-                LogoUrl = TenantBrandingUrls.Logo(row.Id, row.HasLogo, row.LogoUpdatedAt)
+                LogoUrl = TenantBrandingUrls.Logo(row.Id, row.HasLogo, row.LogoUpdatedAt),
+                WebsiteUrl = row.WebsiteUrl,
+                InstagramUrl = row.InstagramUrl
             };
     }
 

@@ -14,6 +14,10 @@ export interface TenantResponse {
   employeeLimit?: number
   /** Public URL of the workspace logo; null when none is uploaded. */
   logoUrl?: string | null
+  /** Owner website link shown on customer order pages; null hides the button. */
+  websiteUrl?: string | null
+  /** Owner Instagram link shown on customer order pages; null hides the button. */
+  instagramUrl?: string | null
 }
 
 /** Mirrors FastBip.DTOs.Tenant.TenantBrandingDTO. */
@@ -21,6 +25,8 @@ export interface TenantBranding {
   tenantId: string
   tenantName: string
   logoUrl?: string | null
+  websiteUrl?: string | null
+  instagramUrl?: string | null
 }
 
 /** Mirrors FastBip.DTOs.Tenant.StoreBrandingDTO. */

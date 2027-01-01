@@ -9,6 +9,12 @@ public class TenantBrandingDTO
 
     /// <summary>Versioned public URL of the logo; null when the tenant has no logo.</summary>
     public string? LogoUrl { get; set; }
+
+    /// <summary>Owner website link; null when the tenant has none set.</summary>
+    public string? WebsiteUrl { get; set; }
+
+    /// <summary>Owner Instagram link; null when the tenant has none set.</summary>
+    public string? InstagramUrl { get; set; }
 }
 
 /// <summary>Branding behind a store's permanent QR page.</summary>

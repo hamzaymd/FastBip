@@ -24,5 +24,11 @@
 
         /// <summary>Public URL of the workspace logo; null when none is uploaded.</summary>
         public string? LogoUrl { get; set; }
+
+        /// <summary>Owner website link; null when none is set.</summary>
+        public string? WebsiteUrl { get; set; }
+
+        /// <summary>Owner Instagram link; null when none is set.</summary>
+        public string? InstagramUrl { get; set; }
     }
 }
