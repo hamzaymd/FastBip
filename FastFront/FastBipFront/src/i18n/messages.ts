@@ -454,6 +454,11 @@ const fr: Table = {
   'Tenant name': 'Nom du locataire',
   'Rename tenant': 'Renommer le locataire',
   'Assign user to {tenant}': 'Affecter un utilisateur à {tenant}',
+  'Stores for {tenant}': 'Magasins de {tenant}',
+  'Use Employees to assign a user to a store. Staff only see the stores they are assigned to.':
+    'Utilisez Employés pour affecter un utilisateur à un magasin. Le personnel ne voit que les magasins qui lui sont affectés.',
+  'No stores in this workspace yet.':
+    'Aucun magasin dans cet espace de travail pour l’instant.',
   'User to assign': 'Utilisateur à affecter',
   'Select a user…': 'Sélectionnez un utilisateur…',
   'Select a user first.': 'Sélectionnez d’abord un utilisateur.',
@@ -1090,6 +1095,10 @@ const ar: Table = {
   'Tenant name': 'اسم المستأجر',
   'Rename tenant': 'إعادة تسمية المستأجر',
   'Assign user to {tenant}': 'إسناد مستخدم إلى {tenant}',
+  'Stores for {tenant}': 'متاجر {tenant}',
+  'Use Employees to assign a user to a store. Staff only see the stores they are assigned to.':
+    'استخدم الموظفون لإسناد مستخدم إلى متجر. يرى الموظفون فقط المتاجر المسندة إليهم.',
+  'No stores in this workspace yet.': 'لا متاجر في مساحة العمل هذه بعد.',
   'User to assign': 'المستخدم المراد إسناده',
   'Select a user…': 'اختر مستخدما…',
   'Select a user first.': 'اختر مستخدما أولا.',

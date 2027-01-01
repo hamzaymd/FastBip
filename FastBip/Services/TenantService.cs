@@ -1,4 +1,5 @@
 ﻿using FastBip.Data;
+using FastBip.DTOs.Store;
 using FastBip.DTOs.Tenant;
 using FastBip.Errors;
 using FastBip.Models;
@@ -106,6 +107,24 @@ namespace FastBip.Services
             user.TenantId = null;
             await _context.SaveChangesAsync();
             return true;
+        }
+
+        public async Task<List<StoreResponseDTO>?> GetStoresAsync(Guid tenantId)
+        {
+            var exists = await _context.Tenants.AnyAsync(t => t.Id == tenantId);
+            if (!exists) return null;
+
+            return await _context.Stores
+                .AsNoTracking()
+                .Where(s => s.TenantId == tenantId)
+                .OrderBy(s => s.Name)
+                .Select(s => new StoreResponseDTO
+                {
+                    Id = s.Id,
+                    Name = s.Name,
+                    TenantId = s.TenantId
+                })
+                .ToListAsync();
         }
 
         // ── Self-service: user creates their own tenant ──────────

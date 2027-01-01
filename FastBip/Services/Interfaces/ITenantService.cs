@@ -1,4 +1,5 @@
-﻿using FastBip.DTOs.Tenant;
+﻿using FastBip.DTOs.Store;
+using FastBip.DTOs.Tenant;
 
 namespace FastBip.Services.Interfaces;
 
@@ -12,6 +13,9 @@ public interface ITenantService
     Task<TenantResponseDTO> CreateTenantAsync(CreateTenantDTO dto);
     Task<bool> AssignUserToTenantAsync(Guid tenantId, string userId);
     Task<bool> RemoveUserFromTenantAsync(Guid tenantId, string userId);
+
+    /// <summary>Stores of one workspace; null when the tenant does not exist.</summary>
+    Task<List<StoreResponseDTO>?> GetStoresAsync(Guid tenantId);
 
     // ── Self-service flow (client creates their own) ──────────
     Task<TenantResponseDTO?> AddTenantForUserAsync(string userId, AddTenantDTO dto);

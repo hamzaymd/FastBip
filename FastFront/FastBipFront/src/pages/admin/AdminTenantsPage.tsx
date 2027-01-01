@@ -15,6 +15,7 @@ import { NameForm } from '../../components/forms/NameForm'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { CardGridSkeleton } from '../../components/ui/Skeletons'
 import { SocialLinksForm } from '../../components/tenant/SocialLinksForm'
+import { TenantStoresModal } from '../../components/tenant/TenantStoresModal'
 
 const EMPTY_TENANTS: TenantResponse[] = []
 const EMPTY_USERS: UserResponse[] = []
@@ -31,6 +32,7 @@ export function AdminTenantsPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [renaming, setRenaming] = useState<TenantResponse | null>(null)
   const [editingLinks, setEditingLinks] = useState<TenantResponse | null>(null)
+  const [managingStores, setManagingStores] = useState<TenantResponse | null>(null)
   const [assigning, setAssigning] = useState<TenantResponse | null>(null)
   const [assignUserId, setAssignUserId] = useState('')
   const [assignBusy, setAssignBusy] = useState(false)
@@ -322,6 +324,13 @@ export function AdminTenantsPage() {
                     <button
                       type="button"
                       className="btn btn-sm"
+                      onClick={() => setManagingStores(tenant)}
+                    >
+                      {t('Stores')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
                       onClick={() => setRenaming(tenant)}
                     >
                       {t('Rename')}
@@ -477,6 +486,12 @@ export function AdminTenantsPage() {
           </p>
         </div>
       </Modal>
+
+      <TenantStoresModal
+        key={managingStores?.id ?? 'none'}
+        tenant={managingStores}
+        onClose={() => setManagingStores(null)}
+      />
 
       <Modal
         open={editingLinks !== null}

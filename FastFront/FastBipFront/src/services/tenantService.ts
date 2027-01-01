@@ -7,6 +7,7 @@ import type {
   TenantResponse,
   UpdateTenantRequest,
 } from '../types/tenant'
+import type { StoreResponse } from '../types/store'
 
 /** Maps FastBip.Controllers.TenantsController. */
 export const tenantService = {
@@ -54,6 +55,13 @@ export const tenantService = {
   /** DELETE /Tenants/{id} — 400 while the tenant still has users or stores. */
   remove(id: string): Promise<void> {
     return apiRequest<void>(`/api/Tenants/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+
+  /** GET /Tenants/{id}/stores — administrators only: stores of one workspace. */
+  listStores(tenantId: string): Promise<StoreResponse[]> {
+    return apiRequest<StoreResponse[]>(
+      `/api/Tenants/${encodeURIComponent(tenantId)}/stores`,
+    )
   },
 
   /** PUT /Tenants/{id}/users/{userId} — administrators only. */

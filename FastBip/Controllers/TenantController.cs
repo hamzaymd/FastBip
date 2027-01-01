@@ -132,6 +132,15 @@ public class TenantsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = t.Id }, t);
     }
 
+    // ─── Admin: stores of one tenant (to assign staff to a store) ──
+    [HttpGet("{id:guid}/stores")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> GetStores(Guid id)
+    {
+        var stores = await _tenantService.GetStoresAsync(id);
+        return stores is null ? NotFound() : Ok(stores);
+    }
+
     // ─── Admin: assign / unassign a user ─────────────────────────
     [HttpPut("{id:guid}/users/{userId}")]
     [Authorize(Roles = "Admin")]
