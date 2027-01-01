@@ -6,6 +6,8 @@ public interface IStoreService
 {
     Task<StoreResponseDTO?> CreateForUserAsync(string userId, CreateStoreDTO dto);
     Task<List<StoreResponseDTO>> GetForUserAsync(string userId);
+
+    Task<StoreResponseDTO?> GetPublicStoreAsync(Guid storeId);
     Task<StoreResponseDTO?> GetByIdAsync(Guid id, string userId, bool isAdmin);
     Task<bool> DeleteAsync(Guid id, string userId, bool isAdmin);
 

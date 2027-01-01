@@ -6,6 +6,7 @@ import { storeService } from '../services/storeService'
 import { userService } from '../services/userService'
 import { localizeServerText } from '../i18n/messages'
 import { useAsyncResource } from '../hooks/useAsyncResource'
+import { useStoreEvents } from '../hooks/useStoreEvents'
 import { useRole } from '../hooks/useRole'
 import { useI18n } from '../i18n/i18nContext'
 import type { OrderListItem, OrderResponse, OrderStatus } from '../types/order'
@@ -154,6 +155,14 @@ export function OrdersPage() {
   const ordersResource = useAsyncResource(loadOrders, storeId)
   const orders = ordersResource.data ?? EMPTY_ORDERS
   const { reload: reloadOrders } = ordersResource
+
+  // Real-time: another employee created an order or changed a status at this store.
+  const handleStoreEvent = useCallback(() => {
+    reloadOrders()
+    setNumbersRefresh((current) => current + 1)
+  }, [reloadOrders])
+
+  useStoreEvents(storeId, handleStoreEvent)
 
   // Keep the board current while the page stays open, and refresh immediately
   // when the tab comes back instead of waiting for the next tick.
@@ -599,7 +608,7 @@ export function OrdersPage() {
         )}
       </div>
 
-      {selectedStore && (
+      {!isEmployee && selectedStore && (
         <StoreQrCard storeId={selectedStore.id} storeName={selectedStore.name} />
       )}
 

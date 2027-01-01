@@ -635,6 +635,11 @@ const fr: Table = {
   'Only a ready order can get a reminder.':
     'Seule une commande prête peut recevoir un rappel.',
   'This order has expired.': 'Cette commande a expiré.',
+
+  // Customer follow buttons
+  'Follow us': 'Suivez-nous',
+  'Follow us on Instagram': 'Suivez-nous sur Instagram',
+  'Visit pampam.ma': 'Visiter pampam.ma',
 }
 
 const ar: Table = {
@@ -1237,6 +1242,11 @@ const ar: Table = {
     'لا يوجد جهاز عميل مشترك في هذا الطلب بعد.',
   'Only a ready order can get a reminder.': 'يمكن إرسال التذكير فقط لطلب جاهز.',
   'This order has expired.': 'انتهت صلاحية هذا الطلب.',
+
+  // Customer follow buttons
+  'Follow us': 'تابعونا',
+  'Follow us on Instagram': 'تابعونا على إنستغرام',
+  'Visit pampam.ma': 'زيارة pampam.ma',
 }
 
 // ── Server and API text ────────────────────────────────────────────

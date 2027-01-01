@@ -440,6 +440,10 @@ public class PushNotificationService : IPushNotificationService, IDisposable
                 body = text.Body,
                 url = payload.Url,
                 tag = payload.Tag,
+                // A staff reminder must be a new notification every time; an
+                // order number, deadline, or route is added to the tag so the
+                // browser cannot replace the previous alert.
+                sentAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 lang = language,
                 dir = language == PushLanguages.Arabic ? "rtl" : "ltr",
                 icon

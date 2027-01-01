@@ -7,9 +7,11 @@ import { orderService } from '../services/orderService'
 import { applyBranding } from '../services/branding'
 import { tenantService } from '../services/tenantService'
 import { useAsyncResource } from '../hooks/useAsyncResource'
+import { useForcedLightTheme } from '../hooks/useForcedLightTheme'
 import { useI18n } from '../i18n/i18nContext'
 import { Alert } from '../components/ui/Alert'
 import { LanguageSwitcher } from '../components/layout/LanguageSwitcher'
+import { FollowLinks } from '../components/customer/FollowLinks'
 import { CustomerLoader } from '../components/customer/CustomerLoader'
 import { OrderStatusBadge } from '../components/orders/OrderStatusBadge'
 import { OrderNotificationsCard } from '../components/orders/OrderNotificationsCard'
@@ -247,6 +249,7 @@ function StoreOrderPanel({
 
 function StoreOrderTracker({ storeId }: { storeId: string }) {
   const { t } = useI18n()
+  useForcedLightTheme()
   const [input, setInput] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [activeNumber, setActiveNumber] = useState<string | null>(null)
@@ -459,6 +462,8 @@ function StoreOrderTracker({ storeId }: { storeId: string }) {
               ? t('This page refreshes automatically while your order is in progress.')
               : t('This tracking link works while the order is on the board.')}
           </p>
+
+          <FollowLinks />
         </div>
       </div>
     </div>

@@ -13,7 +13,7 @@ export function actionsForStatus(status: OrderStatus): StatusAction[] {
   switch (status) {
     case 'Pending':
       return [
-        { target: 'Preparing', label: 'Start preparing', className: 'btn-info', primary: true },
+        { target: 'Preparing', label: 'Preparing', className: 'btn-info', primary: true },
         { target: 'Ready', label: 'Mark ready', className: 'btn-success' },
         { target: 'Cancelled', label: 'Cancel', className: 'btn-error' },
       ]

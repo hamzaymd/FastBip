@@ -44,6 +44,46 @@
   --noise: 0;
 }
 
+/* Public customer board is always light, even when the device prefers dark. */
+@plugin "daisyui/theme" {
+  name: "fastbip-light";
+  default: false;
+  prefersdark: false;
+  color-scheme: light;
+
+  --color-base-100: #fbf7f0;
+  --color-base-200: #f4ecdf;
+  --color-base-300: #e5d7c3;
+  --color-base-content: #2b211c;
+
+  --color-primary: #7a1f2b;
+  --color-primary-content: #fff6ec;
+  --color-secondary: #a8545f;
+  --color-secondary-content: #fff6ec;
+  --color-accent: #c7a252;
+  --color-accent-content: #2b211c;
+  --color-neutral: #3b2a23;
+  --color-neutral-content: #f7efe4;
+
+  --color-info: #3e6b8a;
+  --color-info-content: #f2f8fc;
+  --color-success: #3f6b4a;
+  --color-success-content: #f1f8f2;
+  --color-warning: #b5791e;
+  --color-warning-content: #fff8e8;
+  --color-error: #a32638;
+  --color-error-content: #fff3f3;
+
+  --radius-selector: 0.75rem;
+  --radius-field: 0.5rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
 /* Dark — graphite surfaces with a muted rose brand colour, not the old espresso/copper. */
 @plugin "daisyui/theme" {
   name: "fastbip-dark";

@@ -6,9 +6,11 @@ import { showInAppAlert } from '../services/inAppAlerts'
 import { applyBranding } from '../services/branding'
 import { useAsyncResource } from '../hooks/useAsyncResource'
 import { useBranding } from '../hooks/useBranding'
+import { useForcedLightTheme } from '../hooks/useForcedLightTheme'
 import { useI18n } from '../i18n/i18nContext'
 import { Alert } from '../components/ui/Alert'
 import { LanguageSwitcher } from '../components/layout/LanguageSwitcher'
+import { FollowLinks } from '../components/customer/FollowLinks'
 import { OrderStatusBadge } from '../components/orders/OrderStatusBadge'
 import { OrderNotificationsCard } from '../components/orders/OrderNotificationsCard'
 import { NotificationStatusBar } from '../components/notifications/NotificationStatusBar'
@@ -31,6 +33,7 @@ function formatDate(value: string): string {
 
 export function PublicOrderPage() {
   const { token } = useParams({ from: '/order/$token' })
+  useForcedLightTheme()
   const { t } = useI18n()
   const loadOrder = useCallback(() => orderService.getPublic(token), [token])
   // The page reloads while the order is active, so remember that this order was
@@ -220,6 +223,8 @@ export function PublicOrderPage() {
               ? t('This page refreshes automatically while your order is in progress.')
               : t('This tracking link works while the order is on the board.')}
           </p>
+
+          <FollowLinks />
         </div>
       </div>
 

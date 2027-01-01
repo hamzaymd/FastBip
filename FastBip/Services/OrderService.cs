@@ -29,17 +29,20 @@ public class OrderService : IOrderService
     private readonly IConfiguration _configuration;
     private readonly UserManager<AppUser> _userManager;
     private readonly IPushNotificationQueue _notifications;
+    private readonly IStoreEventBus? _storeEvents;
 
     public OrderService(
         ApplicationDbContext context,
         IConfiguration configuration,
         UserManager<AppUser> userManager,
-        IPushNotificationQueue notifications)
+        IPushNotificationQueue notifications,
+        IStoreEventBus? storeEvents = null)
     {
         _context = context;
         _configuration = configuration;
         _userManager = userManager;
         _notifications = notifications;
+        _storeEvents = storeEvents;
     }
 
     public async Task<OrderResponseDTO> CreateOrderAsync(
@@ -131,6 +134,9 @@ public class OrderService : IOrderService
             // conflict instead of a 500.
             throw new ConflictException("That order number was just taken. Pick another one.");
         }
+
+        // Other staff open on this store see the number taken right away.
+        NotifyStoreOrdersChanged(store.Id, order);
 
         // Persisted to the outbox: the customer URL comes back without waiting on FCM/APNs.
         await _notifications.EnqueueAsync(store.Id, LocalizedPayload(
@@ -397,6 +403,7 @@ public class OrderService : IOrderService
         var usedNumbers = await _context.Orders
             .AsNoTracking()
             .Where(o => o.StoreId == store.Id
+                && o.ExpiresAt > DateTime.UtcNow
                 && (o.Status == OrderStatus.Pending
                     || o.Status == OrderStatus.Preparing
                     || o.Status == OrderStatus.Ready))
@@ -463,6 +470,9 @@ public class OrderService : IOrderService
             order.ReadyAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
+
+        // The kitchen, the order board and the customer board update together.
+        NotifyStoreOrdersChanged(order.StoreId, order);
 
         if (target is OrderStatus.Completed or OrderStatus.Cancelled)
         {
@@ -606,13 +616,15 @@ public class OrderService : IOrderService
         if (devices == 0)
             return new OrderReminderResultDTO();
 
-        // A single extra alert, not a repeat batch: the staff member decides
-        // when the customer needs another nudge.
+        // Each staff tap is one new alert. The tag is unique per tap so the
+        // browser shows a new notification and the open page rings again.
+        var reminderId = Guid.NewGuid();
+
         await _notifications.EnqueueOrderAsync(order.Id, LocalizedPayload(
             $"Reminder: order #{order.OrderNumber} is ready",
             $"Your order at {order.Store.Name} is still waiting for pickup.",
             $"/order/{order.CustomerToken}",
-            $"order-manual-reminder-{order.Id}",
+            $"order-manual-reminder-{order.Id}-{reminderId}",
             $"Rappel : commande n° {order.OrderNumber} prête",
             $"Votre commande chez {order.Store.Name} vous attend toujours.",
             $"تذكير: الطلب رقم {order.OrderNumber} جاهز",
@@ -640,6 +652,11 @@ public class OrderService : IOrderService
                 .SetProperty(item => item.LastError, reason));
 
     // ── Helpers ─────────────────────────────────────────────────────
+
+    private void NotifyStoreOrdersChanged(Guid storeId, Models.Order order) =>
+        _storeEvents?.Publish(
+            storeId,
+            new StoreEvent(StoreEventKinds.OrdersChanged, order.OrderNumber, order.Status.ToString()));
 
     /// <summary>English text plus French and Arabic for each device language.</summary>
     private static PushPayload LocalizedPayload(
@@ -683,6 +700,7 @@ public class OrderService : IOrderService
         var activeNumbers = await _context.Orders
             .AsNoTracking()
             .Where(o => o.StoreId == storeId
+                && o.ExpiresAt > DateTime.UtcNow
                 && (o.Status == OrderStatus.Pending
                     || o.Status == OrderStatus.Preparing
                     || o.Status == OrderStatus.Ready))

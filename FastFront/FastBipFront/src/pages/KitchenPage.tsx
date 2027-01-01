@@ -4,6 +4,7 @@ import { getErrorMessages } from '../services/apiClient'
 import { orderService } from '../services/orderService'
 import { storeService } from '../services/storeService'
 import { useAsyncResource } from '../hooks/useAsyncResource'
+import { useStoreEvents } from '../hooks/useStoreEvents'
 import { useI18n } from '../i18n/i18nContext'
 import type { OrderListItem, OrderStatus } from '../types/order'
 import type { StoreResponse } from '../types/store'
@@ -73,6 +74,8 @@ export function KitchenPage() {
   const ordersResource = useAsyncResource(loadOrders, storeId)
   const orders = ordersResource.data ?? EMPTY_ORDERS
   const { reload: reloadOrders } = ordersResource
+
+  useStoreEvents(storeId, reloadOrders)
 
   useEffect(() => {
     if (!storeId) return

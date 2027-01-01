@@ -17,20 +17,33 @@ namespace FastBip.Controllers;
 public class PublicStoreController : ControllerBase
 {
     private readonly IOrderService _orderService;
+    private readonly IStoreService _storeService;
     private readonly IPushNotificationService _push;
     private readonly ITenantService _tenantService;
     private readonly ILogger<PublicStoreController> _logger;
 
     public PublicStoreController(
         IOrderService orderService,
+        IStoreService storeService,
         IPushNotificationService push,
         ITenantService tenantService,
         ILogger<PublicStoreController> logger)
     {
         _orderService = orderService;
+        _storeService = storeService;
         _push = push;
         _tenantService = tenantService;
         _logger = logger;
+    }
+
+    /// <summary>Store name and workspace behind the public order board.</summary>
+    [HttpGet("{storeId:guid}")]
+    [AllowAnonymous]
+    [EnableRateLimiting("public")]
+    public async Task<IActionResult> GetStore(Guid storeId)
+    {
+        var store = await _storeService.GetPublicStoreAsync(storeId);
+        return store is null ? NotFound() : Ok(store);
     }
 
     /// <summary>Workspace name and logo behind the permanent QR page.</summary>

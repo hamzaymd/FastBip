@@ -8,6 +8,8 @@ export interface InAppAlertInput {
   token?: string | null
   /** Workspace logo shown on the ringing alert; null uses the FastBip bell. */
   icon?: string | null
+  /** Push tag; a manual reminder uses a new tag for each tap. */
+  tag?: string
 }
 
 export const IN_APP_ALERT_EVENT = 'fastbip:alert'

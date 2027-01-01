@@ -96,6 +96,20 @@ namespace FastBip.Services
                 .ToListAsync();
         }
 
+        public async Task<StoreResponseDTO?> GetPublicStoreAsync(Guid storeId)
+        {
+            return await _context.Stores
+                .AsNoTracking()
+                .Where(s => s.Id == storeId)
+                .Select(s => new StoreResponseDTO
+                {
+                    Id = s.Id,
+                    Name = s.Name,
+                    TenantId = s.TenantId
+                })
+                .FirstOrDefaultAsync();
+        }
+
         public async Task<StoreResponseDTO?> GetByIdAsync(Guid id, string userId, bool isAdmin)
         {
             var query = _context.Stores.AsNoTracking().Where(s => s.Id == id);

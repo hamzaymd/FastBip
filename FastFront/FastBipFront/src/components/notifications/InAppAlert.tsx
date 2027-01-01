@@ -75,7 +75,10 @@ export function InAppAlert() {
 
     const title = message.title || 'FastBip'
     const url = message.url || '/'
-    const key = `${title}|${url}`
+    // A staff reminder is a new alert on every tap: it carries a fresh tag, so
+    // do not fold it into the previous banner with the same title.
+    const tag = message.tag ?? ''
+    const key = tag.startsWith('order-manual-reminder-') ? tag : `${title}|${url}`
     const now = Date.now()
 
     if (lastShown.current.key === key && now - lastShown.current.at < DUPLICATE_WINDOW) {

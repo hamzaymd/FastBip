@@ -124,6 +124,9 @@ namespace FastBip
             builder.Services.AddScoped<ITenantService, TenantService>();
             builder.Services.AddScoped<IStoreService, StoreService>();   // ← add
             builder.Services.AddScoped<IOrderService, OrderService>();
+            // Same process-wide bus for every request: staff pages listen for
+            // order changes at a store and reload without waiting for a poll.
+            builder.Services.AddSingleton<IStoreEventBus, StoreEventBus>();
             builder.Services.AddScoped<IDashboardService, DashboardService>();
             builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
             builder.Services.AddScoped<IPushNotificationService, PushNotificationService>();

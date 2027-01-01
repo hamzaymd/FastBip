@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using FastBip.Data;
 using FastBip.DTOs.Order;
+using FastBip.DTOs.Store;
 using FastBip.DTOs.Push;
 using FastBip.Services.Interfaces;
 using FastBip.Tests.Infrastructure;
@@ -197,6 +198,21 @@ public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
         Assert.Equal(HttpStatusCode.OK, board.StatusCode);
         var list = await board.Content.ReadFromJsonAsync<List<PublicStoreOrderDTO>>();
         Assert.DoesNotContain(list!, item => item.OrderNumber == "12");
+    }
+
+    [Fact]
+    public async Task StoreInfo_ReturnsOnlyNameAndWorkspace()
+    {
+        var (storeId, _) = await CreateOrderAsync("25");
+
+        var response = await _client.GetAsync($"/api/public/stores/{storeId}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<StoreResponseDTO>();
+        Assert.NotNull(body);
+        Assert.Equal(storeId, body!.Id);
+        Assert.False(string.IsNullOrWhiteSpace(body.Name));
+        Assert.NotEqual(Guid.Empty, body.TenantId);
     }
 
     private async Task<(Guid StoreId, OrderResponseDTO Order)> CreateOrderAsync(string number)

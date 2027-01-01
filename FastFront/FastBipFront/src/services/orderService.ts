@@ -1,4 +1,4 @@
-import { apiRequest } from './apiClient'
+import { API_BASE_URL, ApiError, apiRequest, tokenStorage } from './apiClient'
 import type {
   CreateOrderRequest,
   MarkReadyResult,
@@ -21,6 +21,59 @@ export const orderService = {
     return apiRequest<OrderListItem[]>(
       `/api/orders?storeId=${encodeURIComponent(storeId)}`,
     )
+  },
+
+  /**
+   * GET /orders/events?storeId=... — Server-Sent Events stream for staff.
+   * Calls `onEvent` for each order change at the store and resolves when the
+   * stream closes; the caller reconnects.
+   */
+  subscribeStoreEvents(
+    storeId: string,
+    onEvent: () => void,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const token = tokenStorage.get()
+    if (!token) return Promise.reject(new ApiError(401, ['You are not signed in.']))
+
+    return fetch(
+      `${API_BASE_URL}/api/orders/events?storeId=${encodeURIComponent(storeId)}`,
+      {
+        headers: { Accept: 'text/event-stream', Authorization: `Bearer ${token}` },
+        signal,
+      },
+    ).then(async (response) => {
+      if (!response.ok) {
+        throw new ApiError(response.status, [
+          `Request failed with status ${response.status}.`,
+        ])
+      }
+
+      if (!response.body) return
+
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+
+        buffer += decoder.decode(value, { stream: true })
+
+        let boundary = buffer.indexOf('\n\n')
+        while (boundary >= 0) {
+          const block = buffer.slice(0, boundary)
+          buffer = buffer.slice(boundary + 2)
+
+          if (block.split('\n').some((line) => line.startsWith('event: orders'))) {
+            onEvent()
+          }
+
+          boundary = buffer.indexOf('\n\n')
+        }
+      }
+    })
   },
 
   /** GET /orders/available?storeId=... — free numbers 1–30. */
