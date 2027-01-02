@@ -42,7 +42,7 @@ public sealed class OrderSafetyRegressionTests : IClassFixture<FastBipApiFactory
         var firstBody = await firstLookup.Content.ReadFromJsonAsync<PublicOrderResponseDTO>();
         Assert.NotNull(firstBody);
         Assert.Equal(first.Id, firstBody!.OrderId);
-        Assert.Equal("Pending", firstBody.Status);
+        Assert.Equal("Preparing", firstBody.Status);
         var firstKey = firstBody.OrderKey;
         Assert.False(string.IsNullOrWhiteSpace(firstKey));
 
@@ -160,7 +160,7 @@ public sealed class OrderSafetyRegressionTests : IClassFixture<FastBipApiFactory
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var stored = await db.Orders.AsNoTracking().SingleAsync(row => row.Id == order.Id);
 
-        Assert.Equal(OrderStatus.Pending, stored.Status);
+        Assert.Equal(OrderStatus.Preparing, stored.Status);
         Assert.Null(stored.ReadyAt);
     }
 

@@ -14,7 +14,7 @@ import type { StoreResponse } from '../types/store'
 import { Alert } from '../components/ui/Alert'
 import { CreateOrderForm } from '../components/orders/CreateOrderForm'
 import { EmptyState } from '../components/ui/EmptyState'
-import { OrderQrModal } from '../components/orders/OrderQrModal'
+import { OrderQrCode } from '../components/orders/OrderQrCode'
 import { OrderResultCard } from '../components/orders/OrderResultCard'
 import { NextStatusButton } from '../components/orders/NextStatusButton'
 import { OrderStatusBadge } from '../components/orders/OrderStatusBadge'
@@ -35,10 +35,8 @@ interface OrderActionsProps {
   reminderBusyId: string | null
   size: 'xs' | 'sm' | 'md'
   className?: string
-  qrClassName?: string
   onAction: (orderId: string, target: OrderStatus) => void
   onReminder: (orderId: string) => void
-  onShowQr: (orderId: string) => void
 }
 
 function OrderActions({
@@ -47,10 +45,8 @@ function OrderActions({
   reminderBusyId,
   size,
   className,
-  qrClassName,
   onAction,
   onReminder,
-  onShowQr,
 }: OrderActionsProps) {
   const { t } = useI18n()
 
@@ -70,13 +66,6 @@ function OrderActions({
           )}
         </button>
       )}
-      <button
-        type="button"
-        className={`btn btn-${size} btn-secondary gap-2 font-semibold shadow-sm ${qrClassName ?? ''}`}
-        onClick={() => onShowQr(order.id)}
-      >
-        {t('QR')}
-      </button>
       {actionsForStatus(order.status).map((action) => (
         <button
           key={action.target}
@@ -130,7 +119,6 @@ export function OrdersPage() {
   const [chosenStoreId, setChosenStoreId] = useState('')
   const [numbersRefresh, setNumbersRefresh] = useState(0)
   const [latestOrder, setLatestOrder] = useState<OrderResponse | null>(null)
-  const [qrOrderId, setQrOrderId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState<{ orderId: string; target: OrderStatus } | null>(null)
   const [passwordOpen, setPasswordOpen] = useState(false)
@@ -189,7 +177,6 @@ export function OrdersPage() {
   }, [storeId, reloadOrders])
 
   const selectedStore = stores.find((store) => store.id === storeId)
-  const qrOrder = activeOrders.find((order) => order.id === qrOrderId) ?? null
   const activeLatestOrder =
     latestOrder &&
     (latestOrder.status === 'Pending' ||
@@ -495,6 +482,12 @@ export function OrdersPage() {
                     </div>
                     <OrderStatusBadge status={order.status} />
                   </div>
+                  {/* The QR is always on the card, never hidden behind a button. */}
+                  {order.customerUrl && (
+                    <div className="mt-3 flex justify-center">
+                      <OrderQrCode value={order.customerUrl} size={132} caption="" />
+                    </div>
+                  )}
                   {/* One big next-step button; cancel, the direct "mark ready"
                       jump and QR stay small and quiet below it. */}
                   <NextStatusButton
@@ -539,14 +532,6 @@ export function OrdersPage() {
                         )}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-ghost"
-                      onClick={() => setQrOrderId(order.id)}
-                      disabled={busy !== null}
-                    >
-                      {t('QR')}
-                    </button>
                   </div>
                 </div>
               ))}
@@ -558,6 +543,7 @@ export function OrdersPage() {
                 <tr>
                   <th className="w-8" />
                   <th>{t('#')}</th>
+                  <th>{t('QR')}</th>
                   <th>{t('Status')}</th>
                   <th>{t('Taken by')}</th>
                   <th>{t('Created')}</th>
@@ -585,6 +571,13 @@ export function OrdersPage() {
                         {order.orderNumber}
                       </td>
                       <td>
+                        {order.customerUrl ? (
+                          <OrderQrCode value={order.customerUrl} size={92} caption="" />
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td>
                         <OrderStatusBadge status={order.status} />
                       </td>
                       <td className="max-w-[10rem] truncate text-xs">
@@ -610,7 +603,6 @@ export function OrdersPage() {
                           className="flex flex-wrap justify-end gap-2"
                           onAction={handleAction}
                           onReminder={handleReminder}
-                          onShowQr={setQrOrderId}
                         />
                       </td>
                     </tr>
@@ -626,8 +618,6 @@ export function OrdersPage() {
       {selectedStore && (
         <StoreQrCard storeId={selectedStore.id} storeName={selectedStore.name} />
       )}
-
-      <OrderQrModal order={qrOrder} onClose={() => setQrOrderId(null)} />
 
       {isEmployee && (
         <Modal

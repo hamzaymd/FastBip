@@ -75,7 +75,7 @@ test('owner signs in, takes an order, and the customer tracking page updates to 
   const trackingPage = await page.context().newPage()
   await trackingPage.goto(new URL(order!.customerUrl).pathname)
   await expect(trackingPage.getByText('Order #1')).toBeVisible()
-  await expect(trackingPage.getByText('Pending', { exact: true })).toBeVisible()
+  await expect(trackingPage.getByText('Preparing', { exact: true })).toBeVisible()
 
   // Staff mark the order ready; the tracking page polls and shows Ready.
   const readyResponse = await request.patch(`/api/orders/${order!.id}/ready`, {
@@ -161,11 +161,11 @@ test('owner onboards an employee; employee takes an order; customer tracking upd
     const trackingPage = await customerContext.newPage()
     await trackingPage.goto(new URL(order!.customerUrl).pathname)
     await expect(trackingPage.getByText('Order #1')).toBeVisible()
-    await expect(trackingPage.getByText('Pending', { exact: true })).toBeVisible()
+    // A new order starts in Preparing, so the next step is directly "Mark ready".
+    await expect(trackingPage.getByText('Preparing', { exact: true })).toBeVisible()
 
     // The order pad shows actions in both the "Just created" card and the
     // orders table, so target the first one (the created-order card).
-    await staffPage.getByRole('button', { name: 'Preparing' }).first().click()
     await staffPage.getByRole('button', { name: 'Mark ready' }).first().click()
     await expect(trackingPage.getByText('Ready', { exact: true })).toBeVisible({
       timeout: 12_000,

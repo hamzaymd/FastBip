@@ -49,7 +49,7 @@ public sealed class PublicOrderApiTests : IClassFixture<FastBipApiFactory>
         var body = await response.Content.ReadFromJsonAsync<PublicOrderResponseDTO>();
         Assert.NotNull(body);
         Assert.Equal("112", body!.OrderNumber);
-        Assert.Equal("Pending", body.Status);
+        Assert.Equal("Preparing", body.Status);
         Assert.Equal(order.StoreName, body.StoreName);
         Assert.True(body.ExpiresAt > DateTime.UtcNow);
     }
@@ -67,7 +67,7 @@ public sealed class PublicOrderApiTests : IClassFixture<FastBipApiFactory>
     {
         var order = await CreateOrderAsync("113");
 
-        // Staff mark it ready: one first alert and a reminder every 40 s.
+        // Staff mark it ready: one first alert and a reminder every 15 s.
         await MarkReadyAsync(order.Id);
 
         var queued = await ReadCustomerAlertAsync(order.Id);
@@ -86,7 +86,7 @@ public sealed class PublicOrderApiTests : IClassFixture<FastBipApiFactory>
         // The reminder series queued at the same time is stopped too.
         var reminder = await ReadCustomerReminderAsync(order.Id);
         Assert.Equal(OrderService.CustomerReminderAlerts - 1, reminder.RemainingAlerts);
-        Assert.Equal(40, reminder.RepeatIntervalSeconds);
+        Assert.Equal(15, reminder.RepeatIntervalSeconds);
         Assert.NotNull(reminder.CompletedAt);
         Assert.NotNull(reminder.AcknowledgedAt);
     }

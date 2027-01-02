@@ -160,8 +160,13 @@ async function getRegistration(): Promise<ServiceWorkerRegistration> {
     throw new Error('This browser does not support service workers.')
   }
 
-  const registration = await navigator.serviceWorker.register('/sw.js')
+  // Always check the server for a newer service worker so a fixed push
+  // handler reaches phones without waiting on the HTTP cache.
+  const registration = await navigator.serviceWorker.register('/sw.js', {
+    updateViaCache: 'none',
+  })
   await navigator.serviceWorker.ready
+  await registration.update().catch(() => undefined)
 
   return registration
 }

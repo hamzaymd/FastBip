@@ -20,10 +20,10 @@ public class OrderService : IOrderService
     private const int MaxBulkReady = 30;
 
     /// <summary>Gap between two customer reminders after the first "ready" alert.</summary>
-    public static readonly TimeSpan CustomerReminderInterval = TimeSpan.FromSeconds(40);
+    public static readonly TimeSpan CustomerReminderInterval = TimeSpan.FromSeconds(15);
 
-    /// <summary>Number of reminders: 45 × 40 s ≈ 30 minutes of coverage.</summary>
-    public const int CustomerReminderAlerts = 45;
+    /// <summary>Number of reminders: 120 × 15 s ≈ 30 minutes of coverage.</summary>
+    public const int CustomerReminderAlerts = 120;
 
     private readonly ApplicationDbContext _context;
     private readonly IConfiguration _configuration;
@@ -113,7 +113,8 @@ public class OrderService : IOrderService
             Id = Guid.NewGuid(),
             StoreId = store.Id,
             OrderNumber = number,
-            Status = OrderStatus.Pending,
+            // A new order goes straight to the kitchen: Preparing ("En préparation").
+            Status = OrderStatus.Preparing,
             CustomerTokenHash = tokenHash,
             CustomerToken = token,
             CreatedAt = now,
@@ -557,10 +558,9 @@ public class OrderService : IOrderService
                     $"الطلب {readyLabel} جاهز",
                     $"طلبك في {order.Store.Name} جاهز للاستلام."));
 
-                // Reminders every 40 s, for about 30 minutes, in case the
-                // customer missed the first alert (pocket, silent, Do Not
-                // Disturb). Opening the order, collecting it or cancelling it
-                // stops the reminders.
+                // Reminders every 15 s, for about 30 minutes, so a closed phone
+                // keeps ringing like an alarm until the customer opens the
+                // order, collects it or it is cancelled.
                 await _notifications.EnqueueOrderAsync(order.Id, LocalizedPayload(
                     $"Reminder: order {readyLabel} is ready",
                     $"Your order at {order.Store.Name} is still waiting for pickup.",

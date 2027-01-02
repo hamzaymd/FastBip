@@ -44,7 +44,7 @@ public sealed class OrderServiceTests : IDisposable
         Assert.Equal(1, staffAlert.Alerts);
         Assert.Equal($"/orders", staffAlert.Payload.Url);
 
-        // Customer: one alert right away, then a reminder every 40 s.
+        // Customer: one alert right away, then a reminder every 15 s.
         var firstAlert = Assert.Single(_fixture.Queue.Calls,
             call => call.OrderId == created.Id && call.Alerts == 1);
         Assert.Null(firstAlert.Delay);
@@ -53,8 +53,8 @@ public sealed class OrderServiceTests : IDisposable
 
         var reminder = Assert.Single(_fixture.Queue.Calls,
             call => call.OrderId == created.Id && call.Alerts == OrderService.CustomerReminderAlerts);
-        Assert.Equal(TimeSpan.FromSeconds(40), reminder.Delay);
-        Assert.Equal(TimeSpan.FromSeconds(40), reminder.RepeatEvery);
+        Assert.Equal(TimeSpan.FromSeconds(15), reminder.Delay);
+        Assert.Equal(TimeSpan.FromSeconds(15), reminder.RepeatEvery);
         Assert.Equal($"/order/{Token(created)}", reminder.Payload.Url);
         Assert.Equal($"order-reminder-{created.Id}", reminder.Payload.Tag);
         Assert.StartsWith("Reminder:", reminder.Payload.Title);
@@ -84,16 +84,20 @@ public sealed class OrderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task MarkingPreparing_DoesNotNotifyTheCustomer()
+    public async Task NewOrder_StartsPreparing_AndAlertsOnlyStaff()
     {
         var store = await TestData.SeedStoreAsync(_fixture.Context);
         var created = await CreateOrderAsync(store, "109");
-        _fixture.Queue.Calls.Clear();
 
-        await _fixture.Service.ChangeStatusAsync(
-            created.Id, OrderStatus.Preparing, ActorId, isAdmin: true);
+        Assert.Equal("Preparing", created.Status);
 
-        Assert.Empty(_fixture.Queue.Calls);
+        await using var context = _fixture.Database.CreateContext();
+        var stored = await context.Orders.AsNoTracking().SingleAsync(order => order.Id == created.Id);
+        Assert.Equal(OrderStatus.Preparing, stored.Status);
+
+        // Only the staff "new order" alert is queued; the customer gets no alert yet.
+        Assert.DoesNotContain(_fixture.Queue.Calls, call => call.OrderId == created.Id);
+        Assert.Single(_fixture.Queue.Calls, call => call.StoreId == store.Id);
     }
 
     [Fact]
@@ -102,7 +106,7 @@ public sealed class OrderServiceTests : IDisposable
         var store = await TestData.SeedStoreAsync(_fixture.Context);
         var created = await CreateOrderAsync(store, "108");
 
-        // Pending → Completed skips the pickup step.
+        // Preparing → Completed skips the pickup step.
         await Assert.ThrowsAsync<ConflictException>(() =>
             _fixture.Service.ChangeStatusAsync(created.Id, OrderStatus.Completed, ActorId, isAdmin: true));
 
@@ -158,7 +162,7 @@ public sealed class OrderServiceTests : IDisposable
 
         Assert.NotNull(lookup);
         Assert.Equal("111", lookup!.OrderNumber);
-        Assert.Equal("Pending", lookup.Status);
+        Assert.Equal("Preparing", lookup.Status);
         Assert.Equal(store.Name, lookup.StoreName);
         Assert.Equal(created.Id, await _fixture.Service.GetActiveOrderIdAsync(token));
 

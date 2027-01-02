@@ -32,7 +32,7 @@ public sealed class OrderLookupTests : IDisposable
 
         Assert.NotNull(lookup);
         Assert.Equal("107", lookup!.OrderNumber);
-        Assert.Equal("Pending", lookup.Status);
+        Assert.Equal("Preparing", lookup.Status);
         Assert.Equal(store.Name, lookup.StoreName);
         Assert.NotEqual(created.Id, Guid.Empty);
     }
@@ -70,7 +70,7 @@ public sealed class OrderLookupTests : IDisposable
 
         var lookup = await _fixture.Service.GetLatestOrderAsync(store.Id, "105");
         Assert.NotNull(lookup);
-        Assert.Equal("Pending", lookup!.Status);
+        Assert.Equal("Preparing", lookup!.Status);
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class OrderLookupTests : IDisposable
 
         Assert.Single(board);
         Assert.Equal("101", board[0].OrderNumber);
-        Assert.Equal("Pending", board[0].Status);
+        Assert.Equal("Preparing", board[0].Status);
         Assert.Equal("101", pending.OrderNumber);
     }
 

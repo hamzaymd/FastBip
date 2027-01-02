@@ -1,7 +1,7 @@
 
 /* FastBip service worker: app shell caching + Web Push delivery. */
 
-const CACHE_NAME = 'fastbip-shell-v10'
+const CACHE_NAME = 'fastbip-shell-v11'
 
 const PRECACHE = [
   '/manifest.webmanifest',
@@ -176,11 +176,6 @@ self.addEventListener('fetch', (event) => {
   )
 })
 
-const isIos =
-  /iPad|iPhone|iPod/.test(self.navigator.userAgent) ||
-  (self.navigator.platform === 'MacIntel' &&
-    self.navigator.maxTouchPoints > 1)
-
 self.addEventListener('push', (event) => {
   let payload = {
     title: 'FastBip',
@@ -223,10 +218,12 @@ self.addEventListener('push', (event) => {
         }
       }
 
-      // iOS needs a unique tag for each repeated alert.
+      // Every repeated alert gets a unique tag and closes the previous one.
+      // Android and iOS then ring and vibrate again for each reminder, instead
+      // of silently replacing the notification that is already on screen.
       let tag = payload.tag
 
-      if (isIos && payload.tag) {
+      if (payload.tag) {
         tag = `${payload.tag}-${Date.now()}`
 
         try {

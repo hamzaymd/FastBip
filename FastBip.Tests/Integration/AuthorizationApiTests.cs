@@ -75,7 +75,7 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
         var publicOrder = await _client.GetAsync($"/api/public/orders/{orderA.Token}");
         Assert.Equal(HttpStatusCode.OK, publicOrder.StatusCode);
         var body = await publicOrder.Content.ReadFromJsonAsync<PublicOrderResponseDTO>();
-        Assert.Equal("Pending", body!.Status);
+        Assert.Equal("Preparing", body!.Status);
 
         // Workspace B's dashboard sees none of workspace A's stores or orders.
         var summary = await GetAsync<FastBip.DTOs.Dashboard.DashboardSummaryDTO>(
@@ -239,8 +239,7 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
             (await SendAsync(HttpMethod.Get, $"/api/orders/available?storeId={owner.StoreId}", employeeToken)).StatusCode);
 
         var order = await CreateOrderAsync(employeeToken, owner.StoreId, "101");
-        Assert.Equal(HttpStatusCode.OK,
-            (await SendAsync(HttpMethod.Patch, $"/api/orders/{order.Id}/preparing", employeeToken)).StatusCode);
+        // A new order starts in Preparing, so the employee can mark it ready.
         Assert.Equal(HttpStatusCode.OK,
             (await SendAsync(HttpMethod.Patch, $"/api/orders/{order.Id}/ready", employeeToken)).StatusCode);
         Assert.Equal(HttpStatusCode.OK,

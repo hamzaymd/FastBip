@@ -38,7 +38,7 @@ public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
         var body = await response.Content.ReadFromJsonAsync<PublicOrderResponseDTO>();
         Assert.NotNull(body);
         Assert.Equal(created.OrderNumber, body!.OrderNumber);
-        Assert.Equal("Pending", body.Status);
+        Assert.Equal("Preparing", body.Status);
     }
 
     [Fact]
