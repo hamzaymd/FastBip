@@ -610,6 +610,10 @@ const fr: Table = {
   'Choose “Add to Home Screen”': 'Choisissez « Sur l’écran d’accueil »',
   'Scroll down the share menu until you see it, then tap “Add”.':
     'Faites défiler le menu de partage jusqu’à le voir, puis touchez « Ajouter ».',
+  'If you do not see it, tap Edit Actions at the bottom of the list.':
+    'Si vous ne le voyez pas, touchez Modifier les actions en bas de la liste.',
+  'If you see “Open as Web App”, leave it on. When it is off, the icon opens a bookmark and cannot send notifications.':
+    'Si vous voyez « Ouvrir comme app web », laissez-le activé. S’il est désactivé, l’icône ouvre un signet et ne peut pas envoyer de notifications.',
   'Open FastBip from the new icon': 'Ouvrez FastBip depuis la nouvelle icône',
   'Leave Safari, tap the FastBip icon on your Home Screen, and press {button} there. That is when iPhone lets the app ask for permission.':
     'Quittez Safari, touchez l’icône FastBip de votre écran d’accueil et appuyez sur {button}. C’est alors que l’iPhone autorise l’application à demander la permission.',
@@ -1251,6 +1255,10 @@ const ar: Table = {
   'Choose “Add to Home Screen”': 'اختر «إضافة إلى الشاشة الرئيسية»',
   'Scroll down the share menu until you see it, then tap “Add”.':
     'مرر قائمة المشاركة حتى تجده، ثم اضغط «إضافة».',
+  'If you do not see it, tap Edit Actions at the bottom of the list.':
+    'إذا لم تجده، اضغط تعديل الإجراءات أسفل القائمة.',
+  'If you see “Open as Web App”, leave it on. When it is off, the icon opens a bookmark and cannot send notifications.':
+    'إذا ظهر «فتح كتطبيق ويب»، فاتركه مفعّلًا. عند إيقافه تفتح الأيقونة إشارة مرجعية ولا ترسل إشعارات.',
   'Open FastBip from the new icon': 'افتح FastBip من الأيقونة الجديدة',
   'Leave Safari, tap the FastBip icon on your Home Screen, and press {button} there. That is when iPhone lets the app ask for permission.':
     'اخرج من Safari، اضغط أيقونة FastBip على الشاشة الرئيسية، ثم اضغط {button}. عندها يسمح iPhone للتطبيق بطلب الصلاحية.',

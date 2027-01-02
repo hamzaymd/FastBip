@@ -147,6 +147,14 @@ export function IosInstallSheet({ open, onClose, onInstalled }: Props) {
 
           <Step number={2} title={t('Choose “Add to Home Screen”')}>
             <p>{t('Scroll down the share menu until you see it, then tap “Add”.')}</p>
+            <p className="mt-1.5">
+              {t('If you do not see it, tap Edit Actions at the bottom of the list.')}
+            </p>
+            <p className="mt-1.5">
+              {t(
+                'If you see “Open as Web App”, leave it on. When it is off, the icon opens a bookmark and cannot send notifications.',
+              )}
+            </p>
             <div className="mt-2 flex items-center gap-2 rounded-field border border-base-300 bg-base-200/60 px-3 py-2 text-xs text-base-content/80">
               <span className="flex h-6 w-6 items-center justify-center rounded-md border border-base-300 bg-base-100 text-base-content/60">
                 +

@@ -155,20 +155,59 @@ function urlBase64ToUint8Array(base64Url: string): Uint8Array {
   return bytes
 }
 
-async function getRegistration(): Promise<ServiceWorkerRegistration> {
-  if (!('serviceWorker' in navigator)) {
-    throw new Error('This browser does not support service workers.')
+let keyPromise: Promise<PushKeyResponse> | null = null
+let registrationPromise: Promise<ServiceWorkerRegistration> | null = null
+
+/** VAPID public key, fetched once and reused for the next subscribe. */
+function getPushKey(): Promise<PushKeyResponse> {
+  if (!keyPromise) {
+    keyPromise = apiRequest<PushKeyResponse>('/api/push/key', { auth: false }).catch(
+      (error) => {
+        keyPromise = null
+        throw error
+      },
+    )
   }
 
-  // Always check the server for a newer service worker so a fixed push
-  // handler reaches phones without waiting on the HTTP cache.
-  const registration = await navigator.serviceWorker.register('/sw.js', {
-    updateViaCache: 'none',
-  })
-  await navigator.serviceWorker.ready
-  await registration.update().catch(() => undefined)
+  return keyPromise
+}
 
-  return registration
+function getRegistration(): Promise<ServiceWorkerRegistration> {
+  if (!registrationPromise) {
+    registrationPromise = (async () => {
+      if (!('serviceWorker' in navigator)) {
+        throw new Error('This browser does not support service workers.')
+      }
+
+      // Always check the server for a newer service worker so a fixed push
+      // handler reaches phones without waiting on the HTTP cache.
+      const registration = await navigator.serviceWorker.register('/sw.js', {
+        updateViaCache: 'none',
+      })
+      await navigator.serviceWorker.ready
+      // Check for a newer worker without holding up the tap that enables push.
+      void registration.update().catch(() => undefined)
+
+      return registration
+    })().catch((error) => {
+      registrationPromise = null
+      throw error
+    })
+  }
+
+  return registrationPromise
+}
+
+/**
+ * Starts the service worker and downloads the VAPID key before the user taps.
+ * iOS drops a tap's activation if too much awaits before subscribe(), so the
+ * work is done at page load and the tap path has almost no waits left.
+ */
+function warmUp(): void {
+  if (!supportsPush()) return
+
+  getPushKey().catch(() => undefined)
+  getRegistration().catch(() => undefined)
 }
 
 /**
@@ -192,12 +231,11 @@ async function ensureSubscription(): Promise<PushSubscription> {
     throw new Error('Notification permission was not granted.')
   }
 
-  const key = await apiRequest<PushKeyResponse>('/api/push/key', { auth: false })
+  // Both are normally already cached by warmUp(), so subscribe() runs at once.
+  const [key, registration] = await Promise.all([getPushKey(), getRegistration()])
   if (!key.enabled || !key.publicKey) {
     throw new Error('Push notifications are not configured on the server.')
   }
-
-  const registration = await getRegistration()
   const applicationServerKey = urlBase64ToUint8Array(key.publicKey)
   let subscription = await registration.pushManager.getSubscription()
 
@@ -337,6 +375,8 @@ export const pushService = {
   async getState(): Promise<PushState> {
     const supported = supportsPush()
 
+    if (supported) warmUp()
+
     let subscribed = false
     if (supported) {
       try {
@@ -349,7 +389,7 @@ export const pushService = {
 
     let serverEnabled: boolean
     try {
-      const key = await apiRequest<PushKeyResponse>('/api/push/key', { auth: false })
+      const key = await getPushKey()
       serverEnabled = key.enabled
     } catch {
       serverEnabled = false
