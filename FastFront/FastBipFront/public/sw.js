@@ -1,7 +1,7 @@
 
 /* FastBip service worker: app shell caching + Web Push delivery. */
 
-const CACHE_NAME = 'fastbip-shell-v9'
+const CACHE_NAME = 'fastbip-shell-v10'
 
 const PRECACHE = [
   '/manifest.webmanifest',

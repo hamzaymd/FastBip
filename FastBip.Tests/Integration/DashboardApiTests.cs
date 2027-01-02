@@ -49,9 +49,9 @@ public sealed class DashboardApiTests : IClassFixture<FastBipApiFactory>
         await GrantProPlanAsync(firstStore.TenantId);
         var secondStore = await CreateStoreAsync(owner.Token, "Terrace");
 
-        var ready = await CreateOrderAsync(owner.Token, firstStore.Id, "1");
-        var pending = await CreateOrderAsync(owner.Token, firstStore.Id, "2");
-        var elsewhere = await CreateOrderAsync(owner.Token, secondStore.Id, "1");
+        var ready = await CreateOrderAsync(owner.Token, firstStore.Id, "101");
+        var pending = await CreateOrderAsync(owner.Token, firstStore.Id, "102");
+        var elsewhere = await CreateOrderAsync(owner.Token, secondStore.Id, "101");
 
         await PatchAsync($"/api/orders/{ready.Id}/ready", owner.Token);
         await PatchAsync($"/api/orders/{ready.Id}/complete", owner.Token);
@@ -117,7 +117,7 @@ public sealed class DashboardApiTests : IClassFixture<FastBipApiFactory>
         var owner = await CreateOwnerAsync();
         var store = await CreateStoreAsync(owner.Token, "Counter");
 
-        var created = await CreateOrderAsync(owner.Token, store.Id, "7");
+        var created = await CreateOrderAsync(owner.Token, store.Id, "107");
 
         // The owner registered as "Owner Tester" and the API stores the full name.
         Assert.False(string.IsNullOrWhiteSpace(created.TakenByName));

@@ -18,6 +18,9 @@ public class PublicOrderResponseDTO
     /// <summary>Owner Instagram link; null when the workspace has none.</summary>
     public string? InstagramUrl { get; set; }
 
+    /// <summary>Unique internal id of this order, independent of the number.</summary>
+    public Guid OrderId { get; set; }
+
     public string OrderNumber { get; set; } = string.Empty;
 
     public string Status { get; set; } = string.Empty;

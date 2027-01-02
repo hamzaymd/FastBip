@@ -76,7 +76,7 @@ export const orderService = {
     })
   },
 
-  /** GET /orders/available?storeId=... — free numbers 1–30. */
+  /** GET /orders/available?storeId=... — free FastBip numbers 101–130. */
   availableNumbers(storeId: string): Promise<number[]> {
     return apiRequest<number[]>(
       `/api/orders/available?storeId=${encodeURIComponent(storeId)}`,
@@ -143,10 +143,19 @@ export const orderService = {
     )
   },
 
-  /** GET /public/stores/{storeId}/orders/{number} — 404 when the number is not live. */
-  getPublicStoreOrder(storeId: string, orderNumber: string): Promise<PublicOrderResponse> {
+  /**
+   * GET /public/stores/{storeId}/orders/{number} — 404 when the number is not live.
+   * With `key`, the answer is tied to that exact order: when the number is reused
+   * after a cancel or pickup, the old page gets 404 instead of the new order.
+   */
+  getPublicStoreOrder(
+    storeId: string,
+    orderNumber: string,
+    key?: string | null,
+  ): Promise<PublicOrderResponse> {
+    const query = key ? `?key=${encodeURIComponent(key)}` : ''
     return apiRequest<PublicOrderResponse>(
-      `/api/public/stores/${encodeURIComponent(storeId)}/orders/${encodeURIComponent(orderNumber)}`,
+      `/api/public/stores/${encodeURIComponent(storeId)}/orders/${encodeURIComponent(orderNumber)}${query}`,
       { auth: false },
     )
   },

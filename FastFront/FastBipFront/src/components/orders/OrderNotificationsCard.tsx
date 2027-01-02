@@ -168,12 +168,21 @@ export function OrderNotificationsCard({ target, active }: Props) {
           <span className="loading loading-spinner loading-xs" />
         ) : on ? (
           t('Turn off for this order')
+        ) : needsInstall ? (
+          t('Add to Home Screen')
         ) : (
           t('Notify me')
         )}
       </button>
 
-      <IosInstallSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
+      <IosInstallSheet
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        onInstalled={() => {
+          setSheetOpen(false)
+          setNotice(t('Home Screen app added. Open it from the icon, then tap “Enable notifications” there.'))
+        }}
+      />
     </div>
   )
 }

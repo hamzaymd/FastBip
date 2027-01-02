@@ -24,14 +24,14 @@ public sealed class OrderLookupTests : IDisposable
     {
         var store = await TestData.SeedStoreAsync(_fixture.Context);
         var created = await _fixture.Service.CreateOrderAsync(
-            new CreateOrderDTO { StoreId = store.Id, OrderNumber = "7" },
+            new CreateOrderDTO { StoreId = store.Id, OrderNumber = "107" },
             ActorId,
             isAdmin: true);
 
-        var lookup = await _fixture.Service.GetLatestOrderAsync(store.Id, " 07 ");
+        var lookup = await _fixture.Service.GetLatestOrderAsync(store.Id, " 107 ");
 
         Assert.NotNull(lookup);
-        Assert.Equal("7", lookup!.OrderNumber);
+        Assert.Equal("107", lookup!.OrderNumber);
         Assert.Equal("Pending", lookup.Status);
         Assert.Equal(store.Name, lookup.StoreName);
         Assert.NotEqual(created.Id, Guid.Empty);
@@ -45,7 +45,7 @@ public sealed class OrderLookupTests : IDisposable
         Assert.Null(await _fixture.Service.GetLatestOrderAsync(store.Id, "0"));
         Assert.Null(await _fixture.Service.GetLatestOrderAsync(store.Id, "31"));
         Assert.Null(await _fixture.Service.GetLatestOrderAsync(store.Id, "abc"));
-        Assert.Null(await _fixture.Service.GetLatestOrderAsync(Guid.NewGuid(), "1"));
+        Assert.Null(await _fixture.Service.GetLatestOrderAsync(Guid.NewGuid(), "101"));
     }
 
     [Fact]
@@ -53,22 +53,22 @@ public sealed class OrderLookupTests : IDisposable
     {
         var store = await TestData.SeedStoreAsync(_fixture.Context);
         var created = await _fixture.Service.CreateOrderAsync(
-            new CreateOrderDTO { StoreId = store.Id, OrderNumber = "5" },
+            new CreateOrderDTO { StoreId = store.Id, OrderNumber = "105" },
             ActorId,
             isAdmin: true);
 
         await _fixture.Service.ChangeStatusAsync(created.Id, OrderStatus.Ready, ActorId, true);
         await _fixture.Service.ChangeStatusAsync(created.Id, OrderStatus.Completed, ActorId, true);
 
-        Assert.Null(await _fixture.Service.GetLatestOrderAsync(store.Id, "5"));
+        Assert.Null(await _fixture.Service.GetLatestOrderAsync(store.Id, "105"));
 
         // A new order with the same number is shown again.
         await _fixture.Service.CreateOrderAsync(
-            new CreateOrderDTO { StoreId = store.Id, OrderNumber = "5" },
+            new CreateOrderDTO { StoreId = store.Id, OrderNumber = "105" },
             ActorId,
             isAdmin: true);
 
-        var lookup = await _fixture.Service.GetLatestOrderAsync(store.Id, "5");
+        var lookup = await _fixture.Service.GetLatestOrderAsync(store.Id, "105");
         Assert.NotNull(lookup);
         Assert.Equal("Pending", lookup!.Status);
     }
@@ -78,11 +78,11 @@ public sealed class OrderLookupTests : IDisposable
     {
         var store = await TestData.SeedStoreAsync(_fixture.Context);
         var pending = await _fixture.Service.CreateOrderAsync(
-            new CreateOrderDTO { StoreId = store.Id, OrderNumber = "1" },
+            new CreateOrderDTO { StoreId = store.Id, OrderNumber = "101" },
             ActorId,
             isAdmin: true);
         var ready = await _fixture.Service.CreateOrderAsync(
-            new CreateOrderDTO { StoreId = store.Id, OrderNumber = "2" },
+            new CreateOrderDTO { StoreId = store.Id, OrderNumber = "102" },
             ActorId,
             isAdmin: true);
 
@@ -92,9 +92,9 @@ public sealed class OrderLookupTests : IDisposable
         var board = await _fixture.Service.GetPublicStoreOrdersAsync(store.Id);
 
         Assert.Single(board);
-        Assert.Equal("1", board[0].OrderNumber);
+        Assert.Equal("101", board[0].OrderNumber);
         Assert.Equal("Pending", board[0].Status);
-        Assert.Equal("1", pending.OrderNumber);
+        Assert.Equal("101", pending.OrderNumber);
     }
 
     [Fact]
@@ -102,18 +102,18 @@ public sealed class OrderLookupTests : IDisposable
     {
         var store = await TestData.SeedStoreAsync(_fixture.Context);
         var created = await _fixture.Service.CreateOrderAsync(
-            new CreateOrderDTO { StoreId = store.Id, OrderNumber = "9" },
+            new CreateOrderDTO { StoreId = store.Id, OrderNumber = "109" },
             ActorId,
             isAdmin: true);
 
         await _fixture.Service.ChangeStatusAsync(created.Id, OrderStatus.Ready, ActorId, true);
 
-        var lookup = await _fixture.Service.GetLatestOrderAsync(store.Id, "9");
+        var lookup = await _fixture.Service.GetLatestOrderAsync(store.Id, "109");
         Assert.NotNull(lookup!.OrderKey);
 
         // A wrong key must not stop the customer's alerts.
-        Assert.False(await _fixture.Service.AcknowledgeOrderNumberAsync(store.Id, "9", "wrong-key"));
-        Assert.False(await _fixture.Service.AcknowledgeOrderNumberAsync(store.Id, "9", null));
+        Assert.False(await _fixture.Service.AcknowledgeOrderNumberAsync(store.Id, "109", "wrong-key"));
+        Assert.False(await _fixture.Service.AcknowledgeOrderNumberAsync(store.Id, "109", null));
 
         // Queue a pending alert the way the worker does, then read fresh: the
         // acknowledge uses ExecuteUpdate, which bypasses the change tracker.
@@ -129,7 +129,7 @@ public sealed class OrderLookupTests : IDisposable
         await _fixture.Context.SaveChangesAsync();
 
         var acknowledged = await _fixture.Service.AcknowledgeOrderNumberAsync(
-            store.Id, "9", lookup.OrderKey);
+            store.Id, "109", lookup.OrderKey);
 
         Assert.True(acknowledged);
 

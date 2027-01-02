@@ -133,8 +133,9 @@ export function PublicOrderPage() {
     )
     const previousName = meta?.getAttribute('content') ?? null
 
-    document.title = `Order #${order.orderNumber} — FastBip`
-    meta?.setAttribute('content', `Order #${order.orderNumber}`)
+    const label = order.orderNumber
+    document.title = `Order ${label} — FastBip`
+    meta?.setAttribute('content', `Order ${label}`)
 
     return () => {
       document.title = previousTitle

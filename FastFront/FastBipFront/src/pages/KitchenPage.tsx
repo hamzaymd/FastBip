@@ -183,7 +183,7 @@ export function KitchenPage() {
             >
               <div className="flex items-start justify-between gap-3">
                 <span className="font-mono text-6xl font-bold leading-none tabular-nums sm:text-7xl">
-                  #{order.orderNumber}
+                  {order.orderNumber}
                 </span>
                 <OrderStatusBadge status={order.status} />
               </div>

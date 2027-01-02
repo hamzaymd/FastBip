@@ -40,7 +40,7 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
     {
         var ownerA = await CreateOwnerWithStoreAsync();
         var storeA = ownerA.StoreId;
-        var orderA = await CreateOrderAsync(ownerA.Token, storeA, "5");
+        var orderA = await CreateOrderAsync(ownerA.Token, storeA, "105");
 
         var ownerB = await CreateOwnerWithStoreAsync();
 
@@ -66,7 +66,7 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
 
         var createOrder = new HttpRequestMessage(HttpMethod.Post, "/api/orders")
         {
-            Content = JsonContent.Create(new CreateOrderDTO { StoreId = storeA, OrderNumber = "6" })
+            Content = JsonContent.Create(new CreateOrderDTO { StoreId = storeA, OrderNumber = "106" })
         };
         createOrder.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerB.Token);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(createOrder)).StatusCode);
@@ -93,8 +93,8 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
         var storeB = await CreateStoreAsync(owner.Token, "Second");
 
         // One tenant, two stores, two separate queues.
-        var orderA = await CreateOrderAsync(owner.Token, storeA, "8");
-        var orderB = await CreateOrderAsync(owner.Token, storeB.Id, "9");
+        var orderA = await CreateOrderAsync(owner.Token, storeA, "108");
+        var orderB = await CreateOrderAsync(owner.Token, storeB.Id, "109");
 
         var listA = await GetAsync<List<OrderListItemDTO>>(
             $"/api/orders?storeId={storeA}", owner.Token);
@@ -105,24 +105,24 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
         Assert.Contains(listB, item => item.Id == orderB.Id);
         Assert.DoesNotContain(listB, item => item.Id == orderA.Id);
 
-        // Each store keeps its own free numbers: 9 is taken at B, not at A.
+        // Each store keeps its own free numbers: 109 is taken at B, not at A.
         var availableA = await GetAsync<List<int>>(
             $"/api/orders/available?storeId={storeA}", owner.Token);
         var availableB = await GetAsync<List<int>>(
             $"/api/orders/available?storeId={storeB.Id}", owner.Token);
-        Assert.Contains(9, availableA);
-        Assert.DoesNotContain(8, availableA);
-        Assert.DoesNotContain(9, availableB);
-        Assert.Contains(8, availableB);
+        Assert.Contains(109, availableA);
+        Assert.DoesNotContain(108, availableA);
+        Assert.DoesNotContain(109, availableB);
+        Assert.Contains(108, availableB);
 
         // Store A's QR shows only its own order 8, and its order 9 is not there.
-        var shownA = await _client.GetAsync($"/api/public/stores/{storeA}/orders/8");
+        var shownA = await _client.GetAsync($"/api/public/stores/{storeA}/orders/108");
         Assert.Equal(HttpStatusCode.OK, shownA.StatusCode);
         var body = await shownA.Content.ReadFromJsonAsync<PublicOrderResponseDTO>();
         Assert.Equal(orderA.OrderNumber, body!.OrderNumber);
         Assert.Equal(HttpStatusCode.NotFound,
-            (await _client.GetAsync($"/api/public/stores/{storeA}/orders/9")).StatusCode);
-        Assert.Equal("9", orderB.OrderNumber);
+            (await _client.GetAsync($"/api/public/stores/{storeA}/orders/109")).StatusCode);
+        Assert.Equal("109", orderB.OrderNumber);
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public sealed class AuthorizationApiTests : IClassFixture<FastBipApiFactory>
         Assert.Equal(HttpStatusCode.OK,
             (await SendAsync(HttpMethod.Get, $"/api/orders/available?storeId={owner.StoreId}", employeeToken)).StatusCode);
 
-        var order = await CreateOrderAsync(employeeToken, owner.StoreId, "1");
+        var order = await CreateOrderAsync(employeeToken, owner.StoreId, "101");
         Assert.Equal(HttpStatusCode.OK,
             (await SendAsync(HttpMethod.Patch, $"/api/orders/{order.Id}/preparing", employeeToken)).StatusCode);
         Assert.Equal(HttpStatusCode.OK,

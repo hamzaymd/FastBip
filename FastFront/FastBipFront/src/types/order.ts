@@ -54,6 +54,8 @@ export interface OrderReminderResult {
 
 /** Mirrors FastBip.DTOs.Order.PublicOrderResponseDTO. */
 export interface PublicOrderResponse {
+  /** Unique internal order id, independent of the number. */
+  orderId: string
   storeName: string
   /** Workspace behind the store, used for the Home Screen icon and logo. */
   tenantId: string
@@ -71,6 +73,8 @@ export interface PublicOrderResponse {
 
 /** Mirrors FastBip.DTOs.Order.PublicStoreOrderDTO. */
 export interface PublicStoreOrder {
+  /** Unique internal order id, independent of the number. */
+  orderId: string
   orderNumber: string
   status: OrderStatus
 }

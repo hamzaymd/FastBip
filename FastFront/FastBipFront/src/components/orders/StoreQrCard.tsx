@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { OrderQrCode } from './OrderQrCode'
+import { tenantService } from '../../services/tenantService'
 import { useI18n } from '../../i18n/i18nContext'
 
 interface StoreQrCardProps {
@@ -7,12 +8,12 @@ interface StoreQrCardProps {
   storeName: string
 }
 
-function storeOrderUrl(storeId: string): string {
-  return `${window.location.origin}/order/store/${storeId}`
+function storeOrderUrl(baseUrl: string, storeId: string): string {
+  return `${baseUrl}/order/store/${storeId}`
 }
 
-function customerScreenUrl(storeId: string): string {
-  return `${window.location.origin}/screen/${storeId}`
+function customerScreenUrl(baseUrl: string, storeId: string): string {
+  return `${baseUrl}/screen/${storeId}`
 }
 
 /**
@@ -26,8 +27,27 @@ function customerScreenUrl(storeId: string): string {
 export function StoreQrCard({ storeId, storeName }: StoreQrCardProps) {
   const { t } = useI18n()
   const [copied, setCopied] = useState(false)
-  const url = storeOrderUrl(storeId)
-  const screenUrl = customerScreenUrl(storeId)
+  // Printed QR codes must always use the configured production domain, even
+  // when staff opened the app from an old bookmark or the old domain.
+  const [baseUrl, setBaseUrl] = useState(() => window.location.origin)
+
+  useEffect(() => {
+    let active = true
+
+    tenantService
+      .publicConfig()
+      .then((config) => {
+        if (active && config.baseUrl) setBaseUrl(config.baseUrl.replace(/\/$/, ''))
+      })
+      .catch(() => undefined)
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const url = storeOrderUrl(baseUrl, storeId)
+  const screenUrl = customerScreenUrl(baseUrl, storeId)
 
   async function handleCopy() {
     try {

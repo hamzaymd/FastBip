@@ -52,7 +52,7 @@ public sealed class ApiExceptionMiddlewareTests
     public async Task ExpectedApiException_KeepsItsMessage()
     {
         var middleware = new ApiExceptionMiddleware(
-            _ => throw new BadRequestException("Order number must be between 1 and 30."),
+            _ => throw new BadRequestException("Order number must be between 101 and 130."),
             NullLogger<ApiExceptionMiddleware>.Instance);
 
         var context = CreateContext();
@@ -61,7 +61,7 @@ public sealed class ApiExceptionMiddlewareTests
         var body = await ReadBodyAsync(context);
 
         Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
-        Assert.Contains("Order number must be between 1 and 30.", body);
+        Assert.Contains("Order number must be between 101 and 130.", body);
     }
 
     private static DefaultHttpContext CreateContext()

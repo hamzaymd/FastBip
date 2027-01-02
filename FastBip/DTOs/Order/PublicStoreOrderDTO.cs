@@ -6,6 +6,9 @@ namespace FastBip.DTOs.Order;
 /// </summary>
 public class PublicStoreOrderDTO
 {
+    /// <summary>Unique internal id of this order, independent of the number.</summary>
+    public Guid OrderId { get; set; }
+
     public string OrderNumber { get; set; } = string.Empty;
 
     public string Status { get; set; } = string.Empty;

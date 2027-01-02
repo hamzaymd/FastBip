@@ -72,11 +72,14 @@ public class PushNotificationService : IPushNotificationService, IDisposable
             subject = configuration["Frontend:BaseUrl"]?.TrimEnd('/');
         }
 
-        _subject = string.IsNullOrWhiteSpace(subject)
-            ? "https://fastbip.app"
-            : subject;
+        _subject = subject ?? string.Empty;
 
-        if (!string.IsNullOrWhiteSpace(PublicKey) &&
+        if (string.IsNullOrWhiteSpace(_subject))
+        {
+            logger.LogError(
+                "WebPush:Subject and Frontend:BaseUrl are both unusable; push notifications are disabled.");
+        }
+        else if (!string.IsNullOrWhiteSpace(PublicKey) &&
             !string.IsNullOrWhiteSpace(_privateKey))
         {
             try

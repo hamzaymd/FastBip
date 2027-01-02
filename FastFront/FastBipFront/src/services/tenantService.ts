@@ -11,6 +11,11 @@ import type { StoreResponse } from '../types/store'
 
 /** Maps FastBip.Controllers.TenantsController. */
 export const tenantService = {
+  /** GET /api/public/config — canonical public base URL used for QR codes. */
+  publicConfig(): Promise<{ baseUrl: string }> {
+    return apiRequest<{ baseUrl: string }>('/api/public/config', { auth: false })
+  },
+
   /** GET /Tenants — administrators only. */
   list(): Promise<TenantResponse[]> {
     return apiRequest<TenantResponse[]>('/api/Tenants')

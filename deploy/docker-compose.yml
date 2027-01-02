@@ -15,7 +15,10 @@ services:
       Demo__Enabled: "false"
       Database__Provider: Postgres
       ConnectionStrings__DefaultConnection: ${CONNECTION_STRING}
+      RateLimiting__Public__PermitLimit: ${PUBLIC_RATE_LIMIT_PER_MINUTE:-600}
+      RateLimiting__Public__WindowSeconds: ${PUBLIC_RATE_LIMIT_WINDOW_SECONDS:-60}
       Frontend__BaseUrl: https://${APP_HOST}
+      Frontend__LegacyHosts__0: ${FRONTEND_LEGACY_HOST:-}
       Cors__AllowedOrigins__0: https://${APP_HOST}
       Jwt__SecretKey: ${JWT_SECRET_KEY}
       WebPush__PublicKey: ${VAPID_PUBLIC_KEY}

@@ -19,8 +19,10 @@ import { TextSkeleton } from '../components/ui/Skeletons'
 import type { OrderStatus, PublicOrderResponse, PublicStoreOrder } from '../types/order'
 import type { StoreBranding } from '../types/tenant'
 
-const MIN_ORDER_NUMBER = 1
-const MAX_ORDER_NUMBER = 30
+const MIN_ORDER_NUMBER = 101
+const MAX_ORDER_NUMBER = 130
+const LEGACY_MIN_ORDER_NUMBER = 1
+const LEGACY_MAX_ORDER_NUMBER = 30
 const EMPTY_ORDERS: PublicStoreOrder[] = []
 
 const STAGES: OrderStatus[] = ['Pending', 'Preparing', 'Ready', 'Completed']
@@ -37,12 +39,14 @@ function formatDate(value: string): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
 }
 
-/** " 07 " → "7"; null when it is not a whole number between 1 and 30. */
+/** " 105 " → "105"; null outside 101–130 and the legacy 1–30 range. */
 function normalizeOrderNumber(raw: string): string | null {
   const text = raw.trim()
   if (!/^\d+$/.test(text)) return null
   const value = Number(text)
-  if (value < MIN_ORDER_NUMBER || value > MAX_ORDER_NUMBER) return null
+  const inNewRange = value >= MIN_ORDER_NUMBER && value <= MAX_ORDER_NUMBER
+  const inLegacyRange = value >= LEGACY_MIN_ORDER_NUMBER && value <= LEGACY_MAX_ORDER_NUMBER
+  if (!inNewRange && !inLegacyRange) return null
   return String(value)
 }
 
@@ -63,6 +67,7 @@ function useIsVisible() {
 function useOrderPoll(
   storeId: string | null,
   orderNumber: string | null,
+  orderKey: string | null,
   order: PublicOrderResponse | null,
   onUpdate: (order: PublicOrderResponse | null, error: string | null) => void,
 ) {
@@ -78,7 +83,7 @@ function useOrderPoll(
 
     const load = () => {
       orderService
-        .getPublicStoreOrder(storeId, orderNumber)
+        .getPublicStoreOrder(storeId, orderNumber, orderKey)
         .then((result) => {
           if (active) onUpdate(result, null)
         })
@@ -94,7 +99,7 @@ function useOrderPoll(
       active = false
       window.clearInterval(timer)
     }
-  }, [storeId, orderNumber, isActive, visible, onUpdate])
+  }, [storeId, orderNumber, orderKey, isActive, visible, onUpdate])
 }
 
 function OrderSteps({ status }: { status: OrderStatus }) {
@@ -124,8 +129,9 @@ function useOrderTitle(order: PublicOrderResponse | null) {
     )
     const previousName = meta?.getAttribute('content') ?? null
 
-    document.title = `Order #${number} — FastBip`
-    meta?.setAttribute('content', `Order #${number}`)
+    const label = number
+    document.title = `Order ${label} — FastBip`
+    meta?.setAttribute('content', `Order ${label}`)
 
     return () => {
       document.title = previousTitle
@@ -154,12 +160,10 @@ function useReadyAcknowledge(
 }
 
 function StoreBoard({
-  storeId,
   liveOrders,
   loading,
   onPick,
 }: {
-  storeId: string
   liveOrders: PublicStoreOrder[]
   loading: boolean
   onPick: (number: string) => void
@@ -181,12 +185,12 @@ function StoreBoard({
         <div className="mt-2 flex flex-wrap gap-2">
           {liveOrders.map((item) => (
             <button
-              key={`${storeId}:${item.orderNumber}`}
+              key={item.orderId}
               type="button"
               className="btn btn-outline btn-lg font-mono tabular-nums"
               onClick={() => onPick(item.orderNumber)}
             >
-              #{item.orderNumber}
+              {item.orderNumber}
             </button>
           ))}
         </div>
@@ -280,7 +284,7 @@ function StoreOrderTracker({ storeId }: { storeId: string }) {
     }
   }, [storeId])
 
-  useOrderPoll(storeId, activeNumber, order, (next, error) => {
+  useOrderPoll(storeId, activeNumber, order?.orderKey ?? null, order, (next, error) => {
     setOrder(next)
     setLookupError(error)
   })
@@ -329,7 +333,7 @@ function StoreOrderTracker({ storeId }: { storeId: string }) {
   function chooseOrderNumber(raw: string) {
     const normalized = normalizeOrderNumber(raw)
     if (!normalized) {
-      setFormError(t('Enter an order number between 1 and 30.'))
+      setFormError(t('Enter an order number between 101 and 130.'))
       return
     }
 
@@ -440,7 +444,6 @@ function StoreOrderTracker({ storeId }: { storeId: string }) {
               )}
 
               <StoreBoard
-                storeId={storeId}
                 liveOrders={liveOrders}
                 loading={board.loading}
                 onPick={chooseOrderNumber}

@@ -29,9 +29,9 @@ public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
     [Fact]
     public async Task TypedNumber_ShowsTheLiveOrder()
     {
-        var (storeId, created) = await CreateOrderAsync("17");
+        var (storeId, created) = await CreateOrderAsync("117");
 
-        var response = await _client.GetAsync($"/api/public/stores/{storeId}/orders/17");
+        var response = await _client.GetAsync($"/api/public/stores/{storeId}/orders/117");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -44,9 +44,9 @@ public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
     [Fact]
     public async Task TypedNumber_Unknown_Returns404()
     {
-        var (storeId, _) = await CreateOrderAsync("18");
+        var (storeId, _) = await CreateOrderAsync("118");
 
-        var response = await _client.GetAsync($"/api/public/stores/{storeId}/orders/19");
+        var response = await _client.GetAsync($"/api/public/stores/{storeId}/orders/119");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -54,7 +54,7 @@ public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
     [Fact]
     public async Task StoreBoard_ListsLiveNumbers()
     {
-        var (storeId, _) = await CreateOrderAsync("20");
+        var (storeId, _) = await CreateOrderAsync("120");
 
         var response = await _client.GetAsync($"/api/public/stores/{storeId}/orders");
 
@@ -62,14 +62,14 @@ public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
 
         var body = await response.Content.ReadFromJsonAsync<List<PublicStoreOrderDTO>>();
         Assert.NotNull(body);
-        Assert.Contains(body!, item => item.OrderNumber == "20");
+        Assert.Contains(body!, item => item.OrderNumber == "120");
     }
 
     [Fact]
     public async Task AcknowledgeByNumber_UnknownNumber_IsStillNoContent()
     {
         var response = await _client.PostAsync(
-            $"/api/public/stores/{Guid.NewGuid()}/orders/22/ack?key=anything",
+            $"/api/public/stores/{Guid.NewGuid()}/orders/122/ack?key=anything",
             null);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -78,7 +78,7 @@ public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
     [Fact]
     public async Task TypedNumber_ReadyOrder_AcknowledgesOnlyWithItsKey()
     {
-        var (storeId, created) = await CreateOrderAsync("23");
+        var (storeId, created) = await CreateOrderAsync("123");
 
         using (var scope = _factory.CreateServiceScope())
         {
@@ -86,7 +86,7 @@ public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
             await service.ChangeStatusAsync(created.Id, FastBip.Models.OrderStatus.Ready, "integration-test-admin", true);
         }
 
-        var response = await _client.GetAsync($"/api/public/stores/{storeId}/orders/23");
+        var response = await _client.GetAsync($"/api/public/stores/{storeId}/orders/123");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var body = await response.Content.ReadFromJsonAsync<PublicOrderResponseDTO>();
@@ -94,12 +94,12 @@ public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
 
         // Guessable number alone is not enough to stop the customer's alerts.
         var wrong = await _client.PostAsync(
-            $"/api/public/stores/{storeId}/orders/23/ack?key=wrong",
+            $"/api/public/stores/{storeId}/orders/123/ack?key=wrong",
             null);
         Assert.Equal(HttpStatusCode.NoContent, wrong.StatusCode);
 
         var right = await _client.PostAsync(
-            $"/api/public/stores/{storeId}/orders/23/ack?key={Uri.EscapeDataString(body!.OrderKey!)}",
+            $"/api/public/stores/{storeId}/orders/123/ack?key={Uri.EscapeDataString(body!.OrderKey!)}",
             null);
         Assert.Equal(HttpStatusCode.NoContent, right.StatusCode);
     }
@@ -107,9 +107,9 @@ public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
     [Fact]
     public async Task StorePageSubscribe_NeedsTheOrderKey_AndAcceptsItForUnsubscribe()
     {
-        var (storeId, _) = await CreateOrderAsync("24");
+        var (storeId, _) = await CreateOrderAsync("124");
 
-        var lookup = await _client.GetAsync($"/api/public/stores/{storeId}/orders/24");
+        var lookup = await _client.GetAsync($"/api/public/stores/{storeId}/orders/124");
         Assert.Equal(HttpStatusCode.OK, lookup.StatusCode);
 
         var body = await lookup.Content.ReadFromJsonAsync<PublicOrderResponseDTO>();
@@ -124,19 +124,19 @@ public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
 
         // A guessed number alone cannot register a device for someone's order.
         var wrong = await _client.PostAsJsonAsync(
-            $"/api/public/stores/{storeId}/orders/24/subscribe?key=wrong",
+            $"/api/public/stores/{storeId}/orders/124/subscribe?key=wrong",
             subscription);
         Assert.Equal(HttpStatusCode.NotFound, wrong.StatusCode);
 
         // The real key reaches the push-service check (503 here: no VAPID keys).
         var right = await _client.PostAsJsonAsync(
-            $"/api/public/stores/{storeId}/orders/24/subscribe?key={key}",
+            $"/api/public/stores/{storeId}/orders/124/subscribe?key={key}",
             subscription);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, right.StatusCode);
 
         var wrongDelete = await _client.SendAsync(new HttpRequestMessage(
             HttpMethod.Delete,
-            $"/api/public/stores/{storeId}/orders/24/subscribe?key=wrong")
+            $"/api/public/stores/{storeId}/orders/124/subscribe?key=wrong")
         {
             Content = JsonContent.Create(new PushUnsubscribeDTO
             {
@@ -147,7 +147,7 @@ public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
 
         var rightDelete = await _client.SendAsync(new HttpRequestMessage(
             HttpMethod.Delete,
-            $"/api/public/stores/{storeId}/orders/24/subscribe?key={key}")
+            $"/api/public/stores/{storeId}/orders/124/subscribe?key={key}")
         {
             Content = JsonContent.Create(new PushUnsubscribeDTO
             {
@@ -181,29 +181,29 @@ public sealed class PublicStoreApiTests : IClassFixture<FastBipApiFactory>
 
             var service = scope.ServiceProvider.GetRequiredService<IOrderService>();
             var order = await service.CreateOrderAsync(
-                new CreateOrderDTO { StoreId = storeA, OrderNumber = "12" },
+                new CreateOrderDTO { StoreId = storeA, OrderNumber = "112" },
                 userId: "integration-test-admin",
                 isAdmin: true);
-            Assert.Equal("12", order.OrderNumber);
+            Assert.Equal("112", order.OrderNumber);
         }
 
         // The same order number on the other store's QR page does not exist.
-        var own = await _client.GetAsync($"/api/public/stores/{storeA}/orders/12");
+        var own = await _client.GetAsync($"/api/public/stores/{storeA}/orders/112");
         Assert.Equal(HttpStatusCode.OK, own.StatusCode);
 
-        var other = await _client.GetAsync($"/api/public/stores/{storeB}/orders/12");
+        var other = await _client.GetAsync($"/api/public/stores/{storeB}/orders/112");
         Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
 
         var board = await _client.GetAsync($"/api/public/stores/{storeB}/orders");
         Assert.Equal(HttpStatusCode.OK, board.StatusCode);
         var list = await board.Content.ReadFromJsonAsync<List<PublicStoreOrderDTO>>();
-        Assert.DoesNotContain(list!, item => item.OrderNumber == "12");
+        Assert.DoesNotContain(list!, item => item.OrderNumber == "112");
     }
 
     [Fact]
     public async Task StoreInfo_ReturnsOnlyNameAndWorkspace()
     {
-        var (storeId, _) = await CreateOrderAsync("25");
+        var (storeId, _) = await CreateOrderAsync("125");
 
         var response = await _client.GetAsync($"/api/public/stores/{storeId}");
 

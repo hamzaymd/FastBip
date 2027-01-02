@@ -110,11 +110,11 @@ export function ClientScreenPage() {
               <div className="mt-4 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {readyOrders.map((order) => (
                   <article
-                    key={order.orderNumber}
+                    key={order.orderId}
                     className="rounded-box border-4 border-success bg-success/10 p-6 shadow-sm"
                   >
                     <span className="block text-center font-mono text-7xl font-black leading-none tabular-nums text-success sm:text-8xl">
-                      #{order.orderNumber}
+                      {order.orderNumber}
                     </span>
                   </article>
                 ))}
@@ -130,11 +130,11 @@ export function ClientScreenPage() {
               <div className="mt-4 grid gap-4 sm:grid-cols-3 xl:grid-cols-4">
                 {preparingOrders.map((order) => (
                   <article
-                    key={order.orderNumber}
+                    key={order.orderId}
                     className="rounded-box border-2 border-info/50 bg-base-200 p-5 shadow-sm"
                   >
                     <span className="block text-center font-mono text-5xl font-bold leading-none tabular-nums sm:text-6xl">
-                      #{order.orderNumber}
+                      {order.orderNumber}
                     </span>
                   </article>
                 ))}

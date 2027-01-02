@@ -13,8 +13,8 @@ namespace FastBip.Services;
 
 public class OrderService : IOrderService
 {
-    private const int MinOrderNumber = 1;
-    private const int MaxOrderNumber = 30;
+    private const int MinOrderNumber = OrderLookup.MinOrderNumber;
+    private const int MaxOrderNumber = OrderLookup.MaxOrderNumber;
 
     /// <summary>Upper bound of ids accepted by one bulk "mark ready" call.</summary>
     private const int MaxBulkReady = 30;
@@ -139,15 +139,17 @@ public class OrderService : IOrderService
         NotifyStoreOrdersChanged(store.Id, order);
 
         // Persisted to the outbox: the customer URL comes back without waiting on FCM/APNs.
+        var label = OrderLabel(order.OrderNumber);
+
         await _notifications.EnqueueAsync(store.Id, LocalizedPayload(
-            $"New order #{order.OrderNumber}",
-            $"{store.Name} — order #{order.OrderNumber} was just created.",
+            $"New order {label}",
+            $"{store.Name} — order {label} was just created.",
             "/orders",
             $"order-created-{order.Id}",
-            $"Nouvelle commande n° {order.OrderNumber}",
-            $"{store.Name} — la commande n° {order.OrderNumber} vient d’être créée.",
-            $"طلب جديد رقم {order.OrderNumber}",
-            $"{store.Name} — تم إنشاء الطلب رقم {order.OrderNumber} للتو."));
+            $"Nouvelle commande {label}",
+            $"{store.Name} — la commande {label} vient d’être créée.",
+            $"طلب جديد {label}",
+            $"{store.Name} — تم إنشاء الطلب {label} للتو."));
 
         var customerUrl =
             $"{frontendUrl.TrimEnd('/')}/order/{token}";
@@ -188,7 +190,8 @@ public class OrderService : IOrderService
 
     public async Task<PublicOrderResponseDTO?> GetLatestOrderAsync(
         Guid storeId,
-        string orderNumber)
+        string orderNumber,
+        string? orderKey = null)
     {
         var normalized = OrderLookup.NormalizeOrderNumber(orderNumber);
 
@@ -214,6 +217,15 @@ public class OrderService : IOrderService
         if (order is null)
             return null;
 
+        // A number can be reused after a cancel or a pickup. A page that already
+        // follows one order sends its key back, so it can never slide onto the
+        // next order that gets the same number.
+        var publicKey = OrderLookup.PublicKey(order.Id, order.CustomerToken);
+
+        if (!string.IsNullOrWhiteSpace(orderKey)
+            && !string.Equals(publicKey, orderKey.Trim(), StringComparison.Ordinal))
+            return null;
+
         var branding = order.Store is null
             ? new TenantBrandingDTO()
             : await GetTenantBrandingAsync(order.Store.TenantId);
@@ -222,6 +234,7 @@ public class OrderService : IOrderService
         // the full order token, so the staff view stays private.
         return new PublicOrderResponseDTO
         {
+            OrderId = order.Id,
             StoreName = order.Store?.Name ?? string.Empty,
             TenantId = branding.TenantId,
             TenantName = branding.TenantName,
@@ -232,7 +245,7 @@ public class OrderService : IOrderService
             Status = order.Status.ToString(),
             CreatedAt = order.CreatedAt,
             ExpiresAt = order.ExpiresAt,
-            OrderKey = OrderLookup.PublicKey(order.Id, order.CustomerToken)
+            OrderKey = publicKey
         };
     }
 
@@ -244,6 +257,7 @@ public class OrderService : IOrderService
 
         return new PublicOrderResponseDTO
         {
+            OrderId = order.Id,
             StoreName = order.Store?.Name ?? string.Empty,
             TenantId = branding.TenantId,
             TenantName = branding.TenantName,
@@ -297,12 +311,13 @@ public class OrderService : IOrderService
                     || o.Status == OrderStatus.Preparing
                     || o.Status == OrderStatus.Ready))
             .OrderBy(o => o.CreatedAt)
-            .Select(o => new { o.OrderNumber, o.Status })
+            .Select(o => new { o.Id, o.OrderNumber, o.Status })
             .ToListAsync();
 
         return orders
             .Select(o => new PublicStoreOrderDTO
             {
+                OrderId = o.Id,
                 OrderNumber = o.OrderNumber,
                 Status = o.Status.ToString()
             })
@@ -457,6 +472,7 @@ public class OrderService : IOrderService
         bool isAdmin)
     {
         var order = await _context.Orders
+            .AsNoTracking()
             .Include(o => o.Store)
             .FirstOrDefaultAsync(o => o.Id == orderId);
 
@@ -469,15 +485,35 @@ public class OrderService : IOrderService
         if (!IsTransitionAllowed(order.Status, target))
         {
             throw new ConflictException(
-                $"Order #{order.OrderNumber} is {order.Status} and cannot be marked {target}.");
+                $"Order {OrderLabel(order.OrderNumber)} is {order.Status} and cannot be marked {target}.");
+        }
+
+        // Two employees can tap at the same time. Only the request that moves
+        // the row out of its current status wins; the other gets a conflict and
+        // queues no notification, so the customer is not alerted twice.
+        var currentStatus = order.Status;
+        var now = DateTime.UtcNow;
+
+        var updated = await _context.Orders
+            .Where(o => o.Id == orderId && o.Status == currentStatus)
+            .ExecuteUpdateAsync(setters =>
+            {
+                setters.SetProperty(o => o.Status, target);
+
+                if (target == OrderStatus.Ready)
+                    setters.SetProperty(o => o.ReadyAt, now);
+            });
+
+        if (updated == 0)
+        {
+            throw new ConflictException(
+                $"Order {OrderLabel(order.OrderNumber)} was just updated by someone else. Refresh and try again.");
         }
 
         order.Status = target;
 
         if (target == OrderStatus.Ready)
-            order.ReadyAt = DateTime.UtcNow;
-
-        await _context.SaveChangesAsync();
+            order.ReadyAt = now;
 
         // The kitchen, the order board and the customer board update together.
         NotifyStoreOrdersChanged(order.StoreId, order);
@@ -495,28 +531,30 @@ public class OrderService : IOrderService
 
         if (target == OrderStatus.Ready)
         {
+            var readyLabel = OrderLabel(order.OrderNumber);
+
             await _notifications.EnqueueAsync(order.StoreId, LocalizedPayload(
-                $"Order #{order.OrderNumber} is ready",
-                $"{order.Store.Name} — order #{order.OrderNumber} is ready for pickup.",
+                $"Order {readyLabel} is ready",
+                $"{order.Store.Name} — order {readyLabel} is ready for pickup.",
                 "/orders",
                 $"order-{order.Id}",
-                $"Commande n° {order.OrderNumber} prête",
-                $"{order.Store.Name} — la commande n° {order.OrderNumber} est prête à retirer.",
-                $"الطلب رقم {order.OrderNumber} جاهز",
-                $"{order.Store.Name} — الطلب رقم {order.OrderNumber} جاهز للاستلام."));
+                $"Commande {readyLabel} prête",
+                $"{order.Store.Name} — la commande {readyLabel} est prête à retirer.",
+                $"الطلب {readyLabel} جاهز",
+                $"{order.Store.Name} — الطلب {readyLabel} جاهز للاستلام."));
 
             // The customer who scanned the QR code, with no account involved.
             if (!string.IsNullOrWhiteSpace(order.CustomerToken))
             {
                 // First alert, right away: the order is ready.
                 await _notifications.EnqueueOrderAsync(order.Id, LocalizedPayload(
-                    $"Order #{order.OrderNumber} is ready",
+                    $"Order {readyLabel} is ready",
                     $"Your order at {order.Store.Name} is ready for pickup.",
                     $"/order/{order.CustomerToken}",
                     $"order-ready-{order.Id}",
-                    $"Commande n° {order.OrderNumber} prête",
+                    $"Commande {readyLabel} prête",
                     $"Votre commande chez {order.Store.Name} est prête à retirer.",
-                    $"الطلب رقم {order.OrderNumber} جاهز",
+                    $"الطلب {readyLabel} جاهز",
                     $"طلبك في {order.Store.Name} جاهز للاستلام."));
 
                 // Reminders every 40 s, for about 30 minutes, in case the
@@ -524,13 +562,13 @@ public class OrderService : IOrderService
                 // Disturb). Opening the order, collecting it or cancelling it
                 // stops the reminders.
                 await _notifications.EnqueueOrderAsync(order.Id, LocalizedPayload(
-                    $"Reminder: order #{order.OrderNumber} is ready",
+                    $"Reminder: order {readyLabel} is ready",
                     $"Your order at {order.Store.Name} is still waiting for pickup.",
                     $"/order/{order.CustomerToken}",
                     $"order-reminder-{order.Id}",
-                    $"Rappel : commande n° {order.OrderNumber} prête",
+                    $"Rappel : commande {readyLabel} prête",
                     $"Votre commande chez {order.Store.Name} vous attend toujours.",
-                    $"تذكير: الطلب رقم {order.OrderNumber} جاهز",
+                    $"تذكير: الطلب {readyLabel} جاهز",
                     $"طلبك في {order.Store.Name} ما زال بانتظار الاستلام."),
                     alerts: CustomerReminderAlerts,
                     delay: CustomerReminderInterval,
@@ -628,14 +666,16 @@ public class OrderService : IOrderService
         // browser shows a new notification and the open page rings again.
         var reminderId = Guid.NewGuid();
 
+        var reminderLabel = OrderLabel(order.OrderNumber);
+
         await _notifications.EnqueueOrderAsync(order.Id, LocalizedPayload(
-            $"Reminder: order #{order.OrderNumber} is ready",
+            $"Reminder: order {reminderLabel} is ready",
             $"Your order at {order.Store.Name} is still waiting for pickup.",
             $"/order/{order.CustomerToken}",
             $"order-manual-reminder-{order.Id}-{reminderId}",
-            $"Rappel : commande n° {order.OrderNumber} prête",
+            $"Rappel : commande {reminderLabel} prête",
             $"Votre commande chez {order.Store.Name} vous attend toujours.",
-            $"تذكير: الطلب رقم {order.OrderNumber} جاهز",
+            $"تذكير: الطلب {reminderLabel} جاهز",
             $"طلبك في {order.Store.Name} ما زال بانتظار الاستلام."),
             alerts: 1);
 
@@ -697,7 +737,8 @@ public class OrderService : IOrderService
         if (!int.TryParse(value?.Trim(), out number))
             return false;
 
-        // Reject "01", "+5", " 5 " variants so one number has one representation.
+        // Reject "0105", "+105", " 105 " variants so one number has one
+        // representation. New orders only use the FastBip range 101–130.
         return number >= MinOrderNumber
             && number <= MaxOrderNumber
             && number.ToString() == value?.Trim();
@@ -786,6 +827,10 @@ public class OrderService : IOrderService
             TakenByUserId = order.TakenByUserId,
             TakenByName = order.TakenByName
         };
+
+    /// <summary>Order number shown on tickets, screens and alerts (plain digits).</summary>
+    public static string OrderLabel(string? orderNumber) =>
+        (orderNumber ?? string.Empty).Trim();
 
     /// <summary>"First Last" when the profile has it, otherwise the username.</summary>
     private static string? DisplayName(AppUser? user)

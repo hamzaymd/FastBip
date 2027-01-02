@@ -1,7 +1,8 @@
 import { useI18n } from '../../i18n/i18nContext'
 
-const NUMBER_MIN = 1
-const NUMBER_MAX = 30
+// FastBip range only: physical Bippers use 1–20, so 101–130 never collide.
+const NUMBER_MIN = 101
+const NUMBER_MAX = 130
 
 const CELLS: number[] = Array.from(
   { length: NUMBER_MAX - NUMBER_MIN + 1 },
@@ -49,7 +50,7 @@ export function OrderNumberPad({
       <div
         className="grid grid-cols-5 gap-2 sm:grid-cols-10"
         role="group"
-        aria-label={t('Order numbers 1 to 30')}
+        aria-label={t('Order numbers 101 to 130')}
       >
         {CELLS.map((number) => {
           const isAvailable = availableSet.has(number)
@@ -67,8 +68,8 @@ export function OrderNumberPad({
               aria-pressed={isSelected}
               aria-label={
                 isAvailable
-                  ? t('Order number {number}', { number })
-                  : t('Order number {number} in use', { number })
+                  ? t('Order number {number}', { number: number })
+                  : t('Order number {number} in use', { number: number })
               }
             >
               {number}
@@ -81,7 +82,7 @@ export function OrderNumberPad({
         {loading
           ? t('Loading numbers…')
           : unavailable.length === 0
-            ? t('All numbers 1–30 are free at this store.')
+            ? t('All numbers 101–130 are free at this store.')
             : t('Unavailable: {list}', { list: unavailable.join(', ') })}
       </p>
     </div>

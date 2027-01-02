@@ -278,7 +278,9 @@ export function DashboardPage() {
                       <tbody>
                         {summary.activeOrders.map((order) => (
                           <tr key={order.id}>
-                            <td className="font-mono font-medium">{order.orderNumber}</td>
+                            <td className="font-mono font-medium">
+                              {order.orderNumber}
+                            </td>
                             <td className="text-xs">{order.storeName}</td>
                             <td>
                               <OrderStatusBadge status={order.status} />

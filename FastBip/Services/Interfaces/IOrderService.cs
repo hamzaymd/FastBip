@@ -22,7 +22,8 @@ namespace FastBip.Services.Interfaces
         /// </summary>
         Task<PublicOrderResponseDTO?> GetLatestOrderAsync(
             Guid storeId,
-            string orderNumber);
+            string orderNumber,
+            string? orderKey = null);
 
         /// <summary>Numbers with a live order at the store, for the permanent QR board.</summary>
         Task<List<PublicStoreOrderDTO>> GetPublicStoreOrdersAsync(Guid storeId);
@@ -43,7 +44,7 @@ namespace FastBip.Services.Interfaces
         /// <summary>Customer opened the tracking page: stop repeating its pending alerts.</summary>
         Task AcknowledgeOrderPushAsync(Guid orderId);
 
-        /// <summary>Numbers 1–30 not used by an active order in this store.</summary>
+        /// <summary>FastBip numbers 101–130 not used by an active order in this store.</summary>
         Task<List<int>> GetAvailableNumbersAsync(
             Guid storeId,
             string userId,

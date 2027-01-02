@@ -116,6 +116,11 @@ function canMarkReady(order: OrderListItem): boolean {
   return order.status === 'Pending' || order.status === 'Preparing'
 }
 
+/** The page lists only orders still in use; done and cancelled rows are hidden. */
+function isActiveOrder(order: OrderListItem): boolean {
+  return order.status === 'Pending' || order.status === 'Preparing' || order.status === 'Ready'
+}
+
 export function OrdersPage() {
   const { isEmployee } = useRole()
   const { t } = useI18n()
@@ -154,6 +159,7 @@ export function OrdersPage() {
 
   const ordersResource = useAsyncResource(loadOrders, storeId)
   const orders = ordersResource.data ?? EMPTY_ORDERS
+  const activeOrders = orders.filter(isActiveOrder)
   const { reload: reloadOrders } = ordersResource
 
   // Real-time: another employee created an order or changed a status at this store.
@@ -183,7 +189,14 @@ export function OrdersPage() {
   }, [storeId, reloadOrders])
 
   const selectedStore = stores.find((store) => store.id === storeId)
-  const qrOrder = orders.find((order) => order.id === qrOrderId) ?? null
+  const qrOrder = activeOrders.find((order) => order.id === qrOrderId) ?? null
+  const activeLatestOrder =
+    latestOrder &&
+    (latestOrder.status === 'Pending' ||
+      latestOrder.status === 'Preparing' ||
+      latestOrder.status === 'Ready')
+      ? latestOrder
+      : null
 
   // Ids of orders that are no longer Pending/Preparing (collected, cancelled,
   // or from another store) are ignored, so a selection can never go stale.
@@ -298,7 +311,7 @@ export function OrdersPage() {
         title={t(isEmployee ? 'Order pad' : 'Orders')}
         description={
           isEmployee
-            ? t('Tap a free number between 1 and 30 to take an order, then move it through the queue.')
+            ? t('Tap a free number between 101 and 130 to take an order, then move it through the queue.')
             : t('Create an order, show its QR to the customer and move it through the queue.')
         }
         actions={
@@ -367,15 +380,15 @@ export function OrdersPage() {
         </div>
       </div>
 
-      {latestOrder && (
+      {activeLatestOrder && (
         <div className="flex flex-col gap-3">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-base-content/60">
             {t('Just created')}
           </h2>
           <OrderResultCard
-            order={latestOrder}
-            busyAction={busy?.orderId === latestOrder.id ? busy.target : null}
-            onAction={(target) => handleAction(latestOrder.id, target)}
+            order={activeLatestOrder}
+            busyAction={busy?.orderId === activeLatestOrder.id ? busy.target : null}
+            onAction={(target) => handleAction(activeLatestOrder.id, target)}
           />
         </div>
       )}
@@ -433,20 +446,20 @@ export function OrdersPage() {
           </div>
         )}
 
-        {ordersResource.loading && orders.length === 0 ? (
+        {ordersResource.loading && activeOrders.length === 0 ? (
           <TableSkeleton rows={5} />
-        ) : orders.length === 0 ? (
+        ) : activeOrders.length === 0 ? (
           <EmptyState
-            title={t('No orders for this store')}
+            title={t('No active orders for this store')}
             description={t(
-              'Orders created here stay in this list for 24 hours, then the API deletes them.',
+              'Only orders still in use are shown. Completed and cancelled orders leave the list right away.',
             )}
           />
         ) : (
           <>
             {/* Narrow screens: one card per order so the status buttons stay in view. */}
             <div className="flex flex-col gap-3 md:hidden">
-              {orders.map((order) => (
+              {activeOrders.map((order) => (
                 <div
                   key={order.id}
                   className="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm"
@@ -466,7 +479,7 @@ export function OrdersPage() {
                       )}
                       <div className="min-w-0">
                         <span className="font-mono text-2xl font-bold tabular-nums">
-                          #{order.orderNumber}
+                          {order.orderNumber}
                         </span>
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-base-content/60">
                           <span className="truncate">{order.takenByName ?? '—'}</span>
@@ -552,7 +565,7 @@ export function OrdersPage() {
                 </tr>
               </thead>
               <tbody>
-                {orders.map((order) => {
+                {activeOrders.map((order) => {
                   return (
                     <tr key={order.id}>
                       <td>
@@ -568,7 +581,9 @@ export function OrdersPage() {
                           />
                         )}
                       </td>
-                      <td className="font-mono font-medium">{order.orderNumber}</td>
+                      <td className="font-mono font-medium">
+                        {order.orderNumber}
+                      </td>
                       <td>
                         <OrderStatusBadge status={order.status} />
                       </td>

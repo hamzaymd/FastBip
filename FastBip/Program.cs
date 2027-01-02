@@ -296,6 +296,31 @@ namespace FastBip
             builder.Services.Configure<ForwardedHeadersOptions>(
                 ConfigureForwardedHeaders);
 
+            // Public pages poll every 3 s and several customers can share one IP
+            // (restaurant Wi-Fi, mobile carrier NAT). The limit is configurable so
+            // a busy store is not blocked; the default allows many customers at once.
+            const int DefaultPublicPermitLimit = 600;
+            const int DefaultPublicWindowSeconds = 60;
+            const int AuthPermitLimit = 10;
+            const int AuthWindowSeconds = 60;
+            var publicPermitLimit = builder.Configuration.GetValue(
+                "RateLimiting:Public:PermitLimit", DefaultPublicPermitLimit);
+            var publicWindowSeconds = builder.Configuration.GetValue(
+                "RateLimiting:Public:WindowSeconds", DefaultPublicWindowSeconds);
+
+            // Any value of 1 or more is accepted, so intentional tuning works.
+            if (publicPermitLimit < 1)
+            {
+                throw new InvalidOperationException(
+                    "RateLimiting:Public:PermitLimit must be at least 1.");
+            }
+
+            if (publicWindowSeconds < 1)
+            {
+                throw new InvalidOperationException(
+                    "RateLimiting:Public:WindowSeconds must be at least 1.");
+            }
+
             builder.Services.AddRateLimiter(options =>
             {
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -303,10 +328,56 @@ namespace FastBip
                 // Same body shape as every other API failure (ProblemDetails + message).
                 options.OnRejected = async (context, cancellationToken) =>
                 {
-                    const string message =
-                        "Too many requests. Wait a minute and try again.";
+                    var endpoint = context.HttpContext.GetEndpoint();
+                    var policy = endpoint?
+                        .Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName
+                        ?? "unknown";
 
-                    context.HttpContext.Response.Headers.RetryAfter = "60";
+                    // Each policy has its own window: the fallback wait must use
+                    // that policy's window, not always the public one.
+                    var windowSeconds = policy switch
+                    {
+                        "public" => publicWindowSeconds,
+                        "auth" => AuthWindowSeconds,
+                        _ => DefaultPublicWindowSeconds
+                    };
+                    var retryAfterSeconds = windowSeconds;
+
+                    if (context.Lease.TryGetMetadata(
+                            MetadataName.RetryAfter,
+                            out var retryAfter)
+                        && retryAfter.TotalSeconds > 0)
+                    {
+                        retryAfterSeconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
+                    }
+
+                    var path = RequestContextMiddleware.SafePath(
+                        context.HttpContext.Request.Path.Value);
+                    var clientIp =
+                        context.HttpContext.Connection.RemoteIpAddress?.ToString()
+                        ?? "unknown";
+                    var route = (endpoint as RouteEndpoint)?.RoutePattern.RawText;
+
+                    // Monitoring: count every 429 and write one warning line.
+                    RateLimitMetrics.Record(policy, route);
+
+                    context.HttpContext.RequestServices
+                        .GetRequiredService<ILoggerFactory>()
+                        .CreateLogger("FastBip.RateLimit")
+                        .LogWarning(
+                            "Rate limit {Policy} rejected {Method} {Path} from {ClientIp}; retry after {RetryAfterSeconds}s.",
+                            policy,
+                            context.HttpContext.Request.Method,
+                            path,
+                            clientIp,
+                            retryAfterSeconds);
+
+                    var message = retryAfterSeconds >= 60
+                        ? $"Too many requests. Wait {FormatWaitTime(retryAfterSeconds)} and try again."
+                        : $"Too many requests. Wait {retryAfterSeconds} {(retryAfterSeconds == 1 ? "second" : "seconds")} and try again.";
+
+                    context.HttpContext.Response.Headers.RetryAfter =
+                        retryAfterSeconds.ToString();
                     context.HttpContext.Response.ContentType =
                         "application/problem+json";
 
@@ -318,6 +389,7 @@ namespace FastBip
                         Instance = context.HttpContext.Request.Path
                     };
                     problem.Extensions["message"] = message;
+                    problem.Extensions["policy"] = policy;
 
                     await context.HttpContext.Response.WriteAsJsonAsync(
                         problem,
@@ -329,25 +401,32 @@ namespace FastBip
                 static string ClientKey(HttpContext context) =>
                     context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
+                static string FormatWaitTime(int seconds)
+                {
+                    var minutes = (int)Math.Ceiling(seconds / 60.0);
+                    return $"{minutes} {(minutes == 1 ? "minute" : "minutes")}";
+                }
+
                 // Sign-in, sign-up and token refresh: 10 requests per minute per IP.
                 options.AddPolicy("auth", context =>
                     RateLimitPartition.GetFixedWindowLimiter(
                         ClientKey(context),
                         _ => new FixedWindowRateLimiterOptions
                         {
-                            PermitLimit = 10,
-                            Window = TimeSpan.FromMinutes(1),
+                            PermitLimit = AuthPermitLimit,
+                            Window = TimeSpan.FromSeconds(AuthWindowSeconds),
                             QueueLimit = 0
                         }));
 
-                // Public order push subscribe and acknowledge: 60 per minute per IP.
+                // Public order pages, QR lookup, subscribe and acknowledge.
+                // Default: 600 requests per minute per IP (configurable).
                 options.AddPolicy("public", context =>
                     RateLimitPartition.GetFixedWindowLimiter(
                         ClientKey(context),
                         _ => new FixedWindowRateLimiterOptions
                         {
-                            PermitLimit = 60,
-                            Window = TimeSpan.FromMinutes(1),
+                            PermitLimit = publicPermitLimit,
+                            Window = TimeSpan.FromSeconds(publicWindowSeconds),
                             QueueLimit = 0
                         }));
             });
@@ -394,6 +473,9 @@ namespace FastBip
             // ── Pipeline ─────────────────────────────────────────────────
             // Must run before rate limiting so the limiter sees the real IP.
             app.UseForwardedHeaders();
+
+            // Old printed QR codes on a legacy domain land on the current one.
+            app.UseMiddleware<FastBip.Middleware.LegacyHostRedirectMiddleware>();
 
             // Baseline browser hardening for the SPA and the API. Only Swagger
             // UI uses inline script; every other path, including diagnostic

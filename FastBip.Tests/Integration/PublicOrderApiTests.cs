@@ -40,7 +40,7 @@ public sealed class PublicOrderApiTests : IClassFixture<FastBipApiFactory>
     [Fact]
     public async Task TrackingLink_ShowsNumberStatusAndStore()
     {
-        var order = await CreateOrderAsync("12");
+        var order = await CreateOrderAsync("112");
 
         var response = await _client.GetAsync($"/api/public/orders/{order.Token}");
 
@@ -48,7 +48,7 @@ public sealed class PublicOrderApiTests : IClassFixture<FastBipApiFactory>
 
         var body = await response.Content.ReadFromJsonAsync<PublicOrderResponseDTO>();
         Assert.NotNull(body);
-        Assert.Equal("12", body!.OrderNumber);
+        Assert.Equal("112", body!.OrderNumber);
         Assert.Equal("Pending", body.Status);
         Assert.Equal(order.StoreName, body.StoreName);
         Assert.True(body.ExpiresAt > DateTime.UtcNow);
@@ -65,7 +65,7 @@ public sealed class PublicOrderApiTests : IClassFixture<FastBipApiFactory>
     [Fact]
     public async Task Acknowledge_StopsTheRepeatsOfThatOrder()
     {
-        var order = await CreateOrderAsync("13");
+        var order = await CreateOrderAsync("113");
 
         // Staff mark it ready: one first alert and a reminder every 40 s.
         await MarkReadyAsync(order.Id);
@@ -104,7 +104,7 @@ public sealed class PublicOrderApiTests : IClassFixture<FastBipApiFactory>
     [Fact]
     public async Task CustomerSubscribe_WhenPushIsNotConfigured_Returns503()
     {
-        var order = await CreateOrderAsync("14");
+        var order = await CreateOrderAsync("114");
 
         var response = await _client.PostAsJsonAsync(
             $"/api/public/orders/{order.Token}/subscribe",

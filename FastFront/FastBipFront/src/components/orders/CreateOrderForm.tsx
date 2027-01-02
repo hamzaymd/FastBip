@@ -111,7 +111,7 @@ export function CreateOrderForm({
               {t('Order number')}
             </span>
             <span className="font-mono text-4xl font-semibold tabular-nums text-primary sm:text-3xl">
-              {orderNumber || '—'}
+              {orderNumber ? orderNumber : '—'}
             </span>
           </div>
           <button
@@ -135,7 +135,7 @@ export function CreateOrderForm({
       {noNumbersLeft && !numbersResource.error && (
         <Alert variant="info">
           {t(
-            'All 30 numbers are in use for this store. Complete, cancel or wait for an order to age out to free one.',
+            'All 30 FastBip numbers (101–130) are in use for this store. Complete, cancel or wait for an order to age out to free one.',
           )}
         </Alert>
       )}

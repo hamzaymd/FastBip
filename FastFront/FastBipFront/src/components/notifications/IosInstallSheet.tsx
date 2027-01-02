@@ -6,6 +6,8 @@ import { pushService } from '../../services/pushService'
 interface Props {
   open: boolean
   onClose: () => void
+  /** Called when the customer confirms the icon is on the Home Screen. */
+  onInstalled?: () => void
 }
 
 function ShareIcon() {
@@ -55,7 +57,7 @@ function Step({
  * taps for the browser the customer is using: in Safari it walks through the
  * Share menu, and in Chrome / social apps it first gets the link into Safari.
  */
-export function IosInstallSheet({ open, onClose }: Props) {
+export function IosInstallSheet({ open, onClose, onInstalled }: Props) {
   const { t } = useI18n()
 
   // Browser and mode do not change while the sheet is used: read them once.
@@ -172,8 +174,13 @@ export function IosInstallSheet({ open, onClose }: Props) {
           </p>
         </div>
 
-        <div className="mt-4 flex justify-end">
-          <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          {onInstalled && (
+            <button type="button" className="btn btn-primary btn-sm" onClick={onInstalled}>
+              {t('I added it to my Home Screen')}
+            </button>
+          )}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
             {t('Got it')}
           </button>
         </div>

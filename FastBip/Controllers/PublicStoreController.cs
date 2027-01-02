@@ -76,9 +76,12 @@ public class PublicStoreController : ControllerBase
     [HttpGet("{storeId:guid}/orders/{orderNumber}")]
     [AllowAnonymous]
     [EnableRateLimiting("public")]
-    public async Task<IActionResult> GetOrder(Guid storeId, string orderNumber)
+    public async Task<IActionResult> GetOrder(
+        Guid storeId,
+        string orderNumber,
+        [FromQuery] string? key = null)
     {
-        var order = await _orderService.GetLatestOrderAsync(storeId, orderNumber);
+        var order = await _orderService.GetLatestOrderAsync(storeId, orderNumber, key);
 
         if (order is null)
             return NotFound(new { message = "Order not found or expired." });
