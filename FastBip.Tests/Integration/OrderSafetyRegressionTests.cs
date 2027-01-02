@@ -34,10 +34,10 @@ public sealed class OrderSafetyRegressionTests : IClassFixture<FastBipApiFactory
     [Fact]
     public async Task StoreLookup_IsBoundToTheOrderKey_AfterCancelAndNumberReuse()
     {
-        var (storeId, first) = await CreateOrderAsync("105");
+        var (storeId, first) = await CreateOrderAsync("25");
 
         // The customer typed 5 and got the order key for this exact order.
-        var firstLookup = await _client.GetAsync($"/api/public/stores/{storeId}/orders/105");
+        var firstLookup = await _client.GetAsync($"/api/public/stores/{storeId}/orders/25");
         Assert.Equal(HttpStatusCode.OK, firstLookup.StatusCode);
         var firstBody = await firstLookup.Content.ReadFromJsonAsync<PublicOrderResponseDTO>();
         Assert.NotNull(firstBody);
@@ -54,10 +54,10 @@ public sealed class OrderSafetyRegressionTests : IClassFixture<FastBipApiFactory
         }
 
         Assert.Equal(HttpStatusCode.NotFound,
-            (await _client.GetAsync($"/api/public/stores/{storeId}/orders/105")).StatusCode);
+            (await _client.GetAsync($"/api/public/stores/{storeId}/orders/25")).StatusCode);
 
         // A new order takes the same number and staff mark it ready.
-        var (_, second) = await CreateOrderAsync("105", storeId);
+        var (_, second) = await CreateOrderAsync("25", storeId);
         using (var scope = _factory.CreateServiceScope())
         {
             var service = scope.ServiceProvider.GetRequiredService<IOrderService>();
@@ -66,11 +66,11 @@ public sealed class OrderSafetyRegressionTests : IClassFixture<FastBipApiFactory
 
         // The old page polls with the old key: it must not see the new ready order.
         var stale = await _client.GetAsync(
-            $"/api/public/stores/{storeId}/orders/105?key={Uri.EscapeDataString(firstKey!)}");
+            $"/api/public/stores/{storeId}/orders/25?key={Uri.EscapeDataString(firstKey!)}");
         Assert.Equal(HttpStatusCode.NotFound, stale.StatusCode);
 
         // A fresh lookup without a key sees the new order with its own key.
-        var fresh = await _client.GetAsync($"/api/public/stores/{storeId}/orders/105");
+        var fresh = await _client.GetAsync($"/api/public/stores/{storeId}/orders/25");
         Assert.Equal(HttpStatusCode.OK, fresh.StatusCode);
         var freshBody = await fresh.Content.ReadFromJsonAsync<PublicOrderResponseDTO>();
         Assert.NotNull(freshBody);
@@ -79,7 +79,7 @@ public sealed class OrderSafetyRegressionTests : IClassFixture<FastBipApiFactory
         Assert.Equal("Ready", freshBody.Status);
 
         var withNewKey = await _client.GetAsync(
-            $"/api/public/stores/{storeId}/orders/105?key={Uri.EscapeDataString(freshBody.OrderKey!)}");
+            $"/api/public/stores/{storeId}/orders/25?key={Uri.EscapeDataString(freshBody.OrderKey!)}");
         Assert.Equal(HttpStatusCode.OK, withNewKey.StatusCode);
     }
 
@@ -91,13 +91,13 @@ public sealed class OrderSafetyRegressionTests : IClassFixture<FastBipApiFactory
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var store = await TestData.SeedStoreAsync(db);
 
-            // An active order created before the switch to 101–130.
+            // An active order from the old 1–30 ticket range.
             var token = OrderLookup.GenerateSecureToken();
             var legacy = new Order
             {
                 Id = Guid.NewGuid(),
                 StoreId = store.Id,
-                OrderNumber = "21",
+                OrderNumber = "15",
                 Status = OrderStatus.Pending,
                 CustomerToken = token,
                 CustomerTokenHash = TestData.TokenHash(token),
@@ -108,31 +108,34 @@ public sealed class OrderSafetyRegressionTests : IClassFixture<FastBipApiFactory
             await db.SaveChangesAsync();
 
             // The old ticket still resolves on the public lookup.
-            var lookup = await _client.GetAsync($"/api/public/stores/{store.Id}/orders/21");
+            var lookup = await _client.GetAsync($"/api/public/stores/{store.Id}/orders/15");
             Assert.Equal(HttpStatusCode.OK, lookup.StatusCode);
             var body = await lookup.Content.ReadFromJsonAsync<PublicOrderResponseDTO>();
             Assert.NotNull(body);
             Assert.Equal(legacy.Id, body!.OrderId);
-            Assert.Equal("21", body.OrderNumber);
+            Assert.Equal("15", body.OrderNumber);
 
-            // New orders cannot use a number from the physical Bipper range.
+            // New orders cannot use a number from the physical Bipper 1–20 range.
             var service = scope.ServiceProvider.GetRequiredService<IOrderService>();
             await Assert.ThrowsAsync<FastBip.Errors.BadRequestException>(() =>
                 service.CreateOrderAsync(
-                    new CreateOrderDTO { StoreId = store.Id, OrderNumber = "21" },
+                    new CreateOrderDTO { StoreId = store.Id, OrderNumber = "15" },
                     "test-admin",
                     isAdmin: true));
 
-            // The order pad offers only the FastBip range.
+            // The order pad offers the first employee block: 21–50.
             var available = await service.GetAvailableNumbersAsync(store.Id, "test-admin", isAdmin: true);
-            Assert.Equal(Enumerable.Range(101, 30).ToList(), available);
+            var range = Assert.Single(available.Ranges);
+            Assert.Equal(21, range.Start);
+            Assert.Equal(50, range.End);
+            Assert.Equal(Enumerable.Range(21, 30).ToList(), available.Available);
         }
     }
 
     [Fact]
     public async Task PublicPages_AndPushSubscribe_NeverChangeTheOrderStatus()
     {
-        var (storeId, order) = await CreateOrderAsync("111");
+        var (storeId, order) = await CreateOrderAsync("31");
         var token = order.CustomerUrl.Split('/').Last();
 
         // Scan / open the tracking page several times, on several "devices".
@@ -141,7 +144,7 @@ public sealed class OrderSafetyRegressionTests : IClassFixture<FastBipApiFactory
             Assert.Equal(HttpStatusCode.OK,
                 (await _client.GetAsync($"/api/public/orders/{token}")).StatusCode);
             Assert.Equal(HttpStatusCode.OK,
-                (await _client.GetAsync($"/api/public/stores/{storeId}/orders/111")).StatusCode);
+                (await _client.GetAsync($"/api/public/stores/{storeId}/orders/31")).StatusCode);
             Assert.Equal(HttpStatusCode.OK,
                 (await _client.GetAsync($"/api/public/stores/{storeId}/orders")).StatusCode);
         }
@@ -154,7 +157,7 @@ public sealed class OrderSafetyRegressionTests : IClassFixture<FastBipApiFactory
             keys = new { p256dh = "key", auth = "auth" }
         });
         await _client.PostAsync(
-            $"/api/public/stores/{storeId}/orders/111/ack?key={Uri.EscapeDataString("fake")}", null);
+            $"/api/public/stores/{storeId}/orders/31/ack?key={Uri.EscapeDataString("fake")}", null);
 
         using var scope = _factory.CreateServiceScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -167,7 +170,7 @@ public sealed class OrderSafetyRegressionTests : IClassFixture<FastBipApiFactory
     [Fact]
     public async Task OnlyOneConcurrentReadyUpdateWins_AndQueuesOneAlertSet()
     {
-        var (_, order) = await CreateOrderAsync("114");
+        var (_, order) = await CreateOrderAsync("34");
 
         using var scope = _factory.CreateServiceScope();
         var service = scope.ServiceProvider.GetRequiredService<IOrderService>();
@@ -192,15 +195,15 @@ public sealed class OrderSafetyRegressionTests : IClassFixture<FastBipApiFactory
     [Fact]
     public void OrderLabel_IsPlainDigits_InTheFastBipRange()
     {
-        // FastBip uses 101–130, so a ticket can never show a physical Bipper 1–20.
-        Assert.Equal("105", OrderService.OrderLabel("105"));
-        Assert.Equal("112", OrderService.OrderLabel("112"));
-        Assert.Equal("130", OrderService.OrderLabel("130"));
-        Assert.Equal(101, OrderLookup.MinOrderNumber);
-        Assert.Equal(130, OrderLookup.MaxOrderNumber);
-        Assert.Null(OrderLookup.NormalizeOrderNumber("31"));
-        Assert.Null(OrderLookup.NormalizeOrderNumber("100"));
-        Assert.Equal("105", OrderLookup.NormalizeOrderNumber(" 105 "));
+        // FastBip uses 21–1520, so a ticket can never show a physical Bipper 1–20.
+        Assert.Equal("25", OrderService.OrderLabel("25"));
+        Assert.Equal("32", OrderService.OrderLabel("32"));
+        Assert.Equal("50", OrderService.OrderLabel("50"));
+        Assert.Equal(21, OrderLookup.MinOrderNumber);
+        Assert.Equal(1520, OrderLookup.MaxOrderNumber);
+        Assert.Null(OrderLookup.NormalizeOrderNumber("0"));
+        Assert.Null(OrderLookup.NormalizeOrderNumber("1521"));
+        Assert.Equal("25", OrderLookup.NormalizeOrderNumber(" 25 "));
         // Legacy 1–30 tickets still resolve on the public lookup.
         Assert.Equal("5", OrderLookup.NormalizeOrderNumber("5"));
         Assert.Equal("21", OrderLookup.NormalizeOrderNumber("21"));

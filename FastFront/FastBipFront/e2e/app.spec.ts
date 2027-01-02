@@ -69,12 +69,12 @@ test('owner signs in, takes an order, and the customer tracking page updates to 
     customerUrl: string
     status: string
   }>
-  const order = orders.find((item) => item.orderNumber === '1')
+  const order = orders.find((item) => item.orderNumber === '21')
   expect(order).toBeTruthy()
 
   const trackingPage = await page.context().newPage()
   await trackingPage.goto(new URL(order!.customerUrl).pathname)
-  await expect(trackingPage.getByText('Order #1')).toBeVisible()
+  await expect(trackingPage.getByText('Order #21')).toBeVisible()
   await expect(trackingPage.getByText('Preparing', { exact: true })).toBeVisible()
 
   // Staff mark the order ready; the tracking page polls and shows Ready.
@@ -154,13 +154,13 @@ test('owner onboards an employee; employee takes an order; customer tracking upd
       customerUrl: string
       status: string
     }>
-    const order = orders.find((item) => item.orderNumber === '1')
+    const order = orders.find((item) => item.orderNumber === '21')
     expect(order).toBeTruthy()
 
     // The customer opens the tracking link on a separate session.
     const trackingPage = await customerContext.newPage()
     await trackingPage.goto(new URL(order!.customerUrl).pathname)
-    await expect(trackingPage.getByText('Order #1')).toBeVisible()
+    await expect(trackingPage.getByText('Order #21')).toBeVisible()
     // A new order starts in Preparing, so the next step is directly "Mark ready".
     await expect(trackingPage.getByText('Preparing', { exact: true })).toBeVisible()
 

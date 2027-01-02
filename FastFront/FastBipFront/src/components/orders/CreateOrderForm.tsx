@@ -4,12 +4,12 @@ import { getErrorMessages } from '../../services/apiClient'
 import { orderService } from '../../services/orderService'
 import { useAsyncResource } from '../../hooks/useAsyncResource'
 import { useI18n } from '../../i18n/i18nContext'
-import type { OrderResponse } from '../../types/order'
+import type { OrderNumberAvailability, OrderResponse } from '../../types/order'
 import type { StoreResponse } from '../../types/store'
 import { Alert } from '../ui/Alert'
 import { OrderNumberPad } from './OrderNumberPad'
 
-const EMPTY_NUMBERS: number[] = []
+const EMPTY_AVAILABILITY: OrderNumberAvailability = { ranges: [], available: [] }
 
 interface CreateOrderFormProps {
   stores: StoreResponse[]
@@ -32,12 +32,14 @@ export function CreateOrderForm({
     () =>
       storeId
         ? orderService.availableNumbers(storeId)
-        : Promise.resolve(EMPTY_NUMBERS),
+        : Promise.resolve(EMPTY_AVAILABILITY),
     [storeId],
   )
 
   const numbersResource = useAsyncResource(loadNumbers, `${storeId}:${refreshKey}`)
-  const numbers = numbersResource.data ?? EMPTY_NUMBERS
+  const availability = numbersResource.data ?? EMPTY_AVAILABILITY
+  const numbers = availability.available
+  const ranges = availability.ranges
 
   const [chosenNumber, setChosenNumber] = useState('')
   const [busy, setBusy] = useState(false)
@@ -124,6 +126,7 @@ export function CreateOrderForm({
         </div>
 
         <OrderNumberPad
+          ranges={ranges}
           available={numbers}
           value={orderNumber}
           onChange={setChosenNumber}
@@ -135,7 +138,7 @@ export function CreateOrderForm({
       {noNumbersLeft && !numbersResource.error && (
         <Alert variant="info">
           {t(
-            'All 30 FastBip numbers (101–130) are in use for this store. Complete, cancel or wait for an order to age out to free one.',
+            'All numbers in your range are in use. Complete, cancel or wait for an order to age out to free one.',
           )}
         </Alert>
       )}

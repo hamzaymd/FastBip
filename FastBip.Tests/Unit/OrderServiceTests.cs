@@ -29,7 +29,7 @@ public sealed class OrderServiceTests : IDisposable
     public async Task MarkingReady_AlertsStaffOnceAndTheCustomerRepeatedly()
     {
         var store = await TestData.SeedStoreAsync(_fixture.Context);
-        var created = await CreateOrderAsync(store, "107");
+        var created = await CreateOrderAsync(store, "27");
         _fixture.Queue.Calls.Clear(); // drop the "new order" staff alert
 
         var updated = await _fixture.Service.ChangeStatusAsync(
@@ -64,7 +64,7 @@ public sealed class OrderServiceTests : IDisposable
     public async Task CompletingAnOrder_StopsItsPendingCustomerAlerts()
     {
         var store = await TestData.SeedStoreAsync(_fixture.Context);
-        var created = await CreateOrderAsync(store, "113");
+        var created = await CreateOrderAsync(store, "33");
         await _fixture.Service.ChangeStatusAsync(created.Id, OrderStatus.Ready, ActorId, isAdmin: true);
 
         _fixture.Context.PushOutbox.Add(Pending(created.Id));
@@ -87,7 +87,7 @@ public sealed class OrderServiceTests : IDisposable
     public async Task NewOrder_StartsPreparing_AndAlertsOnlyStaff()
     {
         var store = await TestData.SeedStoreAsync(_fixture.Context);
-        var created = await CreateOrderAsync(store, "109");
+        var created = await CreateOrderAsync(store, "29");
 
         Assert.Equal("Preparing", created.Status);
 
@@ -104,7 +104,7 @@ public sealed class OrderServiceTests : IDisposable
     public async Task IllegalStatusChanges_AreRejected()
     {
         var store = await TestData.SeedStoreAsync(_fixture.Context);
-        var created = await CreateOrderAsync(store, "108");
+        var created = await CreateOrderAsync(store, "28");
 
         // Preparing → Completed skips the pickup step.
         await Assert.ThrowsAsync<ConflictException>(() =>
@@ -124,7 +124,7 @@ public sealed class OrderServiceTests : IDisposable
     public async Task Acknowledge_StopsOnlyThePendingAlertsOfThatOrder()
     {
         var store = await TestData.SeedStoreAsync(_fixture.Context);
-        var created = await CreateOrderAsync(store, "110");
+        var created = await CreateOrderAsync(store, "30");
 
         var pendingMine = Pending(created.Id);
         var pendingOtherOrder = Pending(Guid.NewGuid());
@@ -155,13 +155,13 @@ public sealed class OrderServiceTests : IDisposable
     public async Task PublicToken_ResolvesUntilTheLinkExpires()
     {
         var store = await TestData.SeedStoreAsync(_fixture.Context);
-        var created = await CreateOrderAsync(store, "111");
+        var created = await CreateOrderAsync(store, "31");
         var token = Token(created);
 
         var lookup = await _fixture.Service.GetOrderByTokenAsync(token);
 
         Assert.NotNull(lookup);
-        Assert.Equal("111", lookup!.OrderNumber);
+        Assert.Equal("31", lookup!.OrderNumber);
         Assert.Equal("Preparing", lookup.Status);
         Assert.Equal(store.Name, lookup.StoreName);
         Assert.Equal(created.Id, await _fixture.Service.GetActiveOrderIdAsync(token));
@@ -181,7 +181,8 @@ public sealed class OrderServiceTests : IDisposable
     [Theory]
     [InlineData("01")]   // one number must have one representation
     [InlineData("0")]
-    [InlineData("31")]
+    [InlineData("20")]   // physical Bipper range
+    [InlineData("1521")]
     [InlineData("abc")]
     [InlineData("")]
     public async Task CreateOrder_RejectsMalformedNumbers(string number)
@@ -199,16 +200,16 @@ public sealed class OrderServiceTests : IDisposable
     public async Task CreateOrder_RejectsANumberAnActiveOrderUses()
     {
         var store = await TestData.SeedStoreAsync(_fixture.Context);
-        await CreateOrderAsync(store, "112");
+        await CreateOrderAsync(store, "32");
 
-        await Assert.ThrowsAsync<BadRequestException>(() => CreateOrderAsync(store, "112"));
+        await Assert.ThrowsAsync<BadRequestException>(() => CreateOrderAsync(store, "32"));
     }
 
     [Fact]
     public async Task ActiveOrderNumber_IsEnforcedByTheDatabaseUnderConcurrency()
     {
         var store = await TestData.SeedStoreAsync(_fixture.Context);
-        var first = await CreateOrderAsync(store, "112");
+        var first = await CreateOrderAsync(store, "32");
 
         // Two staff taps at the same instant: both pass the pre-check, so the
         // filtered unique index must reject the second live row.
@@ -218,7 +219,7 @@ public sealed class OrderServiceTests : IDisposable
             {
                 Id = Guid.NewGuid(),
                 StoreId = store.Id,
-                OrderNumber = "112",
+                OrderNumber = "32",
                 Status = OrderStatus.Pending,
                 CustomerToken = "duplicate-token",
                 CustomerTokenHash = TestData.TokenHash("duplicate-token"),
@@ -234,7 +235,7 @@ public sealed class OrderServiceTests : IDisposable
         await _fixture.Service.ChangeStatusAsync(first.Id, OrderStatus.Ready, ActorId, isAdmin: true);
         await _fixture.Service.ChangeStatusAsync(first.Id, OrderStatus.Completed, ActorId, isAdmin: true);
 
-        var reused = await CreateOrderAsync(store, "112");
+        var reused = await CreateOrderAsync(store, "32");
         Assert.NotEqual(first.Id, reused.Id);
     }
 
@@ -242,9 +243,9 @@ public sealed class OrderServiceTests : IDisposable
     public async Task MarkReadyBulk_MarksEveryOrderAndAlertsEachOne()
     {
         var store = await TestData.SeedStoreAsync(_fixture.Context);
-        var first = await CreateOrderAsync(store, "121");
-        var second = await CreateOrderAsync(store, "122");
-        var third = await CreateOrderAsync(store, "123");
+        var first = await CreateOrderAsync(store, "41");
+        var second = await CreateOrderAsync(store, "42");
+        var third = await CreateOrderAsync(store, "43");
         _fixture.Queue.Calls.Clear();
 
         var results = await _fixture.Service.MarkReadyBulkAsync(
@@ -281,8 +282,8 @@ public sealed class OrderServiceTests : IDisposable
     public async Task MarkReadyBulk_ReportsBadOrdersWithoutStoppingTheOthers()
     {
         var store = await TestData.SeedStoreAsync(_fixture.Context);
-        var pending = await CreateOrderAsync(store, "124");
-        var alreadyReady = await CreateOrderAsync(store, "125");
+        var pending = await CreateOrderAsync(store, "44");
+        var alreadyReady = await CreateOrderAsync(store, "45");
         await _fixture.Service.ChangeStatusAsync(alreadyReady.Id, OrderStatus.Ready, ActorId, isAdmin: true);
         var unknown = Guid.NewGuid();
 

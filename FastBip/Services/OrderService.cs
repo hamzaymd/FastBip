@@ -70,6 +70,17 @@ public class OrderService : IOrderService
                 "This workspace is suspended. Restore the subscription to take new orders.");
         }
 
+        // An employee may only use their own block (21–50, 51–80, ...).
+        var allowedRanges = await GetAllowedRangesAsync(store, userId, isAdmin);
+
+        if (!allowedRanges.Any(range =>
+                orderNumber >= range.Start && orderNumber <= range.End))
+        {
+            throw new BadRequestException(allowedRanges.Count == 1
+                ? $"Order number must be between {allowedRanges[0].Start} and {allowedRanges[0].End}."
+                : "Order number is not in an active staff range for this store.");
+        }
+
         var number = orderNumber.ToString();
 
         if (await IsNumberInUseAsync(store.Id, number))
@@ -416,13 +427,15 @@ public class OrderService : IOrderService
             .FirstOrDefaultAsync();
     }
 
-    public async Task<List<int>> GetAvailableNumbersAsync(
+    public async Task<OrderNumberAvailabilityDTO> GetAvailableNumbersAsync(
         Guid storeId,
         string userId,
         bool isAdmin)
     {
         var store = await FindAccessibleStoreAsync(storeId, userId, isAdmin)
             ?? throw new NotFoundException("Store not found.");
+
+        var ranges = await GetAllowedRangesAsync(store, userId, isAdmin);
 
         var usedNumbers = await _context.Orders
             .AsNoTracking()
@@ -438,10 +451,18 @@ public class OrderService : IOrderService
             .Select(value => int.TryParse(value, out var parsed) ? parsed : 0)
             .ToHashSet();
 
-        return Enumerable
-            .Range(MinOrderNumber, MaxOrderNumber - MinOrderNumber + 1)
+        var available = ranges
+            .SelectMany(range => Enumerable.Range(range.Start, range.End - range.Start + 1))
             .Where(number => !used.Contains(number))
+            .Distinct()
+            .OrderBy(number => number)
             .ToList();
+
+        return new OrderNumberAvailabilityDTO
+        {
+            Ranges = ranges,
+            Available = available
+        };
     }
 
     public async Task<List<OrderListItemDTO>> GetOrdersAsync(
@@ -738,11 +759,77 @@ public class OrderService : IOrderService
             return false;
 
         // Reject "0105", "+105", " 105 " variants so one number has one
-        // representation. New orders only use the FastBip range 101–130.
+        // representation. New orders use the employee number blocks (21+).
         return number >= MinOrderNumber
             && number <= MaxOrderNumber
             && number.ToString() == value?.Trim();
     }
+
+    /// <summary>
+    /// Numbers the caller may take at this store. Staff get their own block;
+    /// owners and administrators get every staff block, or the first block
+    /// when the store has no employees yet.
+    /// </summary>
+    private async Task<List<OrderNumberRangeDTO>> GetAllowedRangesAsync(
+        Store store,
+        string userId,
+        bool isAdmin)
+    {
+        if (!isAdmin)
+        {
+            var user = await _userManager.FindByIdAsync(userId);
+
+            if (user is not null && await IsEmployeeOnlyAsync(user))
+            {
+                var link = await _context.RestaurantEmployees
+                    .FirstOrDefaultAsync(e => e.UserId == userId && e.RestaurantId == store.Id);
+
+                if (link is null)
+                    return new List<OrderNumberRangeDTO>();
+
+                if (link.OrderRangeStart <= 0)
+                {
+                    var usedStarts = await _context.RestaurantEmployees
+                        .AsNoTracking()
+                        .Where(e => e.RestaurantId == store.Id && e.UserId != userId)
+                        .Select(e => e.OrderRangeStart)
+                        .ToListAsync();
+
+                    var assigned = OrderRanges.NextFreeStart(usedStarts);
+
+                    if (assigned is null)
+                        return new List<OrderNumberRangeDTO>();
+
+                    link.OrderRangeStart = assigned.Value;
+                    await _context.SaveChangesAsync();
+                }
+
+                return new List<OrderNumberRangeDTO>
+                {
+                    ToRange(link.OrderRangeStart)
+                };
+            }
+        }
+
+        var starts = await _context.RestaurantEmployees
+            .AsNoTracking()
+            .Where(e => e.RestaurantId == store.Id && e.OrderRangeStart > 0)
+            .Select(e => e.OrderRangeStart)
+            .Distinct()
+            .OrderBy(start => start)
+            .ToListAsync();
+
+        if (starts.Count == 0)
+            starts.Add(OrderRanges.FirstStart);
+
+        return starts.Select(ToRange).ToList();
+    }
+
+    private static OrderNumberRangeDTO ToRange(int start) => new()
+    {
+        Start = start,
+        End = OrderRanges.EndFor(start)
+    };
 
     private async Task<bool> IsNumberInUseAsync(Guid storeId, string number)
     {

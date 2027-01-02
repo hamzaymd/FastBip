@@ -128,11 +128,19 @@ if (!dryRun)
     var userIds = new HashSet<string>(await target.Users.Select(row => row.Id).ToListAsync());
 
     // Composite primary key: a re-run must not try to insert the same link twice.
-    var existingEmployeeLinks = (await target.RestaurantEmployees
-            .Select(row => new { row.UserId, row.RestaurantId })
-            .ToListAsync())
+    var existingLinks = await target.RestaurantEmployees
+        .Select(row => new { row.UserId, row.RestaurantId, row.OrderRangeStart })
+        .ToListAsync();
+
+    var existingEmployeeLinks = existingLinks
         .Select(row => (row.UserId, row.RestaurantId))
         .ToHashSet();
+
+    var usedRangeStarts = existingLinks
+        .GroupBy(row => row.RestaurantId)
+        .ToDictionary(
+            group => group.Key,
+            group => group.Select(row => row.OrderRangeStart).ToList());
 
     var newEmployeeLinks = employees
         .Where(link => userIds.Contains(link.UserId)
@@ -140,11 +148,30 @@ if (!dryRun)
             && !existingEmployeeLinks.Contains((link.UserId, link.RestaurantId)))
         .ToList();
 
-    target.RestaurantEmployees.AddRange(newEmployeeLinks.Select(link => new RestaurantEmployee
+    foreach (var group in newEmployeeLinks.GroupBy(link => link.RestaurantId))
     {
-        UserId = link.UserId,
-        RestaurantId = link.RestaurantId
-    }));
+        if (!usedRangeStarts.TryGetValue(group.Key, out var usedStarts))
+        {
+            usedStarts = new List<int>();
+            usedRangeStarts[group.Key] = usedStarts;
+        }
+
+        foreach (var link in group)
+        {
+            var rangeStart = FastBip.Services.OrderRanges.NextFreeStart(usedStarts)
+                ?? throw new InvalidOperationException(
+                    "This store has no free order number range. Remove an employee or upgrade the plan.");
+
+            usedStarts.Add(rangeStart);
+
+            target.RestaurantEmployees.Add(new RestaurantEmployee
+            {
+                UserId = link.UserId,
+                RestaurantId = link.RestaurantId,
+                OrderRangeStart = rangeStart
+            });
+        }
+    }
 
     // Role rows are created by the API on startup, but this tool may run before
     // the app: make sure every role name exists, then map by name rather than by

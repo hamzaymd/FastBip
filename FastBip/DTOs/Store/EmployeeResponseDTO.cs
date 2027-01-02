@@ -15,6 +15,12 @@
 
         public string Role { get; set; } = string.Empty;
 
+        /// <summary>First order number of this employee's block.</summary>
+        public int OrderRangeStart { get; set; }
+
+        /// <summary>Last order number of this employee's block.</summary>
+        public int OrderRangeEnd { get; set; }
+
         /// <summary>
         /// Password the owner must give the employee. Only present in the response that
         /// creates the account — it is never stored in clear text and never returned

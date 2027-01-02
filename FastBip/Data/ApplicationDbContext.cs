@@ -29,6 +29,9 @@ namespace FastBip.Data
             {
                 e.HasKey(re => new { re.UserId, re.RestaurantId });
 
+                // Two employees in one store can never share the same number block.
+                e.HasIndex(re => new { re.RestaurantId, re.OrderRangeStart }).IsUnique();
+
                 e.HasOne(re => re.User)
                  .WithMany(u => u.Employees)
                  .HasForeignKey(re => re.UserId)

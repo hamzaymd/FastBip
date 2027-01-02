@@ -3,6 +3,7 @@ import type {
   CreateOrderRequest,
   MarkReadyResult,
   OrderListItem,
+  OrderNumberAvailability,
   OrderReminderResult,
   OrderResponse,
   PublicOrderResponse,
@@ -76,9 +77,9 @@ export const orderService = {
     })
   },
 
-  /** GET /orders/available?storeId=... — free FastBip numbers 101–130. */
-  availableNumbers(storeId: string): Promise<number[]> {
-    return apiRequest<number[]>(
+  /** GET /orders/available?storeId=... — the caller's number blocks and free numbers. */
+  availableNumbers(storeId: string): Promise<OrderNumberAvailability> {
+    return apiRequest<OrderNumberAvailability>(
       `/api/orders/available?storeId=${encodeURIComponent(storeId)}`,
     )
   },

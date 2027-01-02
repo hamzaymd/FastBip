@@ -236,6 +236,8 @@ const fr: Table = {
   'just now': 'à l’instant',
 
   // Orders page
+  'Tap a free number in your range to take an order, then move it through the queue.':
+    'Touchez un numéro libre de votre plage pour prendre une commande, puis faites-la avancer dans la file.',
   'Tap a free number between 101 and 130 to take an order, then move it through the queue.':
     'Touchez un numéro libre entre 101 et 130 pour prendre une commande, puis faites-la avancer dans la file.',
   'Create an order, show its QR to the customer and move it through the queue.':
@@ -292,12 +294,17 @@ const fr: Table = {
   'No stores available': 'Aucun magasin disponible',
   'Order number': 'Numéro de commande',
   'Create order': 'Créer la commande',
+  'All numbers in your range are in use. Complete, cancel or wait for an order to age out to free one.':
+    'Tous les numéros de votre plage sont utilisés. Terminez, annulez ou attendez qu’une commande expire pour en libérer un.',
   'All 30 FastBip numbers (101–130) are in use for this store. Complete, cancel or wait for an order to age out to free one.':
     'Les 30 numéros sont utilisés pour ce magasin. Terminez, annulez ou attendez qu’une commande expire pour en libérer un.',
+  'Order numbers {start} to {end}': 'Numéros de commande de {start} à {end}',
+  'Order numbers': 'Numéros de commande',
   'Order numbers 101 to 130': 'Numéros de commande de 101 à 130',
   'Order number {number}': 'Numéro de commande {number}',
   'Order number {number} in use': 'Numéro de commande {number} utilisé',
   'Loading numbers…': 'Chargement des numéros…',
+  'All numbers in your range are free at this store.': 'Tous les numéros de votre plage sont libres dans ce magasin.',
   'All numbers 101–130 are free at this store.': 'Tous les numéros de 101 à 130 sont libres dans ce magasin.',
   'Unavailable: {list}': 'Indisponibles : {list}',
   'Order #{number}': 'Commande n° {number}',
@@ -336,6 +343,7 @@ const fr: Table = {
   'Create store': 'Créer le magasin',
   'Open orders': 'Ouvrir les commandes',
   Employees: 'Employés',
+  'Numbers {start}–{end}': 'Numéros {start}–{end}',
   'Store name': 'Nom du magasin',
   'Delete store': 'Supprimer le magasin',
   'Delete "{name}"? This cannot be undone.': 'Supprimer « {name} » ? Cette action est définitive.',
@@ -361,6 +369,7 @@ const fr: Table = {
   'Type the number on your receipt or order ticket, then tap “See my order”.':
     'Saisissez le numéro sur votre reçu ou votre ticket de commande, puis touchez « Voir ma commande ».',
   'See my order': 'Voir ma commande',
+  'Enter a valid order number.': 'Saisissez un numéro de commande valide.',
   'Enter an order number between 101 and 130.': 'Saisissez un numéro de commande entre 101 et 130.',
   'Order #{number} is not live right now. Ask the counter staff if you are unsure.':
     'La commande n° {number} n’est pas en cours. Demandez au personnel du comptoir en cas de doute.',
@@ -891,6 +900,8 @@ const ar: Table = {
   'just now': 'الآن',
 
   // Orders page
+  'Tap a free number in your range to take an order, then move it through the queue.':
+    'اضغط رقما حرا في نطاقك لأخذ طلب، ثم حركه في الطابور.',
   'Tap a free number between 101 and 130 to take an order, then move it through the queue.':
     'اضغط رقما حرا بين 101 و130 لأخذ طلب، ثم حركه في الطابور.',
   'Create an order, show its QR to the customer and move it through the queue.':
@@ -947,12 +958,17 @@ const ar: Table = {
   'No stores available': 'لا متاجر متاحة',
   'Order number': 'رقم الطلب',
   'Create order': 'إنشاء الطلب',
+  'All numbers in your range are in use. Complete, cancel or wait for an order to age out to free one.':
+    'كل الأرقام في نطاقك مستخدمة. أكمل أو ألغ طلبا أو انتظر انتهاء صلاحية طلب لتحرير رقم.',
   'All 30 FastBip numbers (101–130) are in use for this store. Complete, cancel or wait for an order to age out to free one.':
     'كل الأرقام الثلاثين مستخدمة في هذا المتجر. أكمل أو ألغ طلبا أو انتظر انتهاء صلاحية طلب لتحرير رقم.',
+  'Order numbers {start} to {end}': 'أرقام الطلبات من {start} إلى {end}',
+  'Order numbers': 'أرقام الطلبات',
   'Order numbers 101 to 130': 'أرقام الطلبات من 101 إلى 130',
   'Order number {number}': 'رقم الطلب {number}',
   'Order number {number} in use': 'رقم الطلب {number} مستخدم',
   'Loading numbers…': 'جار تحميل الأرقام…',
+  'All numbers in your range are free at this store.': 'كل الأرقام في نطاقك حرة في هذا المتجر.',
   'All numbers 101–130 are free at this store.': 'كل الأرقام من 101 إلى 130 حرة في هذا المتجر.',
   'Unavailable: {list}': 'غير متاحة: {list}',
   'Order #{number}': 'الطلب رقم {number}',
@@ -990,6 +1006,7 @@ const ar: Table = {
   'Create store': 'إنشاء المتجر',
   'Open orders': 'فتح الطلبات',
   Employees: 'الموظفون',
+  'Numbers {start}–{end}': 'الأرقام {start}–{end}',
   'Store name': 'اسم المتجر',
   'Delete store': 'حذف المتجر',
   'Delete "{name}"? This cannot be undone.': 'حذف "{name}"؟ لا يمكن التراجع.',
@@ -1015,6 +1032,7 @@ const ar: Table = {
   'Type the number on your receipt or order ticket, then tap “See my order”.':
     'اكتب الرقم الموجود على إيصالك أو تذكرة طلبك، ثم اضغط «عرض طلبي».',
   'See my order': 'عرض طلبي',
+  'Enter a valid order number.': 'أدخل رقم طلب صالحا.',
   'Enter an order number between 101 and 130.': 'أدخل رقم طلب بين 101 و130.',
   'Order #{number} is not live right now. Ask the counter staff if you are unsure.':
     'الطلب رقم {number} غير نشط حاليًا. اسأل موظفي المنصة إن لم تكن متأكدًا.',
@@ -1411,6 +1429,10 @@ const serverFr: Table = {
   'Order not found or expired.': 'Commande introuvable ou expirée.',
   'Order number must be a whole number between 101 and 130.':
     'Le numéro de commande doit être un entier entre 101 et 130.',
+  'Order number is not in an active staff range for this store.':
+    'Le numéro de commande n’est pas dans une plage du personnel de ce magasin.',
+  'This store has no free order number range. Remove an employee or upgrade the plan.':
+    'Ce magasin n’a plus de plage de numéros libre. Retirez un employé ou passez à une offre supérieure.',
   'This workspace is suspended. Restore the subscription to take new orders.':
     'Cet espace de travail est suspendu. Rétablissez l’abonnement pour prendre de nouvelles commandes.',
   'This workspace is suspended. Restore the subscription to keep making changes.':
@@ -1536,6 +1558,10 @@ const serverAr: Table = {
   'Order not found or expired.': 'الطلب غير موجود أو منتهي الصلاحية.',
   'Order number must be a whole number between 101 and 130.':
     'يجب أن يكون رقم الطلب عددًا صحيحًا بين 101 و130.',
+  'Order number is not in an active staff range for this store.':
+    'رقم الطلب ليس ضمن نطاق الموظفين النشط لهذا المتجر.',
+  'This store has no free order number range. Remove an employee or upgrade the plan.':
+    'لا يوجد نطاق أرقام حر لهذا المتجر. احذف موظفا أو قم بترقية الخطة.',
   'This workspace is suspended. Restore the subscription to take new orders.':
     'مساحة العمل هذه موقوفة. استرجع الاشتراك لاستلام طلبات جديدة.',
   'This workspace is suspended. Restore the subscription to keep making changes.':
@@ -1600,6 +1626,16 @@ interface ServerPattern {
 
 // Server messages that carry a value (a number, plan or status).
 const SERVER_PATTERNS: ServerPattern[] = [
+  {
+    pattern: /^Order number must be between (\d+) and (\d+)\.$/,
+    fr: (m) => `Le numéro de commande doit être entre ${m[1]} et ${m[2]}.`,
+    ar: (m) => `يجب أن يكون رقم الطلب بين ${m[1]} و${m[2]}.`,
+  },
+  {
+    pattern: /^Order number must be a whole number between (\d+) and (\d+)\.$/,
+    fr: (m) => `Le numéro de commande doit être un entier entre ${m[1]} et ${m[2]}.`,
+    ar: (m) => `يجب أن يكون رقم الطلب عددًا صحيحًا بين ${m[1]} و${m[2]}.`,
+  },
   {
     pattern: /^Order number (\d+) is already in use at this store\.$/,
     fr: (m) => `Le numéro de commande ${m[1]} est déjà utilisé dans ce magasin.`,

@@ -69,7 +69,8 @@ public static class DemoDataSeeder
         context.RestaurantEmployees.Add(new RestaurantEmployee
         {
             UserId = employee.Id,
-            RestaurantId = downtown.Id
+            RestaurantId = downtown.Id,
+            OrderRangeStart = FastBip.Services.OrderRanges.FirstStart
         });
 
         // Dashboard mockup data: a day of service per store, so the KPI cards,

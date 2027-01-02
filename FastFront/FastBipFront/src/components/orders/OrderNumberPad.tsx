@@ -1,15 +1,11 @@
 import { useI18n } from '../../i18n/i18nContext'
+import type { OrderNumberRange } from '../../types/order'
 
-// FastBip range only: physical Bippers use 1–20, so 101–130 never collide.
-const NUMBER_MIN = 101
-const NUMBER_MAX = 130
-
-const CELLS: number[] = Array.from(
-  { length: NUMBER_MAX - NUMBER_MIN + 1 },
-  (_, index) => NUMBER_MIN + index,
-)
+const LOADING_CELLS: number[] = Array.from({ length: 30 }, (_, index) => index)
 
 interface OrderNumberPadProps {
+  /** Number blocks the signed-in user may use at the selected store. */
+  ranges: OrderNumberRange[]
   /** Numbers the API reports as free for the selected store. */
   available: number[]
   value: string
@@ -24,6 +20,7 @@ interface OrderNumberPadProps {
  * unavailable ones are also listed underneath the pad.
  */
 export function OrderNumberPad({
+  ranges,
   available,
   value,
   onChange,
@@ -35,24 +32,34 @@ export function OrderNumberPad({
   if (loading) {
     return (
       <div className="grid grid-cols-5 gap-2 sm:grid-cols-10" aria-hidden="true">
-        {CELLS.map((number) => (
+        {LOADING_CELLS.map((number) => (
           <div key={number} className="skeleton h-12 rounded-field" />
         ))}
       </div>
     )
   }
 
+  const cells = ranges.flatMap((range) =>
+    Array.from({ length: range.end - range.start + 1 }, (_, index) => range.start + index),
+  )
   const availableSet = new Set(available)
-  const unavailable = CELLS.filter((number) => !availableSet.has(number))
+  const unavailable = cells.filter((number) => !availableSet.has(number))
+  const ariaLabel =
+    ranges.length === 1
+      ? t('Order numbers {start} to {end}', {
+          start: ranges[0].start,
+          end: ranges[0].end,
+        })
+      : t('Order numbers')
 
   return (
     <div className="flex flex-col gap-3">
       <div
         className="grid grid-cols-5 gap-2 sm:grid-cols-10"
         role="group"
-        aria-label={t('Order numbers 101 to 130')}
+        aria-label={ariaLabel}
       >
-        {CELLS.map((number) => {
+        {cells.map((number) => {
           const isAvailable = availableSet.has(number)
           const isSelected = value === String(number)
 
@@ -82,7 +89,7 @@ export function OrderNumberPad({
         {loading
           ? t('Loading numbers…')
           : unavailable.length === 0
-            ? t('All numbers 101–130 are free at this store.')
+            ? t('All numbers in your range are free at this store.')
             : t('Unavailable: {list}', { list: unavailable.join(', ') })}
       </p>
     </div>

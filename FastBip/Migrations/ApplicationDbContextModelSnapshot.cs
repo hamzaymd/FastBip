@@ -343,9 +343,13 @@ namespace FastBip.Migrations
                     b.Property<Guid>("RestaurantId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("OrderRangeStart")
+                        .HasColumnType("integer");
+
                     b.HasKey("UserId", "RestaurantId");
 
-                    b.HasIndex("RestaurantId");
+                    b.HasIndex("RestaurantId", "OrderRangeStart")
+                        .IsUnique();
 
                     b.ToTable("RestaurantEmployees");
                 });

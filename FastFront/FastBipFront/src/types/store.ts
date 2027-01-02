@@ -19,6 +19,10 @@ export interface StoreEmployee {
   /** Sign-in name; the API uses the employee's email address. */
   userName: string | null
   role: string
+  /** First order number of this employee's block (21, 51, 81, ...). */
+  orderRangeStart: number
+  /** Last order number of this employee's block. */
+  orderRangeEnd: number
   /**
    * Only set by the response that creates the account: the password the owner has to
    * hand over. The list endpoint never returns it.

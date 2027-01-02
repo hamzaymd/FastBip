@@ -181,6 +181,15 @@ export function StoreEmployeesModal({ store, onClose }: StoreEmployeesModalProps
                   </p>
                   <p className="truncate text-xs text-base-content/60">
                     {employee.email ?? '—'} · {employee.role}
+                    {employee.orderRangeStart > 0 && (
+                      <>
+                        {' · '}
+                        {t('Numbers {start}–{end}', {
+                          start: employee.orderRangeStart,
+                          end: employee.orderRangeEnd,
+                        })}
+                      </>
+                    )}
                   </p>
                 </div>
                 <button

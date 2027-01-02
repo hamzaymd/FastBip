@@ -52,10 +52,10 @@ public class OrderController : ControllerBase
         if (storeId is null)
             return BadRequest(new { message = "storeId is required." });
 
-        var numbers = await _orderService.GetAvailableNumbersAsync(
+        var availability = await _orderService.GetAvailableNumbersAsync(
             storeId.Value, userId, User.IsInRole("Admin"));
 
-        return Ok(numbers);
+        return Ok(availability);
     }
 
     // GET: api/orders/events?storeId=...  (Server-Sent Events)

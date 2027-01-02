@@ -10,18 +10,19 @@ namespace FastBip.Services;
 /// </summary>
 public static class OrderLookup
 {
-    // FastBip digital numbers live in their own range. Physical Bippers use
-    // 1–20, so 101–130 can never collide with them on a ticket or in the kitchen.
-    public const int MinOrderNumber = 101;
-    public const int MaxOrderNumber = 130;
+    // New orders use per-employee blocks (21–50, 51–80, ...). Physical Bippers
+    // use 1–20, so those numbers never collide on a ticket or in the kitchen.
+    public const int MinOrderNumber = OrderRanges.FirstStart;
+    public const int MaxOrderNumber = OrderRanges.LastEnd;
 
     // Older tickets and active orders may still carry the previous 1–30 range.
     public const int LegacyMinOrderNumber = 1;
     public const int LegacyMaxOrderNumber = 30;
 
     /// <summary>
-    /// " 105 " becomes "105". A number is valid when it is in 101–130 (new
-    /// FastBip range) or 1–30 (legacy range). Anything else becomes null.
+    /// " 105 " becomes "105". A number is valid when it is in the new
+    /// employee ranges (21–1520) or the legacy 1–30 range. Anything else
+    /// becomes null.
     /// </summary>
     public static string? NormalizeOrderNumber(string? raw)
     {

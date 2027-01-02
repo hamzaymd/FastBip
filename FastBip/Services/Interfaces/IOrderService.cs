@@ -44,8 +44,11 @@ namespace FastBip.Services.Interfaces
         /// <summary>Customer opened the tracking page: stop repeating its pending alerts.</summary>
         Task AcknowledgeOrderPushAsync(Guid orderId);
 
-        /// <summary>FastBip numbers 101–130 not used by an active order in this store.</summary>
-        Task<List<int>> GetAvailableNumbersAsync(
+        /// <summary>
+        /// Order number blocks the caller may use at this store, with the
+        /// numbers in those blocks that no active order uses.
+        /// </summary>
+        Task<OrderNumberAvailabilityDTO> GetAvailableNumbersAsync(
             Guid storeId,
             string userId,
             bool isAdmin);

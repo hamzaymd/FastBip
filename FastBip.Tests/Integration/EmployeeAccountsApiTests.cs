@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FastBip.Data;
 using FastBip.DTOs.Auth;
+using FastBip.DTOs.Order;
 using FastBip.DTOs.Store;
 using FastBip.Models;
 using Microsoft.AspNetCore.Identity;
@@ -195,6 +196,62 @@ public sealed class EmployeeAccountsApiTests : IClassFixture<FastBipApiFactory>
         Assert.Contains("3 employee", problem!.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task Employees_GetSeparateNumberBlocks_AndCannotUseEachOthersNumbers()
+    {
+        var owner = await CreateOwnerWithStoreAsync();
+        var firstEmail = NewEmail("first");
+        var secondEmail = NewEmail("second");
+
+        var firstResponse = await AddEmployeeAsync(owner, new AddStoreEmployeeDTO
+        {
+            Email = firstEmail,
+            CreateAccount = true,
+            FirstName = "First",
+            LastName = "Employee",
+            Password = EmployeePassword
+        });
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        var first = await firstResponse.Content.ReadFromJsonAsync<EmployeeResponseDTO>();
+        Assert.NotNull(first);
+        Assert.Equal(21, first!.OrderRangeStart);
+        Assert.Equal(50, first.OrderRangeEnd);
+
+        var secondResponse = await AddEmployeeAsync(owner, new AddStoreEmployeeDTO
+        {
+            Email = secondEmail,
+            CreateAccount = true,
+            FirstName = "Second",
+            LastName = "Employee",
+            Password = EmployeePassword
+        });
+        Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
+        var second = await secondResponse.Content.ReadFromJsonAsync<EmployeeResponseDTO>();
+        Assert.NotNull(second);
+        Assert.Equal(51, second!.OrderRangeStart);
+        Assert.Equal(80, second.OrderRangeEnd);
+
+        var firstToken = await LoginAsync(firstEmail, EmployeePassword);
+        var secondToken = await LoginAsync(secondEmail, EmployeePassword);
+
+        var firstAvailableResponse = await GetWithTokenAsync(
+            $"/api/orders/available?storeId={owner.StoreId}", firstToken);
+        var firstAvailable = await firstAvailableResponse.Content
+            .ReadFromJsonAsync<OrderNumberAvailabilityDTO>();
+        Assert.NotNull(firstAvailable);
+        var firstRange = Assert.Single(firstAvailable!.Ranges);
+        Assert.Equal(21, firstRange.Start);
+        Assert.Equal(50, firstRange.End);
+        Assert.Contains(21, firstAvailable.Available);
+        Assert.DoesNotContain(51, firstAvailable.Available);
+
+        // Each employee can create an order in their own block, never in the other's.
+        Assert.Equal(HttpStatusCode.OK, (await CreateOrderAsync(firstToken, owner.StoreId, "21")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateOrderAsync(firstToken, owner.StoreId, "51")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await CreateOrderAsync(secondToken, owner.StoreId, "51")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateOrderAsync(secondToken, owner.StoreId, "21")).StatusCode);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────
 
     private sealed record OwnerSession(string Token, Guid StoreId, Guid TenantId);
@@ -269,6 +326,21 @@ public sealed class EmployeeAccountsApiTests : IClassFixture<FastBipApiFactory>
     private Task<HttpResponseMessage> GetWithTokenAsync(string path, string token)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        return _client.SendAsync(request);
+    }
+
+    private Task<HttpResponseMessage> CreateOrderAsync(string token, Guid storeId, string orderNumber)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/orders")
+        {
+            Content = JsonContent.Create(new CreateOrderDTO
+            {
+                StoreId = storeId,
+                OrderNumber = orderNumber
+            })
+        };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         return _client.SendAsync(request);

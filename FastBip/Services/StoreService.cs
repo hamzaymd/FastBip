@@ -170,10 +170,11 @@ namespace FastBip.Services
                 from employee in _context.RestaurantEmployees.AsNoTracking()
                 join user in _context.Users on employee.UserId equals user.Id
                 where employee.RestaurantId == storeId
-                orderby user.FirstName, user.LastName
+                orderby employee.OrderRangeStart, user.FirstName, user.LastName
                 select new
                 {
                     employee.UserId,
+                    employee.OrderRangeStart,
                     user.FirstName,
                     user.LastName,
                     user.Email,
@@ -205,7 +206,11 @@ namespace FastBip.Services
                 UserName = row.UserName,
                 Role = rolesByUser.TryGetValue(row.UserId, out var roles) && roles.Length > 0
                     ? roles
-                    : "Employee"
+                    : "Employee",
+                OrderRangeStart = row.OrderRangeStart,
+                OrderRangeEnd = row.OrderRangeStart > 0
+                    ? OrderRanges.EndFor(row.OrderRangeStart)
+                    : 0
                 // TemporaryPassword stays null here: the password is shown once, by the
                 // response that created the account.
             }).ToList();
@@ -305,10 +310,13 @@ namespace FastBip.Services
                 if (!role.Succeeded)
                     throw new BadRequestException(Describe(role));
 
+                var rangeStart = await ReserveOrderRangeStartAsync(store.Id);
+
                 _context.RestaurantEmployees.Add(new RestaurantEmployee
                 {
                     UserId = user.Id,
-                    RestaurantId = store.Id
+                    RestaurantId = store.Id,
+                    OrderRangeStart = rangeStart
                 });
 
                 await _context.SaveChangesAsync();
@@ -321,6 +329,12 @@ namespace FastBip.Services
                 throw;
             }
 
+            var assignedStart = await _context.RestaurantEmployees
+                .AsNoTracking()
+                .Where(e => e.UserId == user.Id && e.RestaurantId == store.Id)
+                .Select(e => e.OrderRangeStart)
+                .FirstOrDefaultAsync();
+
             return new EmployeeResponseDTO
             {
                 UserId = user.Id,
@@ -329,6 +343,8 @@ namespace FastBip.Services
                 Email = user.Email,
                 UserName = user.UserName,
                 Role = "Employee",
+                OrderRangeStart = assignedStart,
+                OrderRangeEnd = assignedStart > 0 ? OrderRanges.EndFor(assignedStart) : 0,
                 // Returned exactly once, right after creation, for the owner to hand over.
                 TemporaryPassword = password
             };
@@ -397,10 +413,13 @@ namespace FastBip.Services
                 }
             }
 
+            var rangeStart = await ReserveOrderRangeStartAsync(store.Id);
+
             _context.RestaurantEmployees.Add(new RestaurantEmployee
             {
                 UserId = target.Id,
-                RestaurantId = store.Id
+                RestaurantId = store.Id,
+                OrderRangeStart = rangeStart
             });
 
             await _context.SaveChangesAsync();
@@ -412,7 +431,9 @@ namespace FastBip.Services
                 LastName = target.LastName,
                 Email = target.Email,
                 UserName = target.UserName,
-                Role = isPlatformAdmin ? "Admin" : "Employee"
+                Role = isPlatformAdmin ? "Admin" : "Employee",
+                OrderRangeStart = rangeStart,
+                OrderRangeEnd = OrderRanges.EndFor(rangeStart)
             };
         }
 
@@ -465,6 +486,20 @@ namespace FastBip.Services
             _context.RestaurantEmployees.Remove(link);
             await _context.SaveChangesAsync();
             return true;
+        }
+
+        /// <summary>Next free 30-number block for a new employee of this store.</summary>
+        private async Task<int> ReserveOrderRangeStartAsync(Guid storeId)
+        {
+            var usedStarts = await _context.RestaurantEmployees
+                .AsNoTracking()
+                .Where(e => e.RestaurantId == storeId)
+                .Select(e => e.OrderRangeStart)
+                .ToListAsync();
+
+            return OrderRanges.NextFreeStart(usedStarts)
+                ?? throw new BadRequestException(
+                    "This store has no free order number range. Remove an employee or upgrade the plan.");
         }
 
         /// <summary>

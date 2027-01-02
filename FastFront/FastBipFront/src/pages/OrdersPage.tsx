@@ -298,7 +298,7 @@ export function OrdersPage() {
         title={t(isEmployee ? 'Order pad' : 'Orders')}
         description={
           isEmployee
-            ? t('Tap a free number between 101 and 130 to take an order, then move it through the queue.')
+            ? t('Tap a free number in your range to take an order, then move it through the queue.')
             : t('Create an order, show its QR to the customer and move it through the queue.')
         }
         actions={

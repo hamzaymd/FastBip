@@ -19,10 +19,9 @@ import { TextSkeleton } from '../components/ui/Skeletons'
 import type { OrderStatus, PublicOrderResponse, PublicStoreOrder } from '../types/order'
 import type { StoreBranding } from '../types/tenant'
 
-const MIN_ORDER_NUMBER = 101
-const MAX_ORDER_NUMBER = 130
-const LEGACY_MIN_ORDER_NUMBER = 1
-const LEGACY_MAX_ORDER_NUMBER = 30
+// New orders use 21–1520 (staff blocks of 30); legacy 1–30 tickets still resolve.
+const MIN_ORDER_NUMBER = 1
+const MAX_ORDER_NUMBER = 1520
 const EMPTY_ORDERS: PublicStoreOrder[] = []
 
 const STAGES: OrderStatus[] = ['Pending', 'Preparing', 'Ready', 'Completed']
@@ -39,14 +38,12 @@ function formatDate(value: string): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
 }
 
-/** " 105 " → "105"; null outside 101–130 and the legacy 1–30 range. */
+/** " 105 " → "105"; null outside the supported order number range. */
 function normalizeOrderNumber(raw: string): string | null {
   const text = raw.trim()
   if (!/^\d+$/.test(text)) return null
   const value = Number(text)
-  const inNewRange = value >= MIN_ORDER_NUMBER && value <= MAX_ORDER_NUMBER
-  const inLegacyRange = value >= LEGACY_MIN_ORDER_NUMBER && value <= LEGACY_MAX_ORDER_NUMBER
-  if (!inNewRange && !inLegacyRange) return null
+  if (value < MIN_ORDER_NUMBER || value > MAX_ORDER_NUMBER) return null
   return String(value)
 }
 
@@ -333,7 +330,7 @@ function StoreOrderTracker({ storeId }: { storeId: string }) {
   function chooseOrderNumber(raw: string) {
     const normalized = normalizeOrderNumber(raw)
     if (!normalized) {
-      setFormError(t('Enter an order number between 101 and 130.'))
+      setFormError(t('Enter a valid order number.'))
       return
     }
 

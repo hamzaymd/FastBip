@@ -7,6 +7,18 @@ export interface CreateOrderRequest {
   orderNumber: string
 }
 
+/** Mirrors FastBip.DTOs.Order.OrderNumberRangeDTO. */
+export interface OrderNumberRange {
+  start: number
+  end: number
+}
+
+/** Mirrors FastBip.DTOs.Order.OrderNumberAvailabilityDTO. */
+export interface OrderNumberAvailability {
+  ranges: OrderNumberRange[]
+  available: number[]
+}
+
 /** Mirrors FastBip.DTOs.Order.OrderResponseDTO. */
 export interface OrderResponse {
   id: string
